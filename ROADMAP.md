@@ -11,7 +11,7 @@ The signature experience is an album page that picks up muted colors from its ar
 ## Phase 1 — Public collection
 
 - [x] Set up Next.js App Router, React, TypeScript, pnpm, Tailwind CSS and Biome. Include a local cover page.
-- [ ] Design the type scale, color tokens, grid, focus states and reusable controls. Use Radix UI for accessible primitives as needed.
+- [x] Define the [design system](DESIGN.md) with type, color, grid, focus states and reusable controls. Use native buttons and dialogs for the first interactions.
 - [ ] Set up Supabase Postgres, Drizzle migrations and Zod validation. Test with a small sample of real CDs before entering all 30.
 - [ ] Build /music with artwork grid, spine shelf and compact list views. Start with the grid.
 - [ ] Build /music/[slug] with artwork, edition information, tracklist and durations, photos, personal review, favorite tracks, acquisition story and listening links to Spotify and Apple Music.

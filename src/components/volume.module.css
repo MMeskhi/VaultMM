@@ -1,0 +1,193 @@
+.cover,
+.tray,
+.booklet {
+  position: relative;
+  border-radius: 1%;
+  background-color: #292927;
+  border: 1px solid #676661;
+  box-shadow:
+    inset 0 0 0 2px #fffa,
+    inset 0 0 0 4px #0007,
+    1px 2px 1px #15151399,
+    3px 5px 4px #15151344,
+    8px 18px 18px -6px #30291445,
+    16px 38px 48px -16px #30291440;
+}
+
+.cover {
+  container-type: inline-size;
+  width: 88%;
+  max-width: 36rem;
+  aspect-ratio: 142 / 125;
+  justify-self: center;
+  rotate: 7deg;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #151514,
+    #494947 1px,
+    #080808 3px
+  );
+}
+
+.cover img {
+  position: absolute;
+  inset: 1.5% 1.5% 1.5% auto;
+  width: 86%;
+  height: 97%;
+}
+
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: 1% 0 1% 11.4%;
+  background: #cccac4;
+  box-shadow:
+    -2px 0 1px #030303,
+    -4px 0 2px #fffa;
+}
+
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px #000a,
+    inset 0 0 0 3px #fff8,
+    inset 0 0 6px 4px #0006;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 10%,
+      #0008 11%,
+      #fff8 11.5%,
+      #0005 12.5%,
+      transparent 14% 97%,
+      #0005 98.7%,
+      #fffc 99%
+    ),
+    linear-gradient(
+      118deg,
+      #fff2,
+      transparent 28% 52%,
+      #fff2 52.2%,
+      transparent 89%
+    );
+}
+
+.imprint {
+  position: absolute;
+  inset: auto 6% 6% 17%;
+  color: var(--color-paper);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: 600 4.6cqw / 1 var(--font-sans);
+  letter-spacing: -0.06em;
+}
+
+.imprint span {
+  font: 2.4cqw / 1 var(--font-mono);
+  letter-spacing: 0.06em;
+}
+
+.spread {
+  display: flex;
+  width: min(86vw, 70rem, 140svh);
+  perspective: 1600px;
+}
+
+.booklet,
+.tray {
+  flex: 1;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+}
+
+.booklet {
+  transform-origin: right;
+  background:
+    radial-gradient(circle, var(--color-signal) 42%, transparent 42.3%),
+    var(--color-paper);
+  border: 6px double #a7a79e;
+}
+
+.booklet span:nth-child(2) {
+  font-size: 12cqw;
+  letter-spacing: -0.05em;
+}
+
+.tray {
+  background: radial-gradient(circle, #111 68%, #494949 68.5%, #222 69%);
+}
+
+.disc {
+  width: 94%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  text-align: center;
+  font: 650 7cqw / 1 var(--font-sans);
+  letter-spacing: -0.06em;
+  background:
+    radial-gradient(
+      circle,
+      #222 8%,
+      #666 8.5%,
+      #eeea 9% 13%,
+      #999 14%,
+      #333 14.5%,
+      transparent 15%
+    ),
+    repeating-radial-gradient(circle, transparent 0 2px, #ffffff22 3px),
+    repeating-conic-gradient(
+      from 15deg,
+      #b0b4b5,
+      #f5f5f5 32deg,
+      #c5e9ed 40deg,
+      #ead1ec 45deg,
+      #f5ebbe 50deg,
+      #bbbdbf 60deg,
+      #858789 95deg,
+      #eee 130deg,
+      #b0b4b5 180deg
+    );
+  box-shadow:
+    inset 0 0 0 3px #fffa,
+    0 1px 4px #0007;
+}
+
+@media (width < 40rem) {
+  .booklet {
+    display: none;
+  }
+  .spread {
+    width: min(84vw, 65svh);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cover {
+    transition: transform 420ms var(--ease-turn);
+  }
+  .cover:is(:hover, :focus-visible) {
+    transform: translateY(-2%) rotate(-4deg);
+  }
+  .booklet {
+    animation: unfold 600ms var(--ease-turn);
+    z-index: 1;
+  }
+}
+
+@keyframes unfold {
+  from {
+    transform: rotateY(155deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}

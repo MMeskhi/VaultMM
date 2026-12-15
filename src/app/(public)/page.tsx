@@ -1,30 +1,35 @@
+import { ArchiveInfo } from "@/components/archive-info";
+import { Volume } from "@/components/volume";
+
 export default function Home() {
+  const cdCount = 27;
+
   return (
-    <div className="mx-auto flex min-h-svh max-w-[110rem] flex-col px-[6vw]">
-      <header className="flex items-center justify-between border-b py-6">
-        <span className="text-3xl font-bold tracking-[-0.08em]">VaultMM</span>
-        <span className="caption">Personal archive</span>
+    <div className="mx-auto flex min-h-svh max-w-page flex-col px-margin">
+      <header className="flex items-center justify-between border-b border-rule py-4 md:py-6">
+        <span className="flex items-center gap-2.5 text-[1.65rem] font-semibold tracking-[-0.065em]">
+          <span
+            aria-hidden="true"
+            className="grid size-8 place-items-center rounded-full bg-ink"
+          >
+            <span className="size-3 rounded-full border-4 border-signal bg-paper" />
+          </span>
+          VaultMM
+        </span>
+        <ArchiveInfo cdCount={cdCount} />
       </header>
-      <main className="grid flex-1 items-center gap-12 py-12 md:grid-cols-2">
-        <div>
-          <p className="caption flex items-center gap-3">
-            <span className="size-2.5 rounded-full bg-[#da4425]" />
-            Vol. 01 &nbsp; / &nbsp; Music
-          </p>
-          <h1 className="my-8 text-[clamp(4rem,18vw,18rem)] leading-[0.86] tracking-[-0.075em] md:text-[min(11vw,12rem)]">
-            Compact
-            <br />
-            Discs
-          </h1>
-          <p className="caption">30 CDs in the collection</p>
-        </div>
-        <div aria-hidden="true" className="jewel-case">
-          <div className="disc" />
-        </div>
+      <main className="archive-grid flex-1 items-center gap-y-12 py-12 md:py-20">
+        <Volume count={cdCount} />
       </main>
-      <footer className="caption flex justify-between border-t py-6">
+      <footer className="label flex items-center justify-between border-t border-rule py-6 text-muted">
         <span>Mikheil Meskhi</span>
-        <span>MM — 001</span>
+        <span className="flex items-center gap-4 max-[23rem]:[&>span]:hidden">
+          VMM-CD-001
+          <span
+            aria-hidden="true"
+            className="h-6 w-20 bg-[repeating-linear-gradient(90deg,currentColor_0_2px,transparent_2px_4px,currentColor_4px_5px,transparent_5px_6px,currentColor_6px_10px,transparent_10px_13px,currentColor_13px_14px,transparent_14px_17px)] text-ink"
+          />
+        </span>
       </footer>
     </div>
   );

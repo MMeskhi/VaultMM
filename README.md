@@ -25,4 +25,4 @@ Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. 
 | `corepack.cmd pnpm build`     | Build the production site                           |
 | `corepack.cmd pnpm start`     | Serve the production build                          |
 
-The cover page lives in `src/app/(public)/page.tsx`. Global styles and the CSS case illustration live in `src/app/globals.css`. Use `@/` for imports from `src/`.
+The cover page lives in `src/app/(public)/page.tsx`. The [design system](DESIGN.md) describes the tokens in `src/app/globals.css` and shared controls in `src/components/ui/`. The interactive cover uses `src/components/volume.module.css`. Use `@/` for imports from `src/`.

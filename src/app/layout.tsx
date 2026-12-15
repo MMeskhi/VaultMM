@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VaultMM — Compact Discs",
+  title: "VaultMM — Physical Media",
   description: "Mikheil Meskhi’s personal collection of physical media.",
 };
 

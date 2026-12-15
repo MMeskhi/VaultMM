@@ -1,74 +1,105 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/newsreader/standard.css";
+@import "@fontsource-variable/newsreader/standard-italic.css";
 
-body {
-  background: #f6f4ee;
-  color: #201f1c;
-  font-family: Arial, Helvetica, sans-serif;
+@theme {
+  --color-paper: #f7f5ee;
+  --color-ink: #1b1b19;
+  --color-muted: #595954;
+  --color-rule: #b7b6ad;
+  --color-signal: #f34b23;
+  --color-focus: #ad3213;
+
+  --font-sans: "Geist Variable", Arial, sans-serif;
+  --font-display: "Newsreader Variable", Georgia, serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --text-display: min(10.7vw, 10.75rem);
+  --text-title: clamp(2.5rem, 5vw, 5rem);
+  --text-label: 0.75rem;
+  --spacing-margin: clamp(1.25rem, 6vw, 6rem);
+  --spacing-gutter: clamp(1rem, 2vw, 2rem);
+  --spacing-control: 2.75rem;
+  --container-page: 100rem;
+  --ease-turn: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-h1 {
-  font-family: "Times New Roman", Times, serif;
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  ::selection {
+    color: var(--color-paper);
+    background: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 5px;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  dialog {
+    margin: auto;
+    color: inherit;
+    background: transparent;
+  }
+
+  dialog::backdrop {
+    background: rgb(25 23 17 / 55%);
+    backdrop-filter: blur(8px);
+  }
 }
 
-.caption {
-  font:
-    0.7rem / 1.5 "Courier New",
-    monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-}
+@layer components {
+  .archive-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--spacing-gutter);
+  }
 
-.jewel-case {
-  width: 91%;
-  aspect-ratio: 142 / 125;
-  justify-self: center;
-  display: grid;
-  place-items: center;
-  padding-left: 9%;
-  transform: rotate(7deg);
-  border-radius: 1.2%;
-  border: 1px solid #858580;
-  background:
-    linear-gradient(110deg, transparent 55%, #ffffff60 56%, transparent 75%),
-    repeating-linear-gradient(90deg, #181818, #494947 2px, #111 4px) left / 9%
-    100% no-repeat,
-    #d8d7d1;
-  box-shadow:
-    inset 0 0 0 2px #fffc,
-    inset 0 0 0 4px #0003,
-    inset 0 0 10px #0005,
-    1px 3px 2px #0004,
-    7px 18px 24px #2b251e30;
-}
+  .display,
+  .title {
+    font-family: var(--font-display);
+    letter-spacing: -0.055em;
+    font-weight: 400;
+    text-wrap: balance;
+  }
 
-.disc {
-  width: 93%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-      circle,
-      #bbb 8%,
-      #666 8.5%,
-      #eeea 9% 13%,
-      #999 14%,
-      #333 14.5%,
-      transparent 15%
-    ),
-    repeating-radial-gradient(circle, transparent 0 2px, #ffffff22 3px),
-    repeating-conic-gradient(
-      from 15deg,
-      #b0b4b5,
-      #f5f5f5 32deg,
-      #c5e9ed 40deg,
-      #ead1ec 45deg,
-      #f5ebbe 50deg,
-      #bbbdbf 60deg,
-      #858789 95deg,
-      #eee 130deg,
-      #b0b4b5 180deg
-    );
-  box-shadow:
-    inset 0 0 0 3px #fffa,
-    0 1px 4px #0007;
+  .display {
+    font-size: min(21vw, 8rem);
+    line-height: 0.87;
+  }
+
+  .title {
+    font-size: var(--text-title);
+    line-height: 1;
+  }
+
+  .label {
+    font: 500 var(--text-label) / 1.5 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  @media (width >= 48rem) {
+    .archive-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .display {
+      font-size: var(--text-display);
+    }
+  }
 }
