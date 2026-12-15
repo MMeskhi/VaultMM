@@ -1,10 +1,10 @@
 # VaultMM
 
-Personal media archive built with Next.js App Router, React, strict TypeScript and Tailwind CSS. The first page is a static cover for a collection of 30 CDs. The count is provisional until the catalog is connected. See the [roadmap](ROADMAP.md) for the planned collection, dashboard and interactive viewer.
+Personal, manually curated physical media archive. The homepage shows the owner's physical CD count. The music gallery counts published albums separately. See the [roadmap](ROADMAP.md).
 
 ## Local development
 
-Use Node.js 24 and the pnpm version pinned in package.json. No API keys, database or environment files are needed for the starter.
+Use Node.js 24 and the pnpm version pinned in package.json. No API keys or hosted accounts are needed.
 
 On Windows PowerShell with Corepack installed, run these commands from the repository root.
 
@@ -15,11 +15,22 @@ corepack.cmd pnpm dev
 
 Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. If pnpm is already on PATH, use `pnpm` in place of `corepack.cmd pnpm`.
 
+## Manage your collection
+
+Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Artist and title are required. Each album represents an owned copy. Set the packaging and disc count before picking images. Paste one track per line with an optional trailing duration such as `4:22`. Private fields stay in the editor.
+
+New entries start as drafts. Check **Publish on /music** and save to include an album in [Music](http://127.0.0.1:3000/music). Clear it to unpublish. Changing the packaging preserves saved photos until you remove them. Uploaded images are rotated using their orientation metadata and converted to WebP up to 2400 pixels. Keep your originals.
+
+Drizzle applies migrations from `drizzle/` on first access. The embedded PostgreSQL database (PGlite) stores entries and processed photos together in the ignored `vault-data/` folder. Stop the server before backing up the entire folder. Run only one server per data directory. Generate migrations after editing the schema with `corepack.cmd pnpm exec drizzle-kit generate`, then restart the server.
+
+The editor runs in local development only. Keep the dev server on loopback and avoid tunnels. A production build disables editing. Published pages need a single process with persistent disk until hosted storage is configured.
+
 ## Verification
 
 | Command                       | Purpose                                             |
 | ----------------------------- | --------------------------------------------------- |
 | `corepack.cmd pnpm check`     | Check formatting, imports and lint rules with Biome |
+| `corepack.cmd pnpm test`      | Test catalog validation and database migrations     |
 | `corepack.cmd pnpm format`    | Apply formatting                                    |
 | `corepack.cmd pnpm typecheck` | Generate route types and run TypeScript             |
 | `corepack.cmd pnpm build`     | Build the production site                           |

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRef } from "react";
 import cover from "@/assets/volume-01.png";
 import { Button } from "./ui/button";
@@ -27,20 +28,28 @@ export function Volume({ count }: { count: number }) {
         <p className="mt-4 text-lg tracking-tight text-muted md:text-xl">
           A personal collection of {count} CDs.
         </p>
-        <Button className="mt-7" onClick={openCase} aria-haspopup="dialog">
-          Open case
-          <svg
-            aria-hidden="true"
-            width="22"
-            height="18"
-            viewBox="0 0 22 18"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            fill="none"
+        <div className="mt-7 flex flex-wrap items-center gap-5">
+          <Button onClick={openCase} aria-haspopup="dialog">
+            Open case
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="18"
+              viewBox="0 0 22 18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              fill="none"
+            >
+              <path d="M1 9H20M13 2L20 9L13 16" />
+            </svg>
+          </Button>
+          <Link
+            href="/music"
+            className="text-sm font-medium underline underline-offset-4"
           >
-            <path d="M1 9H20M13 2L20 9L13 16" />
-          </svg>
-        </Button>
+            Browse albums
+          </Link>
+        </div>
       </div>
       <button
         type="button"

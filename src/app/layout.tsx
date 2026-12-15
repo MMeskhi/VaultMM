@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // Dark Reader adds attributes to the root before React hydrates.
+    <html lang="en" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

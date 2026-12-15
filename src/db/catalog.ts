@@ -1,0 +1,65 @@
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { and, asc, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { z } from "zod";
+import { albums, photos } from "./schema";
+
+async function connect() {
+  const client = new PGlite(path.resolve("vault-data"));
+  const db = drizzle(client);
+  await migrate(db, { migrationsFolder: path.resolve("drizzle") });
+  return db;
+}
+
+// PGlite needs one writer per data directory, including during hot reload.
+const runtime = globalThis as typeof globalThis & {
+  vaultDb?: ReturnType<typeof connect>;
+};
+export function database() {
+  runtime.vaultDb ??= connect();
+  return runtime.vaultDb;
+}
+
+export async function listAlbums(includeDrafts = false) {
+  const db = await database();
+  return db
+    .select({
+      id: albums.id,
+      artist: albums.artist,
+      title: albums.title,
+      published: albums.published,
+      cover: photos.id,
+    })
+    .from(albums)
+    .leftJoin(
+      photos,
+      and(eq(photos.albumId, albums.id), eq(photos.role, "Front")),
+    )
+    .where(includeDrafts ? undefined : eq(albums.published, true))
+    .orderBy(asc(albums.artist), asc(albums.title));
+}
+
+export async function getAlbum(id: string, includeDrafts = false) {
+  if (!z.uuid().safeParse(id).success) return;
+  const db = await database();
+  const [row] = await db
+    .select()
+    .from(albums)
+    .where(
+      and(
+        eq(albums.id, id),
+        includeDrafts ? undefined : eq(albums.published, true),
+      ),
+    );
+  if (!row) return;
+  const artwork = await db
+    .select({ id: photos.id, role: photos.role })
+    .from(photos)
+    .where(eq(photos.albumId, id))
+    .orderBy(photos.position);
+  const { personal, details, ...base } = row;
+  return { ...base, ...details, ...(includeDrafts ? personal : {}), artwork };
+}
+export type Entry = NonNullable<Awaited<ReturnType<typeof getAlbum>>>;

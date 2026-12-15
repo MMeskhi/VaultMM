@@ -1,63 +1,42 @@
 # VaultMM
 
-A personal digital archive, starting with 30 physical CDs. Music is the first collection. Movies come next, with room for books, games and other interests.
+A personal archive curated by hand. The owner enters edition details, tracklists and artwork directly. Every album should work without third-party catalog accounts or automated imports.
 
-## Design direction
+## 1. Foundation
 
-Pair minimalist editorial typography, generous margins and an understated paper palette with the tactile details of a physical collection. Let artwork drive the color. Use actual photos of the owner's copies alongside release art. Keep the site usable on a phone, with a keyboard and with reduced motion enabled.
+- [x] Next.js App Router, strict TypeScript, Tailwind CSS, pnpm and Biome.
+- [x] [Visual identity](DESIGN.md), responsive homepage and interactive CSS case preview.
 
-The signature experience is an album page that picks up muted colors from its artwork. Open the jewel case, inspect the disc, flip to the back and leaf through booklet scans. Keep the review, tracklist and photography accessible without WebGL. Load the interactive viewer on demand.
+## 2. Local catalog
 
-## Phase 1 — Public collection
+- [x] Drizzle schema, PostgreSQL migration and embedded PGlite database. One album row per owned copy, with ordered disc and track data, separate private details and associated artwork.
+- [x] Local album list, creation, editing, drafts, publishing and unpublishing.
+- [x] Manually enter identifiers, years, genres, formats, packaging, disc titles and tracklists.
+- [x] Package-specific photo slots, individual disc faces and multiple booklet pages. Process uploaded photos with Sharp.
+- [x] Public review and rating, private acquisition date, shop, price, condition and notes.
+- [x] Published gallery and album detail pages with artwork and tracklists.
+- [ ] Add album deletion with recovery, photo reordering, cropping and image previews before saving.
+- [ ] Support custom panel counts, tray positions, pockets and additional photography.
+- [ ] Add portable export and restore for metadata and original artwork references.
 
-- [x] Set up Next.js App Router, React, TypeScript, pnpm, Tailwind CSS and Biome. Include a local cover page.
-- [x] Define the [design system](DESIGN.md) with type, color, grid, focus states and reusable controls. Use native buttons and dialogs for the first interactions.
-- [ ] Set up Supabase Postgres, Drizzle migrations and Zod validation. Test with a small sample of real CDs before entering all 30.
-- [ ] Build /music with artwork grid, spine shelf and compact list views. Start with the grid.
-- [ ] Build /music/[slug] with artwork, edition information, tracklist and durations, photos, personal review, favorite tracks, acquisition story and listening links to Spotify and Apple Music.
-- [ ] Search by artist, title and track with Fuse.js. Use nuqs for shareable genre, decade, country, format, sort and view settings. Include acquisition date sorting and a random album picker.
-- [ ] Check responsive layout, keyboard navigation, metadata, image performance and empty states. Deploy on Vercel when ready.
+## 3. Hosted administration
 
-## Phase 2 — Private dashboard
+- [ ] Move local records to Supabase Postgres and artwork to private Storage with a verified migration and backup. Preserve album and photo IDs.
+- [ ] Add Supabase Auth, owner-only mutations, private photo access and publication policies. Test anonymous and non-owner access before enabling hosted editing.
+- [ ] Improve the dashboard for mobile editing, reusable artists and genres, and cover management.
 
-- [ ] Set up Supabase Auth for the owner. Enforce authorization on every mutation and protected read. Configure row-level security and storage policies. Test anonymous and non-owner access.
-- [ ] Build /admin, /admin/music, /admin/music/new, edit pages and /admin/settings. Support drafts, publishing, manual entry, ratings, notes and mobile editing.
-- [ ] Search Discogs and MusicBrainz by barcode or title. Show candidates with label, catalog number, release year and country. Confirm the exact release manually before saving. Allow corrections.
-- [ ] Add ZXing camera scanning with a typed barcode fallback.
-- [ ] Import metadata and Cover Art Archive images where permitted. Track attribution and provider IDs, respect rate limits and keep credentials server-side. Avoid live provider calls on public page loads.
-- [ ] Upload front, back, disc and booklet photography to Supabase Storage. Order images and add alt text.
-- [ ] Refresh affected public pages on publish, edit and unpublish. Check that private notes and unpublished copies never reach search data or cached pages.
+## 4. Browsing
 
-## Phase 3 — Physical interactions and statistics
+- [ ] Artwork grid, compact list and spine shelf views. Add shareable search, filters, sorting and a random album picker.
+- [ ] Extract muted artwork colors for detail pages. Keep readable contrast and respect reduced motion.
+- [ ] Add statistics for owned copies, physical discs, track counts, playing time, collection growth and artists. Keep physical totals separate from published entries.
 
-- [ ] Extract a palette with Vibrant.js on import. Store the colors, soften backgrounds and check text contrast. Fall back to paper tones.
-- [ ] Animate shelf browsing and case selection with Motion. Enhance navigation with the View Transitions API where supported.
-- [ ] Prototype the hinged case and removable disc in React Three Fiber and Drei. Support touch, keyboard controls, reduced motion and a static photo gallery fallback.
-- [ ] Use Recharts for artist, genre and decade breakdowns and collection growth. Show total albums, physical copies, track count, playing time and recent acquisitions. Provide text equivalents.
+## 5. Physical viewer
 
-## Phase 4 — Expansion
+- [ ] Build a reusable React Three Fiber and Drei viewer with matching editor preview. Start with a hinged jewel case and removable disc.
+- [ ] Add folding digipaks, sleeves, box sets and a booklet reader. Use the owner's uploaded textures.
+- [ ] Retain static photos for missing textures, reduced motion and unsupported devices.
 
-- [ ] Add /movies and /admin/movies with TMDB metadata, cast, director, runtime, editions and formats such as DVD, Blu-ray, 4K UHD and VHS.
-- [ ] Consider vinyl, cassettes, games via IGDB, books, a wishlist, personal essays and an About page.
+## 6. Expansion
 
-## Architecture
-
-Use Server Components for public reads, static generation for published detail pages with generateStaticParams and on-demand revalidation for changes. Keep browsing controls in small Client Components. Use Server Actions for dashboard writes and Route Handlers where an HTTP endpoint is needed. For 30 CDs a small public search index can live in the browser.
-
-Organize public routes under src/app/(public) and dashboard routes under src/app/(private)/admin. Route groups organize code only. Enforce access on the server. Add src/components for shared UI, src/features for collection, music, movies and admin, src/db for Drizzle and src/integrations for provider clients as those features land.
-
-### Proposed data model
-
-One collection item represents one owned copy. Give it a stable ID and unique slug so two editions or duplicate copies can coexist. Keep media type separate from physical format. Distinguish the original album year from the edition year.
-
-| Table                  | Main fields                                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| collection_items       | id, type, format, title, slug, cover, original year, edition year, acquired date, rating, public review, favorite, published, created date |
-| private_notes          | item ID, owner notes and private acquisition details                                                                                       |
-| music_details          | item ID, artist credits, label, edition, country, barcode as text, catalog number, Discogs release ID, MusicBrainz release ID              |
-| tracks                 | item ID, disc number, position, title, duration in seconds, favorite                                                                       |
-| item_images            | item ID, storage path, role, position, alt text, palette                                                                                   |
-| genres and item_genres | shared genre names and item associations                                                                                                   |
-| movie_details (later)  | item ID, director, runtime, edition, TMDB ID                                                                                               |
-
-Install feature libraries when their milestones begin. The initial setup needs no API keys or external accounts.
+- [ ] Add manually managed movies, then consider vinyl, cassettes, games, books and a wishlist.

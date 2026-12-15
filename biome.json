@@ -2,7 +2,13 @@
   "css": { "parser": { "tailwindDirectives": true } },
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!!**/.next", "!!**/node_modules", "!pnpm-lock.yaml"]
+    "includes": [
+      "**",
+      "!!**/.next",
+      "!!**/node_modules",
+      "!!drizzle/meta",
+      "!pnpm-lock.yaml"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space" },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } }

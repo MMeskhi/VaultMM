@@ -4,19 +4,24 @@
   "private": true,
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "check": "biome check .",
+    "test": "node --test tests/*.test.mjs",
     "format": "biome format --write .",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
+    "drizzle-orm": "^0.45.4",
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
@@ -24,6 +29,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
     "postcss": "^8.5.23",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"
