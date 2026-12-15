@@ -21,8 +21,10 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 
 ## 3. Hosted administration
 
-- [ ] Move local records to Supabase Postgres and artwork to private Storage with a verified migration and backup. Preserve album and photo IDs.
-- [ ] Add Supabase Auth, owner-only mutations, private photo access and publication policies. Test anonymous and non-owner access before enabling hosted editing.
+- [x] Add Supabase Auth, owner checks, hosted Postgres connections, private R2 storage and one-at-a-time photo uploads.
+- [x] Prepare the schema migration and an ID-preserving local copy command with image verification.
+- [ ] Configure [hosted accounts](HOSTING.md), back up the local database and transfer existing entries.
+- [ ] Verify owner login, draft isolation, publishing and sign-out on the deployed site from a phone.
 - [ ] Improve the dashboard for mobile editing, reusable artists and genres, and cover management.
 
 ## 4. Browsing

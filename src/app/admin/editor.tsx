@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { type AlbumInput, packages, parseTracks, slots } from "@/catalog/album";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
+import { uploadPhoto } from "./upload-photo";
 
 const discNumbers = Array.from({ length: 20 }, (_, i) => i + 1);
 const fields = [
@@ -30,12 +31,13 @@ const control =
 const heading = "mt-10 mb-5 border-t border-rule pt-6 font-display text-3xl";
 const grid = "grid gap-5 sm:grid-cols-2 text-sm font-medium";
 
-export function Editor({ entry }: { entry?: Entry }) {
+export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
   const [packaging, setPackaging] = useState<AlbumInput["packaging"]>(
     entry?.packaging ?? "Jewel case",
   );
   const [count, setCount] = useState(entry?.discs.length ?? 1);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const roles = slots(packaging, count);
   const existing = entry?.artwork ?? [];
@@ -66,20 +68,36 @@ export function Editor({ entry }: { entry?: Entry }) {
       payload.set("updated", entry.updated.toISOString());
     }
     let size = 0;
+    const pictures: { key: string; file: File }[] = [];
     for (const [key, file] of data) {
       if (key === "remove") payload.append(key, file);
       if (file instanceof File && file.size) {
         size += file.size;
-        payload.append(key, file);
+        if (file.size > 12 * 1024 * 1024) {
+          setError("Use photos up to 12 MB each.");
+          return;
+        }
+        pictures.push({ key, file });
       }
     }
-    if (size > 39 * 1024 * 1024) {
+    if (pictures.length > 40) {
+      setError("Save up to 40 photos at a time.");
+      return;
+    }
+    if (!hosted && size > 39 * 1024 * 1024) {
       setError("Save fewer than 39 MB of pictures per batch.");
       return;
     }
     setBusy(true);
     setError("");
     try {
+      for (const [i, { key, file }] of pictures.entries()) {
+        if (hosted) {
+          setProgress(`Uploading ${i + 1} of ${pictures.length}…`);
+          payload.append(`photo:${key}`, await uploadPhoto(file));
+        } else payload.append(key, file);
+      }
+      setProgress("Saving…");
       const response = await fetch("/admin/save", {
         method: "POST",
         body: payload,
@@ -90,8 +108,12 @@ export function Editor({ entry }: { entry?: Entry }) {
         return;
       }
       window.location.assign("/admin");
-    } catch {
-      setError("Save failed. Check the local server and retry.");
+    } catch (e) {
+      setError(
+        e instanceof Error && !(e instanceof SyntaxError)
+          ? e.message
+          : "Save failed. Check the connection and retry.",
+      );
     } finally {
       setBusy(false);
     }
@@ -283,12 +305,22 @@ export function Editor({ entry }: { entry?: Entry }) {
         </label>
         <Link href="/admin">Cancel</Link>
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save album"}
+          {busy ? progress : "Save album"}
         </Button>
       </div>
       {error && (
         <p role="alert" className="mt-4 text-focus">
           {error}
+          {hosted && (
+            <a
+              href="/admin/login"
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 underline"
+            >
+              Check sign-in in a new tab
+            </a>
+          )}
         </p>
       )}
     </form>

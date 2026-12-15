@@ -41,10 +41,12 @@ export const albums = pgTable("albums", {
 const bytes = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 export const photos = pgTable("photos", {
   id: uuid().defaultRandom().primaryKey(),
-  albumId: uuid("album_id")
-    .references(() => albums.id, { onDelete: "cascade" })
-    .notNull(),
+  albumId: uuid("album_id").references(() => albums.id, {
+    onDelete: "cascade",
+  }),
   role: text().notNull(),
   position: integer().notNull(),
-  image: bytes().notNull(),
+  image: bytes(),
+  objectKey: text("object_key").unique(),
+  created: timestamp({ withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();

@@ -8,6 +8,13 @@
       "when": 1797337373982,
       "tag": "0000_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797339093869,
+      "tag": "0001_hosted_photos",
+      "breakpoints": true
     }
   ]
 }

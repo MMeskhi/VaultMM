@@ -1,7 +1,8 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getAlbum, listAlbums } from "@/db/catalog";
-import { requireLocalAdmin } from "./access";
+import { hosted, isOwner, sessionCookie } from "./access";
 import { Editor } from "./editor";
 
 export const metadata = {
@@ -10,7 +11,10 @@ export const metadata = {
 };
 
 export default async function Admin({ searchParams }: PageProps<"/admin">) {
-  await requireLocalAdmin();
+  if (!(await isOwner())) {
+    if (hosted) redirect("/admin/login");
+    notFound();
+  }
   const { edit } = await searchParams;
   const current =
     typeof edit === "string" && edit !== "new"
@@ -20,20 +24,33 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   const items = edit ? [] : await listAlbums(true);
   return (
     <main className="mx-auto max-w-5xl px-5 pb-20 sm:px-10">
-      <header className="flex items-center justify-between border-b border-rule py-6">
+      <header className="flex flex-wrap gap-4 items-center justify-between border-b border-rule py-6">
         <Link href="/admin" className="text-xl font-semibold tracking-tight">
           VaultMM / Admin
         </Link>
         <Link href="/music" className="text-sm underline">
           View collection ↗
         </Link>
+        {hosted && (
+          <form
+            action={async () => {
+              "use server";
+              (await cookies()).delete(sessionCookie);
+              redirect("/admin/login");
+            }}
+          >
+            <button type="submit" className="text-sm underline">
+              Sign out
+            </button>
+          </form>
+        )}
       </header>
       {edit ? (
-        <Editor key={current?.id ?? "new"} entry={current} />
+        <Editor key={current?.id ?? "new"} entry={current} hosted={hosted} />
       ) : (
         <>
           <p className="label mt-14 mb-5">
-            Local catalog · {items.length} entries
+            {hosted ? "Catalog" : "Local catalog"} · {items.length} entries
           </p>
           <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
             <h1 className="title">

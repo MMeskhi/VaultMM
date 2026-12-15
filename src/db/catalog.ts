@@ -1,12 +1,26 @@
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { and, asc, eq } from "drizzle-orm";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { drizzle as remote } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { z } from "zod";
 import { albums, photos } from "./schema";
 
-async function connect() {
+async function connect(): Promise<PgDatabase<PgQueryResultHKT>> {
+  if (process.env.DATABASE_URL) {
+    const sql = postgres(process.env.DATABASE_URL, {
+      prepare: false,
+      max: 2,
+      ssl: "require",
+      idle_timeout: 20,
+    });
+    return remote(sql);
+  }
+  if (process.env.VERCEL || process.env.SUPABASE_URL)
+    throw new Error("Configure DATABASE_URL for hosted storage.");
   const client = new PGlite(path.resolve("vault-data"));
   const db = drizzle(client);
   await migrate(db, { migrationsFolder: path.resolve("drizzle") });

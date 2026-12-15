@@ -23,7 +23,7 @@ New entries start as drafts. Check **Publish on /music** and save to include an 
 
 Drizzle applies migrations from `drizzle/` on first access. The embedded PostgreSQL database (PGlite) stores entries and processed photos together in the ignored `vault-data/` folder. Stop the server before backing up the entire folder. Run only one server per data directory. Generate migrations after editing the schema with `corepack.cmd pnpm exec drizzle-kit generate`, then restart the server.
 
-The editor runs in local development only. Keep the dev server on loopback and avoid tunnels. A production build disables editing. Published pages need a single process with persistent disk until hosted storage is configured.
+Without hosted credentials, editing is available only on the local development server. Keep it on loopback. For phone access, follow [the hosted setup](HOSTING.md) to configure Supabase Auth, PostgreSQL and a private R2 bucket. Setting hosted credentials switches to a separate database. Local entries stay on disk until you explicitly copy them.
 
 ## Verification
 
