@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { Raycaster, Texture, Vector3 } from "three";
 import { packages, slots } from "../src/catalog/album.ts";
+import { photoFrame } from "../src/catalog/photo-frame.ts";
 
 // Node's native TS loader needs the file extension for the shared helpers.
 const hooks = registerHooks({
@@ -51,10 +52,24 @@ for (const packaging of packages) {
       assert.equal(seats.length, count);
       const art = new Map();
       root.traverse((node) => {
-        if (node.userData.role) art.set(node.userData.role, node);
+        const role = node.userData.role;
+        if (node.isMesh && role && !art.has(role)) art.set(role, node);
       });
       for (const role of maps.keys()) {
-        if (!role.startsWith("Disc ")) assert.ok(art.has(role), role);
+        if (role.startsWith("Disc ")) continue;
+        const face = art.get(role);
+        assert.ok(face, role);
+        // Compare in the surface's own axes. Spine photos are taken horizontally.
+        face.geometry.computeBoundingBox();
+        const size = face.geometry.boundingBox
+          .getSize(new Vector3())
+          .multiply(face.getWorldScale(new Vector3()));
+        const [w, h] = role === "Spine" ? [size.y, size.x] : [size.x, size.y];
+        const { width, height } = photoFrame(packaging, role, count);
+        assert.ok(
+          Math.abs(width - w) < 0.0001 && Math.abs(height - h) < 0.0001,
+          `${role} frame ${width} × ${height} mm differs from mesh ${w} × ${h} mm`,
+        );
       }
       function pose(open, turn = 0) {
         model.pose(open, 0, turn);

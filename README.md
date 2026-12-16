@@ -29,7 +29,9 @@ Without hosted credentials, editing is available only on the local development s
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
 
-Use straight-on photos cropped to each surface. Disc images work best as tight squares with the hole centred. In the editor, **Preview in 3D** uses the selected packaging, disc count and staged photos without saving or uploading them.
+In **Photos**, select a surface and use **Take photo** or **Choose file**. Keep the camera parallel to the print. Match the outline, including the disc rim and centre hole or the sleeve notch. Hold spines horizontally with the text reading left to right. Live camera guides require camera access on HTTPS or localhost. If that’s unavailable, use your device camera and frame the result afterwards.
+
+Drag to position the image, pinch or use the zoom slider, and straighten the edges against the grid. Arrow keys nudge the image when a slider is not focused. **Use photo** keeps only the framed area. Booklet pages can use their original aspect ratio. **Adjust crop** reopens the original while the photo is staged. **Preview in 3D** shows the result before upload. Saving sends only the cropped files, so keep your originals.
 
 | Packaging         | How it opens                                                                     |
 | ----------------- | -------------------------------------------------------------------------------- |

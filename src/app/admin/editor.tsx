@@ -331,7 +331,12 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
               </details>
             </section>
             <section data-step="1" hidden={step !== 1}>
-              <Photos roles={roles} photos={photos} />
+              <Photos
+                roles={roles}
+                photos={photos}
+                packaging={packaging}
+                count={count}
+              />
             </section>
             <section data-step="2" hidden={step !== 2}>
               <h2 className="font-display text-3xl">Tracklist</h2>

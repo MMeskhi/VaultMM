@@ -1,0 +1,65 @@
+.dialog {
+  width: min(100vw, 42rem);
+  max-width: none;
+  max-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-paper);
+  overscroll-behavior: contain;
+}
+.stage {
+  background: #272724;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  height: clamp(13rem, min(55dvh, 100dvh - 23rem), 34rem);
+}
+.stage:active {
+  cursor: grabbing;
+}
+.stage img,
+.stage video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.slider {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  font-size: 0.875rem;
+  min-height: 2.6rem;
+}
+.slider span {
+  text-align: right;
+  font: 0.8rem var(--font-mono);
+}
+.slider input {
+  width: 100%;
+  height: 2rem;
+  cursor: pointer;
+  accent-color: var(--color-focus);
+}
+@media (max-height: 520px) and (min-width: 570px) {
+  .dialog {
+    width: 100%;
+    max-width: 68rem;
+  }
+  .dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(19rem, 1fr);
+  }
+  .stage {
+    grid-area: 1 / 1 / 6 / 2;
+    height: 100dvh;
+    position: sticky;
+    top: 0;
+  }
+}
