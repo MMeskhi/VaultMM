@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import { type AlbumInput, slots } from "@/catalog/album";
+import { makeBox } from "./box";
 import { makeCase } from "./case";
 import { makeDisc } from "./disc";
+import { makeDigipak, makeFolio } from "./foldout";
+import { makeSleeve } from "./sleeve";
+import type { Parts, Structure } from "./structure";
 
 export type Copy = Pick<AlbumInput, "artist" | "title" | "packaging"> & {
-  artwork: { id: string; role: string }[];
+  artwork: { id: string; role: string; preview?: string }[];
   discNames: string[];
 };
 
@@ -14,6 +18,7 @@ export function dispose(root: THREE.Object3D) {
   >();
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
+    if (object instanceof THREE.InstancedMesh) object.dispose();
     resources.add(object.geometry);
     const materials = Array.isArray(object.material)
       ? object.material
@@ -35,12 +40,16 @@ function tint(front?: THREE.Texture) {
   return `rgb(${r} ${g} ${b})`;
 }
 
-async function load(id: string, signal: AbortSignal) {
+function textureUrl(photo: Copy["artwork"][number]) {
+  if (photo.preview?.startsWith("blob:")) return photo.preview;
+  return `/artwork/${photo.id}?texture${photo.preview ? "&preview" : ""}`;
+}
+async function load(photo: Copy["artwork"][number], signal: AbortSignal) {
   const image = new Image();
   const cancel = () => image.removeAttribute("src");
   signal.addEventListener("abort", cancel, { once: true });
   try {
-    image.src = `/artwork/${id}?texture`;
+    image.src = textureUrl(photo);
     await image.decode();
     const texture = new THREE.Texture(image);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -55,6 +64,16 @@ async function load(id: string, signal: AbortSignal) {
   }
 }
 
+const designs = {
+  "Jewel case": makeCase,
+  "Double jewel case": makeCase,
+  Digipak: makeDigipak,
+  Digisleeve: makeSleeve,
+  "Cardboard sleeve": makeSleeve,
+  "Box set": makeBox,
+  Other: makeFolio,
+} satisfies Record<Parts["packaging"], (options: Parts) => Structure>;
+
 export async function buildModel(copy: Copy, signal: AbortSignal) {
   const { title, artist, packaging, artwork } = copy;
   const maps = new Map<string, THREE.Texture>();
@@ -65,40 +84,38 @@ export async function buildModel(copy: Copy, signal: AbortSignal) {
     roles.map(async (role) => {
       const photo = artwork.find((p) => p.role === role);
       if (!photo) return;
-      const map = await load(photo.id, signal);
+      const map = await load(photo, signal);
       if (map) maps.set(role, map);
     }),
   );
   signal.throwIfAborted();
-  const { base, lid, tray, left } = makeCase(
-    packaging,
-    maps,
+  const design: Structure = designs[packaging]({
     title,
     artist,
+    packaging,
+    maps,
     pair,
-  );
-  const disc = new THREE.Group();
-  const rightNumber = pair ? 2 : 1;
-  disc.add(
-    makeDisc(
-      maps.get(`Disc ${rightNumber}`),
-      title,
-      artist,
-      rightNumber,
-      copy.discNames[rightNumber - 1],
-    ),
-  );
-  const mounts = [{ tray, disc }];
-  if (pair)
-    mounts.unshift({
-      tray: left,
-      disc: makeDisc(maps.get("Disc 1"), title, artist, 1, copy.discNames[0]),
-    });
+    count: copy.discNames.length,
+  });
+  const mounts = design.seats.map((tray, index) => {
+    const disc = new THREE.Group();
+    disc.add(
+      makeDisc(
+        maps.get(`Disc ${index + 1}`),
+        title,
+        artist,
+        index + 1,
+        copy.discNames[index],
+      ),
+    );
+    return { tray, disc, slide: design.slide?.[index] };
+  });
   let revision = 0;
   function changeDisc(number: number) {
     const current = ++revision;
     const role = `Disc ${number}`;
     const photo = artwork.find((p) => p.role === role);
+    const { disc } = mounts[0];
     dispose(disc);
     disc.clear();
     const surface = makeDisc(
@@ -110,7 +127,7 @@ export async function buildModel(copy: Copy, signal: AbortSignal) {
     );
     disc.add(surface);
     if (!photo) return;
-    return load(photo.id, signal).then((texture) => {
+    return load(photo, signal).then((texture) => {
       if (!texture || current !== revision || signal.aborted) return;
       const print = surface.getObjectByName("print");
       if (print instanceof THREE.Mesh) {
@@ -120,5 +137,5 @@ export async function buildModel(copy: Copy, signal: AbortSignal) {
       }
     });
   }
-  return { base, lid, tray, mounts, changeDisc, tint: tint(maps.get("Front")) };
+  return { design, mounts, changeDisc, tint: tint(maps.get("Front")) };
 }

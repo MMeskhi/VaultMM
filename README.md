@@ -29,7 +29,19 @@ Without hosted credentials, editing is available only on the local development s
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
 
-Use straight-on photos cropped to each surface. Disc images work best as tight squares with the hole centred. A two-disc release shows both discs side by side. Larger releases use a disc selector. Jewel cases and card packaging use different materials on the same hinged layout.
+Use straight-on photos cropped to each surface. Disc images work best as tight squares with the hole centred. In the editor, **Preview in 3D** uses the selected packaging, disc count and staged photos without saving or uploading them.
+
+| Packaging         | How it opens                                                                     |
+| ----------------- | -------------------------------------------------------------------------------- |
+| Jewel case        | Swing the clear lid to the left.                                                 |
+| Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray.      |
+| Digipak           | Unfold both wings to expose the centre panel and moulded trays.                  |
+| Digisleeve        | Open the gatefold and slide discs up from their paper pockets.                   |
+| Cardboard sleeve  | Slide the disc sideways through the notched edge. Two discs exit opposite edges. |
+| Box set           | Lift off the lid and set it beside the box.                                      |
+| Other             | Open a cloth-bound folio with an elastic strap.                                  |
+
+These are representative layouts. Two-disc copies have two physical positions. Releases with three or more discs use a selector to load each disc into a single position.
 
 The viewer loads Three.js only on the album page. WebGL textures use the same-origin `/artwork/[id]?texture` route, which checks photo visibility before reading and resizing the image. The originals retain their existing delivery path. No public bucket or additional browser permissions are needed.
 

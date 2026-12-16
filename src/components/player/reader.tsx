@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 export type ReaderHandle = { open: (role?: string) => void };
 
 type ReaderProps = {
-  artwork: { id: string; role: string }[];
+  artwork: { id: string; role: string; preview?: string }[];
   title: string;
   ref: Ref<ReaderHandle>;
 };
@@ -75,7 +75,7 @@ export function Reader({ artwork, title, ref }: ReaderProps) {
       {photo && index !== null && (
         <>
           <a
-            href={`/artwork/${photo.id}`}
+            href={photo.preview ?? `/artwork/${photo.id}`}
             className="relative block h-[min(72svh,92svh-9rem)] touch-pan-y touch-pinch-zoom cursor-zoom-in bg-ink/5"
             target="_blank"
             rel="noreferrer"
@@ -101,7 +101,7 @@ export function Reader({ artwork, title, ref }: ReaderProps) {
               unoptimized
               draggable={false}
               className="object-contain"
-              src={`/artwork/${photo.id}`}
+              src={photo.preview ?? `/artwork/${photo.id}`}
               alt={`${title} · ${label}`}
             />
           </a>

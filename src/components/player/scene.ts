@@ -2,10 +2,13 @@ import * as THREE from "three";
 import { gestures, type Hit } from "./gestures";
 import { buildModel, type Copy, dispose } from "./model";
 
+import { actions } from "./structure";
+
 export type Mode = "closed" | "open" | "held";
 type Callbacks = {
   mode: (value: Mode) => void;
   select: (number: number) => void;
+  turn: (back: boolean) => void;
   hint: (value: string) => void;
   read: (role: string) => void;
 };
@@ -23,7 +26,8 @@ export async function createScene(
   if (!context) throw new Error("WebGL unavailable");
   const model = await buildModel(copy, signal);
   signal.throwIfAborted();
-  const { base, lid, tray, mounts } = model;
+  const { design, mounts } = model;
+  const [unpack, pack] = actions[copy.packaging];
   const renderer = new THREE.WebGLRenderer({
     canvas,
     context,
@@ -36,7 +40,7 @@ export async function createScene(
   const scene = new THREE.Scene();
   const pivot = new THREE.Group();
   const body = new THREE.Group();
-  body.add(base, lid, tray);
+  body.add(design.root);
   pivot.add(body, ...mounts.map((m) => m.disc));
   const key = new THREE.DirectionalLight(0xfff9f3, 2);
   key.position.set(-3, 4, 6);
@@ -59,6 +63,11 @@ export async function createScene(
   let last = 0;
   let number = 1;
   let overDisc = 0;
+  let turnPosition = 0;
+  let backTray = false;
+  const offset = new THREE.Vector3();
+  const extraction = new THREE.Vector3();
+  const centre = new THREE.Vector3();
   const origin = new THREE.Vector3();
   const neutral = new THREE.Quaternion();
   const localFrame = new THREE.Matrix4();
@@ -78,7 +87,17 @@ export async function createScene(
     goalZoom = 1;
     draw();
   }
+  function turnTray(back = !backTray) {
+    if (!design.swing) return;
+    backTray = back;
+    if (mounts.length === 2) changeDisc(back ? 2 : 1);
+    callbacks.turn(back);
+    highlight();
+    draw();
+  }
   function go(next: Mode) {
+    if (next === "closed" || (next === "held" && mounts.length === 1))
+      turnTray(false);
     mode = next;
     target = next === "closed" ? 0 : next === "open" ? 1 : 2;
     highlight();
@@ -126,6 +145,7 @@ export async function createScene(
     go("held");
   }
   function fold(distance?: number) {
+    if (backTray || turnPosition > 0) return;
     if (distance === undefined) {
       go(position >= 0.5 ? "open" : "closed");
       return;
@@ -145,7 +165,11 @@ export async function createScene(
     draw();
   }
   function hit(x: number, y: number): Hit | undefined {
-    if (Math.abs(position - target) > 0.04) return;
+    if (
+      Math.abs(position - target) > 0.04 ||
+      Math.abs(turnPosition - Number(backTray)) > 0.04
+    )
+      return;
     const pointer = new THREE.Vector2(
       (2 * x) / canvas.clientWidth,
       (-2 * y) / canvas.clientHeight,
@@ -170,6 +194,29 @@ export async function createScene(
         };
       return { label: "Flip disc", activate: flip };
     }
+    // A partly extracted disc can have empty space behind its spindle hole.
+    if (mode === "open") {
+      for (const [index, mount] of mounts.entries()) {
+        if (design.swing && index !== Number(backTray)) continue;
+        mount.disc.getWorldPosition(centre);
+        const surface =
+          intersection && mount.disc.getObjectById(intersection.object.id);
+        if (
+          surface ||
+          (ray.ray.distanceToPoint(centre) < 7.5 &&
+            (!intersection ||
+              intersection.distance >= ray.ray.origin.distanceTo(centre) - 4))
+        ) {
+          const n = mounts.length === 1 ? number : index + 1;
+          return {
+            label: `Pick up disc ${n}`,
+            drag: "lift",
+            number: n,
+            activate: () => pickUp(n),
+          };
+        }
+      }
+    }
     if (!intersection) return;
     const { object, point } = intersection;
     const role = object.userData.role;
@@ -187,23 +234,20 @@ export async function createScene(
           edge: "right",
           activate: () => go("open"),
         };
-      return { label: "Open case", activate: () => go("open") };
-    }
-    // The hub and tray are visible through the hole and stay below the
-    // hovering disc. Test the whole footprint in the case's coordinates.
-    for (const [index, mount] of mounts.entries()) {
-      const local = mount.tray.worldToLocal(point.clone());
-      const n = mounts.length === 1 ? number : index + 1;
-      if (Math.hypot(local.x - 5, local.y) <= 60.1 && local.z >= -0.1)
-        return {
-          label: `Pick up disc ${n}`,
-          drag: "lift",
-          number: n,
-          activate: () => pickUp(n),
-        };
+      return {
+        label: unpack,
+        activate: () => go("open"),
+      };
     }
     const inside = body.worldToLocal(point);
-    if (inside.x < -168 && inside.z > lid.position.z && x < 0)
+    if (design.swing && (backTray || inside.x > 7 || object.userData.turn)) {
+      if (role && !object.userData.turn) return inspect(role);
+      return {
+        label: backTray ? "Return tray" : "Turn tray",
+        activate: () => turnTray(),
+      };
+    }
+    if (inside.x < -design.width * 0.32 && x < 0)
       return {
         label: "Pull right to close",
         edge: "left",
@@ -212,7 +256,7 @@ export async function createScene(
     if (role) return inspect(role);
     if (inside.x < -66 && copy.artwork.some((p) => p.role === "Booklet"))
       return inspect("Booklet");
-    return { label: "Close case", activate: () => go("closed") };
+    return { label: pack, activate: () => go("closed") };
   }
 
   // One continuous path: first swing the hinge, then lift off the hub.
@@ -223,7 +267,11 @@ export async function createScene(
     last = now;
     const ease = reduced.matches ? 1 : 1 - Math.exp(-dt / 70);
     const step = reduced.matches ? 2 : dt / 620;
-    position += clamp(target - position, -step, step);
+    // The lid must be fully open while a swing tray crosses the spine.
+    const waypoint = turnPosition === Number(backTray) ? target : 1;
+    position += clamp(waypoint - position, -step, step);
+    if (position === 1)
+      turnPosition += clamp(Number(backTray) - turnPosition, -step, step);
     zoom = lerp(zoom, goalZoom, ease);
     lift = lerp(lift, hover, ease);
     if (Math.abs(speed) > 0.00003) {
@@ -232,13 +280,19 @@ export async function createScene(
     }
     pivot.quaternion.slerp(aim, ease);
     const opened = smoothstep(position, 0, 1);
-    const raised = smoothstep(position, 1, 1.65);
-    const held = smoothstep(position, 1.15, 2);
-    const shift = 66 * opened;
-    body.position.set(shift, -320 * held, -150 * held);
+    const slide = selected().slide;
+    const start = slide ? 1.39 : 1;
+    const raised = smoothstep(position, start, start + 0.43);
+    const held = smoothstep(position, start + 0.11, 2);
+    const turned = smoothstep(turnPosition, 0, 1);
+    design.pose(opened, mode === "closed" ? lift : 0, turned);
+    // Follow the disc as it clears a pocket before lifting towards the viewer.
+    extraction
+      .copy(slide ?? origin)
+      .multiplyScalar(smoothstep(position, 1, 1.38));
+    offset.set(0, -420 * held, -160 * held);
+    body.position.copy(offset).addScaledVector(extraction, -0.72);
     body.visible = held < 1;
-    lid.rotation.y =
-      -opened * (PI - 0.045) - (mode === "closed" ? 0.024 * lift : 0);
     // Compute each spindle in the pivot's coordinate system. Only the
     // selected disc leaves its carrier as the case drops out of view.
     pivot.updateMatrixWorld();
@@ -247,14 +301,15 @@ export async function createScene(
       const { disc } = mount;
       const active = mount === selected();
       const n = mounts.length === 1 ? number : index + 1;
-      const peek = mode === "open" && overDisc === n ? lift * 2 : 0;
+      const peek = mode === "open" && overDisc === n ? lift : 0;
       carrier.multiplyMatrices(localFrame, mount.tray.matrixWorld);
       disc.visible = active || body.visible;
       disc.quaternion.setFromRotationMatrix(carrier);
-      disc.position.set(5, 0, 1.5 + peek).applyMatrix4(carrier);
+      disc.position.setFromMatrixPosition(carrier);
+      if (mount.slide) disc.position.addScaledVector(mount.slide, 0.14 * peek);
+      else disc.position.z += peek * 2;
       if (active) {
-        disc.position.y -= body.position.y;
-        disc.position.z -= body.position.z;
+        disc.position.sub(offset).add(extraction);
         disc.position.lerp(origin, held);
         disc.position.z += 35 * (raised - held);
         disc.quaternion.slerp(neutral, held);
@@ -264,14 +319,20 @@ export async function createScene(
     const size = lerp(
       lerp(
         Math.max(174, 195 / camera.aspect),
-        Math.max(180, 318 / camera.aspect),
+        Math.max(
+          design.height ?? 180,
+          (design.width / camera.aspect) *
+            (canvas.clientWidth > 720 ? 1.12 : 1),
+        ),
         opened,
       ),
       Math.max(152, 156 / camera.aspect),
       held,
     );
     // The leading edge rises nearly 140 mm towards the perspective camera.
-    const clearance = Math.sin(PI * opened) * 72;
+    const clearance =
+      Math.sin(PI * opened) * (design.clearance ?? 72) +
+      Math.sin(PI * turned) * 72;
     camera.zoom =
       (zoom * 2 * camera.position.z * Math.tan((camera.fov * PI) / 360)) /
       (size + clearance);
@@ -279,6 +340,7 @@ export async function createScene(
     renderer.render(scene, camera);
     if (
       position !== target ||
+      turnPosition !== Number(backTray) ||
       pivot.quaternion.angleTo(aim) > 0.0001 ||
       Math.abs(speed) > 0.00003 ||
       Math.abs(zoom - goalZoom) > 0.0001 ||
@@ -323,6 +385,7 @@ export async function createScene(
   );
   return {
     go,
+    turnTray,
     flip,
     rotate,
     reset: rest,

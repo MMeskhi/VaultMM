@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { Raycaster, Texture, Vector3 } from "three";
+import { packages, slots } from "../src/catalog/album.ts";
+
+// Node's native TS loader needs the file extension for the shared helpers.
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    return next(name === "./paper" ? "./paper.ts" : name, context);
+  },
+});
+const { makeBox } = await import("../src/components/player/box.ts");
+const { makeCase } = await import("../src/components/player/case.ts");
+const { makeDigipak, makeFolio } = await import(
+  "../src/components/player/foldout.ts"
+);
+const { makeSleeve } = await import("../src/components/player/sleeve.ts");
+hooks.deregister();
+
+const build = {
+  "Jewel case": makeCase,
+  "Double jewel case": makeCase,
+  Digipak: makeDigipak,
+  Digisleeve: makeSleeve,
+  "Cardboard sleeve": makeSleeve,
+  "Box set": makeBox,
+  Other: makeFolio,
+};
+const direction = (mesh) => mesh.getWorldDirection(new Vector3());
+const position = (mesh) => mesh.getWorldPosition(new Vector3());
+
+for (const packaging of packages) {
+  for (const count of [1, 2]) {
+    test(`${packaging} opens and exposes ${count} disc(s)`, () => {
+      const maps = new Map(
+        slots(packaging, count).map((role) => [
+          role,
+          new Texture({ width: 1024, height: role === "Spine" ? 74 : 1024 }),
+        ]),
+      );
+      const model = build[packaging]({
+        packaging,
+        count,
+        pair: count === 2,
+        maps,
+        title: "Record",
+        artist: "Artist",
+      });
+      const { root, seats, slide } = model;
+      assert.equal(seats.length, count);
+      const art = new Map();
+      root.traverse((node) => {
+        if (node.userData.role) art.set(node.userData.role, node);
+      });
+      for (const role of maps.keys()) {
+        if (!role.startsWith("Disc ")) assert.ok(art.has(role), role);
+      }
+      function pose(open, turn = 0) {
+        model.pose(open, 0, turn);
+        root.updateMatrixWorld(true);
+        root.traverse((node) =>
+          assert.ok(node.matrixWorld.elements.every(Number.isFinite)),
+        );
+      }
+      pose(0);
+      const front = art.get("Front");
+      const closed = front.matrixWorld.clone();
+      assert.ok(direction(front).z > 0.99);
+      assert.ok(direction(art.get("Back")).z < -0.99);
+      pose(0.1);
+      if (packaging === "Other")
+        assert.ok(
+          front.matrixWorld.equals(closed),
+          "release strap before opening",
+        );
+      pose(0.5);
+      if (packaging === "Box set")
+        assert.ok(position(front).z > 50, "lift lid clear of the box");
+      pose(1);
+      if (packaging === "Jewel case")
+        assert.ok(direction(front).z < -0.99 && !model.swing);
+      if (packaging === "Digipak") {
+        const middle = position(art.get("Center panel")).x;
+        assert.ok(position(art.get("Inside left")).x < middle - 120);
+        assert.ok(position(art.get("Inside right")).x > middle + 120);
+      }
+      if (packaging === "Digisleeve")
+        assert.ok(slide.every((offset) => offset.y > 40));
+      if (packaging === "Cardboard sleeve")
+        assert.ok(
+          slide.every((offset) => Math.abs(offset.x) > 35) &&
+            direction(front).z > 0.99,
+        );
+      for (const [i, seat] of seats.entries()) {
+        if (i === 1 && model.swing) pose(1, 1);
+        assert.ok(direction(seat).z > 0.99);
+        // A ray through the label, away from the hub, must reach the disc
+        // before hitting a cover, pocket or swinging tray.
+        const target = seat.localToWorld(new Vector3(0, 30, 0.6));
+        target.z += 200;
+        const ray = new Raycaster(target, new Vector3(0, 0, -1), 0, 200);
+        assert.equal(
+          ray.intersectObject(root).length,
+          0,
+          `disc ${i + 1} obstructed`,
+        );
+      }
+      if (packaging === "Double jewel case") {
+        pose(1, 1);
+        assert.ok(direction(art.get("Front tray")).z < -0.99);
+        assert.ok(direction(art.get("Back tray")).z > 0.99);
+      }
+      pose(0);
+      assert.ok(front.matrixWorld.equals(closed));
+    });
+  }
+}

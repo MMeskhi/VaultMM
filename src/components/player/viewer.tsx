@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { Copy } from "./model";
 import { Reader, type ReaderHandle } from "./reader";
 import type { Mode, Player } from "./scene";
+import { actions } from "./structure";
 import styles from "./viewer.module.css";
 
 const paths = {
@@ -35,7 +36,13 @@ function Icon({ name }: { name: keyof typeof paths }) {
   );
 }
 
-export function Viewer({ copy }: { copy: Copy }) {
+export function Viewer({
+  copy,
+  closePreview,
+}: {
+  copy: Copy;
+  closePreview?: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tooltip = useRef<HTMLSpanElement>(null);
   const player = useRef<Player | null>(null);
@@ -47,6 +54,7 @@ export function Viewer({ copy }: { copy: Copy }) {
   const [hint, setHint] = useState("");
   const [tint, setTint] = useState<string>();
   const [disc, setDisc] = useState(1);
+  const [backTray, setBackTray] = useState(false);
   const { title, artist, packaging, discNames, artwork } = copy;
   const count = discNames.length;
   const cover = artwork.find((p) => p.role === "Front") ?? artwork[0];
@@ -55,7 +63,15 @@ export function Viewer({ copy }: { copy: Copy }) {
   const open = mode === "open";
   const pair = count === 2;
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
-  const action = held ? "Put disc back" : open ? "Pick up disc" : "Open case";
+  const swing = packaging === "Double jewel case";
+  const [unpack, pack] = actions[packaging];
+  const action = held
+    ? "Put disc back"
+    : open
+      ? swing && pair
+        ? `Pick up disc ${disc}`
+        : "Pick up disc"
+      : unpack;
   function advance() {
     player.current?.go(open ? "held" : "open");
   }
@@ -81,6 +97,7 @@ export function Viewer({ copy }: { copy: Copy }) {
           {
             mode: setMode,
             select: setDisc,
+            turn: setBackTray,
             hint: setHint,
             read: (role) => reader.current?.open(role),
           },
@@ -105,12 +122,18 @@ export function Viewer({ copy }: { copy: Copy }) {
       style={tint ? ({ "--art": tint } as CSSProperties) : undefined}
     >
       <header className="mx-auto flex max-w-page items-center justify-between gap-4 px-margin pt-4 sm:pt-6">
-        <Link
-          href="/music"
-          className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
-        >
-          <span aria-hidden="true">←</span> Music
-        </Link>
+        {closePreview ? (
+          <Button variant="text" onClick={closePreview}>
+            ← Back to editor
+          </Button>
+        ) : (
+          <Link
+            href="/music"
+            className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
+          >
+            <span aria-hidden="true">←</span> Music
+          </Link>
+        )}
         <p className="label text-right">
           {packaging} · {count} {count === 1 ? "disc" : "discs"}
         </p>
@@ -124,7 +147,12 @@ export function Viewer({ copy }: { copy: Copy }) {
       <div className={styles.stage}>
         {!ready &&
           (cover ? (
-            <a href={`/artwork/${cover.id}`} className={styles.preview}>
+            <a
+              href={cover.preview ?? `/artwork/${cover.id}`}
+              className={styles.preview}
+              target="_blank"
+              rel="noreferrer"
+            >
               <Image
                 unoptimized
                 loading="eager"
@@ -132,7 +160,7 @@ export function Viewer({ copy }: { copy: Copy }) {
                 width={600}
                 height={600}
                 className="size-full object-contain"
-                src={`/artwork/${cover.id}?texture`}
+                src={cover.preview ?? `/artwork/${cover.id}?texture`}
                 alt={`${title} · ${cover.role}`}
               />
             </a>
@@ -173,6 +201,10 @@ export function Viewer({ copy }: { copy: Copy }) {
               case "f":
               case "F":
                 scene.flip();
+                break;
+              case "t":
+              case "T":
+                if (open && swing) scene.turnTray();
                 break;
               case "Escape":
                 scene.go(held ? "open" : "closed");
@@ -225,9 +257,11 @@ export function Viewer({ copy }: { copy: Copy }) {
             {held
               ? "Drag to turn · Drag the rim to spin"
               : open
-                ? pair
-                  ? "Pick up either disc · Drag to turn"
-                  : "Pick up the disc · Drag to turn"
+                ? swing
+                  ? "Turn the tray · Drag to rotate"
+                  : pair
+                    ? "Pick up either disc · Drag to turn"
+                    : "Pick up the disc · Drag to turn"
                 : "Drag to turn · Select the cover to open"}
           </p>
         )}
@@ -260,7 +294,7 @@ export function Viewer({ copy }: { copy: Copy }) {
                   ))}
                 </select>
               )}
-              {open && pair ? (
+              {open && pair && !swing ? (
                 <div className="flex gap-2">
                   {numbers.map((n) => (
                     <Button
@@ -279,12 +313,21 @@ export function Viewer({ copy }: { copy: Copy }) {
                   {action}
                 </Button>
               )}
+              {open && swing && (
+                <Button
+                  variant="text"
+                  onClick={() => player.current?.turnTray()}
+                >
+                  <Icon name="flip" />
+                  {backTray ? "Return tray" : "Turn tray"}
+                </Button>
+              )}
               {open ? (
                 <Button
                   variant="text"
                   onClick={() => player.current?.go("closed")}
                 >
-                  Close case
+                  {pack}
                 </Button>
               ) : (
                 <Button variant="text" onClick={() => player.current?.flip()}>

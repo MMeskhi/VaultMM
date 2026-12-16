@@ -38,8 +38,9 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 - [x] Build the public Three.js viewer with a hinged cover, removable discs, reflective undersides, spin, tilt and zoom.
 - [x] Use the uploaded case and disc photos. Add a separate reader for artwork and booklet pages.
 - [x] Provide keyboard and touch controls, reduced motion, generated labels and a static photo fallback.
-- [ ] Model individual box lids, sleeve pockets, extra folds and swing trays for larger sets. The current viewer uses a single hinged spread.
-- [ ] Match the editor preview to the public 3D viewer.
+- [x] Give all seven packaging choices their own models and motions, including lift-off lids, sleeve pockets, folding wings and a swing tray.
+- [x] Preview the public 3D model in the editor using staged photos.
+- [ ] Allow custom layouts and physical tray stacks for releases with three or more discs.
 
 ## 6. Expansion
 

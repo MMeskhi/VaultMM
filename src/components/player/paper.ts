@@ -1,0 +1,143 @@
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { Parts } from "./structure";
+
+// A paper insert for surfaces that haven't been photographed.
+function insert(side: string, title: string, artist: string) {
+  const sheet = document.createElement("canvas");
+  sheet.width = 1024;
+  sheet.height = side === "Spine" ? 76 : 1024;
+  const ctx = sheet.getContext("2d");
+  if (!ctx) throw new Error("Unable to print album insert");
+  const ink = "#1b1b19";
+  const signal = "#f34b23";
+  const paper = "#f7f5ee";
+  const dark = side === "Back" || side === "Spine";
+  ctx.fillStyle = dark ? ink : paper;
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.fillStyle = dark ? paper : ink;
+  if (side === "Spine") {
+    ctx.font = "bold 39px sans-serif";
+    ctx.fillText(`${artist}   /   ${title}`, 28, 51, 960);
+  } else {
+    const front = side === "Front";
+    ctx.font = "bold 25px monospace";
+    ctx.fillText("VAULTMM", 52, 74);
+    ctx.textAlign = "right";
+    ctx.fillText("COMPACT DISC", 968, 74);
+    ctx.fillRect(52, 98, 916, 3);
+    ctx.textAlign = "left";
+    ctx.font = "bold 48px sans-serif";
+    ctx.fillText(artist, 52, front ? 179 : 857, 916);
+    ctx.font = "italic 112px Georgia, serif";
+    ctx.fillText(title, 45, front ? 294 : 972, 923);
+    ctx.translate(512, front ? 829 : 454);
+    ctx.fillStyle = signal;
+    ctx.beginPath();
+    ctx.arc(0, 0, front ? 474 : 290, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = dark ? paper : ink;
+    ctx.lineWidth = front ? 13 : 7;
+    for (let i = 1; i <= 16; i++) {
+      ctx.beginPath();
+      ctx.arc((16 - i) * 5, 0, i * (front ? 27 : 16), 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  const map = new THREE.CanvasTexture(sheet);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+export function print(
+  options: Parts,
+  role: string,
+  width: number,
+  height: number,
+) {
+  const { title, artist, maps } = options;
+  // Leave bare stock beneath the clear trays when no lining was photographed.
+  const underDisc =
+    role === "Inside right" ||
+    (options.pair && (role === "Inside left" || role === "Interior"));
+  if (underDisc && !maps.has(role)) {
+    return new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      new THREE.MeshPhongMaterial({ color: 0xd5cfc2 }),
+    );
+  }
+  const map = maps.get(role) ?? insert(role, title, artist);
+  const landscape = role === "Spine" && map.width > map.height;
+  const geometry = landscape
+    ? new THREE.PlaneGeometry(height, width).rotateZ(-Math.PI / 2)
+    : new THREE.PlaneGeometry(width, height);
+  const plane = new THREE.Mesh(
+    geometry,
+    new THREE.MeshPhongMaterial({
+      color: 0xc7c7c7,
+      map,
+      emissive: 0xababab,
+      emissiveMap: map,
+    }),
+  );
+  if (maps.has(role)) plane.userData.role = role;
+  return plane;
+}
+
+export function block(
+  parent: THREE.Group,
+  color: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  radius = 0.2,
+) {
+  const mesh = new THREE.Mesh(
+    new RoundedBoxGeometry(w, h, d, 1, radius),
+    new THREE.MeshPhongMaterial({ color, specular: 0x151515 }),
+  );
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+export function seat(parent: THREE.Group, x: number, y: number, z: number) {
+  const anchor = new THREE.Group();
+  anchor.position.set(x, y, z);
+  parent.add(anchor);
+  return anchor;
+}
+
+export function hub(parent: THREE.Group, x: number, z: number) {
+  const anchor = seat(parent, x, 0, z + 1.5);
+  const resin = new THREE.MeshPhongMaterial({
+    color: 0x262528,
+    specular: 0x555555,
+    shininess: 33,
+  });
+  const lip = new THREE.Mesh(
+    new THREE.TorusGeometry(60.8, 0.58, 8, 144),
+    resin,
+  );
+  lip.position.z = -0.96;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(7.3, 11, 80), resin);
+  ring.position.z = -1.38;
+  const teeth = new THREE.InstancedMesh(
+    new RoundedBoxGeometry(3.5, 2.1, 2.5, 1, 0.4),
+    resin,
+    12,
+  );
+  for (let i = 0; i < 12; i++) {
+    const angle = (i * Math.PI) / 6;
+    teeth.setMatrixAt(
+      i,
+      new THREE.Matrix4()
+        .makeRotationZ(angle)
+        .setPosition(5.55 * Math.cos(angle), 5.55 * Math.sin(angle), -0.22),
+    );
+  }
+  anchor.add(lip, ring, teeth);
+  return anchor;
+}

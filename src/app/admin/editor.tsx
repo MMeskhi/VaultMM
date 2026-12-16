@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, useRef, useState } from "react";
 import { type AlbumInput, packages, slots } from "@/catalog/album";
+import type { Copy } from "@/components/player/model";
+import { Viewer } from "@/components/player/viewer";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
 import styles from "./editor.module.css";
@@ -51,6 +53,8 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
   const [title, setTitle] = useState(entry?.title ?? "");
   const [step, setStep] = useState(0);
   const nav = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [preview, setPreview] = useState<Copy>();
   const front = photos.views("Front")[0]?.url;
   function go(index: number) {
     setStep(index);
@@ -226,6 +230,45 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
               <p className="text-sm text-muted wrap-anywhere">
                 {artist || "Artist"}
               </p>
+              <Button
+                variant="text"
+                aria-haspopup="dialog"
+                disabled={photos.processing}
+                onClick={(e) => {
+                  const data = new FormData(e.currentTarget.form ?? undefined);
+                  setPreview({
+                    packaging,
+                    artist: artist || "Artist",
+                    title: title || "Untitled album",
+                    discNames: Array.from({ length: count }, (_, i) =>
+                      String(data.get(`name-${i}`) ?? ""),
+                    ),
+                    artwork: [...roles, "Booklet"].flatMap((role) =>
+                      photos.views(role).map((photo) => ({
+                        role,
+                        id: "id" in photo ? photo.id : photo.url,
+                        preview: photo.url,
+                      })),
+                    ),
+                  });
+                  dialog.current?.showModal();
+                }}
+              >
+                Preview in 3D ↗
+              </Button>
+              <dialog
+                ref={dialog}
+                aria-label="Packaging preview"
+                className="w-[min(96vw,85rem)] max-w-none max-h-[95svh] wrap-anywhere"
+                onClose={() => setPreview(undefined)}
+              >
+                {preview && (
+                  <Viewer
+                    copy={preview}
+                    closePreview={() => dialog.current?.close()}
+                  />
+                )}
+              </dialog>
             </div>
           </aside>
           <div className="min-w-0">
