@@ -1,6 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Viewer } from "@/components/player/viewer";
 import { getAlbum } from "@/db/catalog";
 
 export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
@@ -8,31 +8,35 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
   if (!album) notFound();
   const cover = album.artwork.find((photo) => photo.role === "Front");
   return (
-    <main className="mx-auto max-w-6xl px-margin py-8 wrap-anywhere">
-      <Link href="/music" className="font-semibold">
-        ← Music
-      </Link>
-      <header className="my-10 border-b border-rule pb-6">
-        <p className="label mb-4">{album.artist}</p>
-        <h1 className="title">{album.title}</h1>
-      </header>
-      <div className="grid gap-10 md:grid-cols-2">
-        <section aria-label="Artwork">
-          <div className="grid grid-cols-2 gap-4">
+    <main className="wrap-anywhere">
+      <Viewer
+        key={album.id}
+        copy={{
+          title: album.title,
+          artist: album.artist,
+          packaging: album.packaging,
+          discNames: album.discs.map((disc) => disc.name),
+          artwork: album.artwork,
+        }}
+      />
+      <div className="mx-auto grid max-w-[86rem] gap-10 px-margin py-10 md:grid-cols-[2fr_3fr] md:gap-16 md:py-14">
+        <section aria-label="Release and artwork">
+          <h2 className="font-display text-3xl">Release details</h2>
+          <div className="mt-5 grid grid-cols-3 gap-4 sm:grid-cols-4">
             {[...album.artwork]
               .sort((a, b) => Number(b === cover) - Number(a === cover))
               .map((photo) => (
                 <a
                   key={photo.id}
-                  className={photo === cover ? "col-span-2" : ""}
+                  className="hover:text-focus"
                   href={`/artwork/${photo.id}`}
                 >
                   <Image
                     unoptimized
-                    src={`/artwork/${photo.id}`}
-                    width={720}
-                    height={720}
-                    className="w-full h-auto"
+                    src={`/artwork/${photo.id}?texture`}
+                    width={180}
+                    height={180}
+                    className="mb-1 aspect-square w-full object-contain bg-ink/5"
                     alt={`${album.title} · ${photo.role}`}
                   />
                   <span className="label text-muted">{photo.role}</span>
@@ -70,18 +74,25 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
           {Array.from(album.discs.entries(), ([i, disc]) => (
             <div key={`disc-${i + 1}`} className="mb-8">
               <h2 className="mb-5 font-display text-3xl">
-                {disc.format} {i + 1} {disc.name}
+                {disc.name
+                  ? `${i + 1}. ${disc.name}`
+                  : `${disc.format} ${i + 1}`}
               </h2>
-              <ol className="list-decimal pl-6 marker:text-muted">
+              <ol className="pl-1">
                 {Array.from(disc.tracks.entries(), ([index, track]) => (
                   <li
                     key={`track-${index + 1}`}
-                    className="border-b border-rule py-2 pl-1"
+                    className="flex items-baseline gap-3 border-b border-rule py-2"
                   >
-                    <span className="float-right ml-3 tabular-nums text-muted">
+                    {!track.title.startsWith(`${index + 1}. `) && (
+                      <span className="label text-muted">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    )}
+                    {track.title}
+                    <span className="ml-auto shrink-0 tabular-nums text-muted">
                       {track.duration}
                     </span>
-                    {track.title}
                   </li>
                 ))}
               </ol>

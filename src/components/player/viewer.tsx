@@ -1,0 +1,328 @@
+"use client";
+import Image from "next/image";
+import Link from "next/link";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import type { Copy } from "./model";
+import { Reader, type ReaderHandle } from "./reader";
+import type { Mode, Player } from "./scene";
+import styles from "./viewer.module.css";
+
+const paths = {
+  zoomIn: "M5 12h14M12 5v14",
+  zoomOut: "M5 12h14",
+  reset: "M4 10a8 8 0 1 1 1 7 M4 4v6h6",
+  flip: "M5 14c-2-1-3-2-3-3 0-3 5-5 10-5s10 2 10 5-5 5-10 5H8m4-4-4 4 4 4",
+  photos: "M5 4h16v14H5z M2 8v13h15 M5 15l5-5 4 4 2-2 5 5",
+  disc: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M6 12a6 6 0 0 1 6-6",
+  open: "M12 7 3 4v14l9 3 9-3V4l-9 3v14",
+};
+function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+export function Viewer({ copy }: { copy: Copy }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const tooltip = useRef<HTMLSpanElement>(null);
+  const player = useRef<Player | null>(null);
+  const reader = useRef<ReaderHandle>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "static">(
+    "loading",
+  );
+  const [mode, setMode] = useState<Mode>("closed");
+  const [hint, setHint] = useState("");
+  const [tint, setTint] = useState<string>();
+  const [disc, setDisc] = useState(1);
+  const { title, artist, packaging, discNames, artwork } = copy;
+  const count = discNames.length;
+  const cover = artwork.find((p) => p.role === "Front") ?? artwork[0];
+  const ready = status === "ready";
+  const held = mode === "held";
+  const open = mode === "open";
+  const pair = count === 2;
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
+  const action = held ? "Put disc back" : open ? "Pick up disc" : "Open case";
+  function advance() {
+    player.current?.go(open ? "held" : "open");
+  }
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    function fallback() {
+      if (signal.aborted) return;
+      controller.abort();
+      player.current = null;
+      setStatus("static");
+    }
+    element.addEventListener("webglcontextlost", fallback, { signal });
+    import("./scene")
+      .then(async ({ createScene }) => {
+        if (signal.aborted) return;
+        const scene = await createScene(
+          element,
+          copy,
+          {
+            mode: setMode,
+            select: setDisc,
+            hint: setHint,
+            read: (role) => reader.current?.open(role),
+          },
+          signal,
+        );
+        if (signal.aborted) return;
+        player.current = scene;
+        setTint(scene.tint);
+        setStatus("ready");
+      })
+      .catch(fallback);
+    return () => {
+      controller.abort();
+      player.current = null;
+    };
+  }, [copy]);
+
+  return (
+    <section
+      aria-label="Album viewer"
+      className={styles.table}
+      style={tint ? ({ "--art": tint } as CSSProperties) : undefined}
+    >
+      <header className="mx-auto flex max-w-page items-center justify-between gap-4 px-margin pt-4 sm:pt-6">
+        <Link
+          href="/music"
+          className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
+        >
+          <span aria-hidden="true">←</span> Music
+        </Link>
+        <p className="label text-right">
+          {packaging} · {count} {count === 1 ? "disc" : "discs"}
+        </p>
+      </header>
+      <div className="px-margin text-center">
+        <p className="label mb-2">{artist}</p>
+        <h1 className="font-display text-[clamp(2rem,4.5vw,4rem)] leading-none tracking-[-.055em]">
+          {title}
+        </h1>
+      </div>
+      <div className={styles.stage}>
+        {!ready &&
+          (cover ? (
+            <a href={`/artwork/${cover.id}`} className={styles.preview}>
+              <Image
+                unoptimized
+                loading="eager"
+                fetchPriority="high"
+                width={600}
+                height={600}
+                className="size-full object-contain"
+                src={`/artwork/${cover.id}?texture`}
+                alt={`${title} · ${cover.role}`}
+              />
+            </a>
+          ) : (
+            <div className={styles.placeholder}>
+              <Icon name="disc" />
+            </div>
+          ))}
+        <canvas
+          ref={canvas}
+          className={styles.canvas}
+          style={{ visibility: ready ? "visible" : "hidden" }}
+          aria-label={`${title}, 3D ${held ? "disc" : "case"}. Arrow keys rotate, F flips, Enter to ${action.toLowerCase()}, Escape to return.`}
+          tabIndex={ready ? 0 : -1}
+          onPointerMove={(e) => {
+            const el = tooltip.current;
+            if (!el || e.pointerType === "touch") return;
+            const { offsetX: x, offsetY: y } = e.nativeEvent;
+            el.style.left = `${Math.min(Math.max(85, x), e.currentTarget.clientWidth - 85)}px`;
+            el.style.top = `${y + 18}px`;
+          }}
+          onKeyDown={(e) => {
+            const scene = player.current;
+            if (!scene || e.metaKey || e.ctrlKey || e.altKey) return;
+            switch (e.key) {
+              case "ArrowLeft":
+                scene.rotate(-0.22, 0);
+                break;
+              case "ArrowRight":
+                scene.rotate(0.22, 0);
+                break;
+              case "ArrowUp":
+                scene.rotate(0, -0.22);
+                break;
+              case "ArrowDown":
+                scene.rotate(0, 0.22);
+                break;
+              case "f":
+              case "F":
+                scene.flip();
+                break;
+              case "Escape":
+                scene.go(held ? "open" : "closed");
+                break;
+              case "Enter":
+              case " ":
+                advance();
+                break;
+              default:
+                return;
+            }
+            e.preventDefault();
+          }}
+        />
+        <span ref={tooltip} className={styles.hint} aria-hidden="true">
+          {hint}
+        </span>
+        {ready && (
+          <div className={styles.tools}>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              title="Zoom in"
+              onClick={() => player.current?.zoom(1.22)}
+            >
+              <Icon name="zoomIn" />
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              title="Zoom out"
+              onClick={() => player.current?.zoom(1 / 1.22)}
+            >
+              <Icon name="zoomOut" />
+            </button>
+            <button
+              type="button"
+              aria-label="Reset view"
+              title="Reset view"
+              onClick={() => player.current?.reset()}
+            >
+              <Icon name="reset" />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="px-4 pb-6 text-center sm:pb-9">
+        {ready && (
+          <p className="mb-3 text-sm text-muted">
+            {held
+              ? "Drag to turn · Drag the rim to spin"
+              : open
+                ? pair
+                  ? "Pick up either disc · Drag to turn"
+                  : "Pick up the disc · Drag to turn"
+                : "Drag to turn · Select the cover to open"}
+          </p>
+        )}
+        {status === "loading" && (
+          <p role="status" className="mb-3 text-sm text-muted">
+            Preparing the case…
+          </p>
+        )}
+        {status === "static" && (
+          <p className="mb-3 text-sm text-muted">
+            3D viewing is unavailable in this browser.
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 sm:gap-x-7">
+          {ready && (
+            <>
+              {open && count > 2 && (
+                <select
+                  aria-label="Choose disc"
+                  value={disc}
+                  className="min-h-11 max-w-48 border-b border-rule text-base"
+                  onChange={(e) => {
+                    player.current?.changeDisc(Number(e.target.value));
+                  }}
+                >
+                  {numbers.map((n) => (
+                    <option key={n} value={n}>
+                      Disc {n} {discNames[n - 1]}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {open && pair ? (
+                <div className="flex gap-2">
+                  {numbers.map((n) => (
+                    <Button
+                      key={n}
+                      aria-label={`Pick up disc ${n}`}
+                      className="gap-2! px-4!"
+                      onClick={() => player.current?.pickUp(n)}
+                    >
+                      <Icon name="disc" /> Disc {n}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <Button onClick={advance} className="gap-3!">
+                  <Icon name={mode === "closed" ? "open" : "disc"} />
+                  {action}
+                </Button>
+              )}
+              {open ? (
+                <Button
+                  variant="text"
+                  onClick={() => player.current?.go("closed")}
+                >
+                  Close case
+                </Button>
+              ) : (
+                <Button variant="text" onClick={() => player.current?.flip()}>
+                  <Icon name="flip" />
+                  {held ? "Flip disc" : "Turn over"}
+                </Button>
+              )}
+              {held && (
+                <Button variant="text" onClick={() => player.current?.spin()}>
+                  Spin
+                </Button>
+              )}
+              {open && artwork.some((p) => p.role === "Booklet") && (
+                <Button
+                  aria-haspopup="dialog"
+                  variant="text"
+                  onClick={() => reader.current?.open("Booklet")}
+                >
+                  Booklet
+                </Button>
+              )}
+            </>
+          )}
+          {artwork.length > 0 && (
+            <Button
+              aria-haspopup="dialog"
+              variant="text"
+              onClick={() =>
+                reader.current?.open(held ? `Disc ${disc}` : undefined)
+              }
+            >
+              <Icon name="photos" />
+              Photos ({artwork.length})
+            </Button>
+          )}
+        </div>
+      </div>
+      <Reader ref={reader} title={title} artwork={artwork} />
+    </section>
+  );
+}

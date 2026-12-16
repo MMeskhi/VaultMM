@@ -44,4 +44,4 @@ Use Tailwind's 4px spacing increments. Start with 8px between an icon and text, 
 
 ## Artwork
 
-The generated mountain sleeve in `src/assets/volume-01.png` identifies the archive's music volume. Keep it separate from individual release covers. The current viewer is a CSS illustration. The future album viewer will use each copy's photos and metadata.
+The generated mountain sleeve in `src/assets/volume-01.png` identifies the archive's music volume. Keep it separate from individual release covers. The homepage uses a CSS illustration. The [album viewer](src/components/player/viewer.tsx) uses Three.js with each copy's photos and a paper background tinted by the front cover. A missing scan gets a VaultMM insert or label. Keep the reflective underside consistent across discs.

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import sharp from "sharp";
 import { z } from "zod";
 import { isOwner } from "@/app/admin/access";
 import { database } from "@/db/catalog";
@@ -26,6 +27,32 @@ export async function GET(
   if (!row.published) {
     if (!new URL(request.url).searchParams.has("preview")) notFound();
     if (!(await isOwner())) notFound();
+  }
+  // WebGL needs same-origin pixels. Keep signed redirects for the originals.
+  if (new URL(request.url).searchParams.has("texture")) {
+    let bytes = row.image;
+    if (row.objectKey) {
+      const photo = await fetch(await readPhoto(row.objectKey), {
+        redirect: "error",
+        cache: "no-store",
+        signal: request.signal,
+      });
+      if (!photo.ok) return new Response(null, { status: 502 });
+      bytes = new Uint8Array(await photo.arrayBuffer());
+    }
+    if (!bytes) notFound();
+    const texture = await sharp(bytes)
+      .resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 88 })
+      .toBuffer();
+    return new Response(new Uint8Array(texture), {
+      headers: {
+        "Content-Type": "image/webp",
+        "Cache-Control": row.published
+          ? "private, max-age=300"
+          : "private, no-store",
+      },
+    });
   }
   if (row.objectKey)
     return new Response(null, {

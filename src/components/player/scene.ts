@@ -1,0 +1,335 @@
+import * as THREE from "three";
+import { gestures, type Hit } from "./gestures";
+import { buildModel, type Copy, dispose } from "./model";
+
+export type Mode = "closed" | "open" | "held";
+type Callbacks = {
+  mode: (value: Mode) => void;
+  select: (number: number) => void;
+  hint: (value: string) => void;
+  read: (role: string) => void;
+};
+export type Player = Awaited<ReturnType<typeof createScene>>;
+const { smoothstep, lerp, clamp } = THREE.MathUtils;
+const { PI } = Math;
+
+export async function createScene(
+  canvas: HTMLCanvasElement,
+  copy: Copy,
+  callbacks: Callbacks,
+  signal: AbortSignal,
+) {
+  const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
+  if (!context) throw new Error("WebGL unavailable");
+  const model = await buildModel(copy, signal);
+  signal.throwIfAborted();
+  const { base, lid, tray, mounts } = model;
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    context,
+    alpha: true,
+    antialias: true,
+  });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  const camera = new THREE.PerspectiveCamera(22, 1, 20, 1200);
+  camera.position.z = 510;
+  const scene = new THREE.Scene();
+  const pivot = new THREE.Group();
+  const body = new THREE.Group();
+  body.add(base, lid, tray);
+  pivot.add(body, ...mounts.map((m) => m.disc));
+  const key = new THREE.DirectionalLight(0xfff9f3, 2);
+  key.position.set(-3, 4, 6);
+  scene.add(pivot, key, new THREE.HemisphereLight(0xffffff, 0xfbf8f3, 1.7));
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const aim = new THREE.Quaternion();
+  const turn = new THREE.Quaternion();
+  const axis = new THREE.Vector3(0, 0, 1);
+  const ray = new THREE.Raycaster();
+  let mode: Mode = "closed";
+  let target = 0;
+  let position = 0;
+  let goalZoom = 1;
+  let zoom = 1;
+  let hover = 0;
+  let lift = 0;
+  let speed = 0;
+  let frame = 0;
+  let last = 0;
+  let number = 1;
+  let overDisc = 0;
+  const origin = new THREE.Vector3();
+  const neutral = new THREE.Quaternion();
+  const localFrame = new THREE.Matrix4();
+  const carrier = new THREE.Matrix4();
+  function selected() {
+    return mounts.length === 1 ? mounts[0] : mounts[number - 1];
+  }
+  function rest() {
+    aim.setFromEuler(
+      new THREE.Euler(
+        -0.14,
+        mode === "closed" ? 0.21 : -0.045,
+        mode === "open" ? -0.018 : -0.055,
+      ),
+    );
+    speed = 0;
+    goalZoom = 1;
+    draw();
+  }
+  function go(next: Mode) {
+    mode = next;
+    target = next === "closed" ? 0 : next === "open" ? 1 : 2;
+    highlight();
+    rest();
+    callbacks.mode(mode);
+  }
+  function rotate(dx: number, dy: number) {
+    speed = 0;
+    turn.setFromEuler(new THREE.Euler(dy, dx, 0));
+    aim.premultiply(turn).normalize();
+    draw();
+  }
+  function magnify(factor: number) {
+    goalZoom = clamp(goalZoom * factor, 0.7, 2.5);
+    draw();
+  }
+  function flip() {
+    rotate(PI, 0);
+  }
+  function spin(angle: number) {
+    // Screen clockwise becomes local counterclockwise on the reverse side.
+    const back = aim.x ** 2 + aim.y ** 2 > 0.5;
+    aim
+      .multiply(turn.setFromAxisAngle(axis, back ? -angle : angle))
+      .normalize();
+    draw();
+  }
+  function coast(velocity: number) {
+    speed = reduced.matches ? 0 : clamp(velocity, -0.009, 0.009);
+    draw();
+  }
+  function flick() {
+    spin(-0.5);
+    coast(-0.008);
+  }
+  function changeDisc(n: number) {
+    if (n === number || n < 1 || n > copy.discNames.length) return;
+    number = n;
+    callbacks.select(n);
+    if (mounts.length === 1) model.changeDisc(n)?.then(draw);
+    draw();
+  }
+  function pickUp(n: number) {
+    changeDisc(n);
+    go("held");
+  }
+  function fold(distance?: number) {
+    if (distance === undefined) {
+      go(position >= 0.5 ? "open" : "closed");
+      return;
+    }
+    const start = mode === "open" ? 1 : 0;
+    position = target = clamp(start + distance * 1.8, 0, 1);
+    draw();
+  }
+  function highlight(hit?: Hit) {
+    if (hit?.number) overDisc = hit.number;
+    hover = reduced.matches
+      ? 0
+      : hit?.drag === "lift" || (hit && mode === "closed")
+        ? 1
+        : 0;
+    callbacks.hint(hit?.label ?? "");
+    draw();
+  }
+  function hit(x: number, y: number): Hit | undefined {
+    if (Math.abs(position - target) > 0.04) return;
+    const pointer = new THREE.Vector2(
+      (2 * x) / canvas.clientWidth,
+      (-2 * y) / canvas.clientHeight,
+    );
+    ray.setFromCamera(pointer, camera);
+    const disc = selected().disc;
+    const [intersection] = ray.intersectObjects(
+      mode === "held" ? [disc] : pivot.children,
+    );
+    if (mode === "held") {
+      // The spindle hole has no mesh. Keep the centre tappable too.
+      if (!intersection && Math.hypot(x, y) > canvas.clientHeight * 0.08 * zoom)
+        return;
+      const radius = intersection
+        ? disc.worldToLocal(intersection.point).length()
+        : 0;
+      if (radius > 47)
+        return {
+          label: "Drag the rim to spin",
+          drag: "spin",
+          activate: flick,
+        };
+      return { label: "Flip disc", activate: flip };
+    }
+    if (!intersection) return;
+    const { object, point } = intersection;
+    const role = object.userData.role;
+    const inspect = (name: string) => ({
+      label:
+        name === "Booklet" ? "Read booklet" : `Inspect ${name.toLowerCase()}`,
+      activate: () => callbacks.read(name),
+    });
+    if (mode === "closed") {
+      if (role && role !== "Front") return inspect(role);
+      const cover = body.worldToLocal(point);
+      if (cover.x > 42 && cover.z > 0 && x > 0)
+        return {
+          label: "Pull left to open",
+          edge: "right",
+          activate: () => go("open"),
+        };
+      return { label: "Open case", activate: () => go("open") };
+    }
+    // The hub and tray are visible through the hole and stay below the
+    // hovering disc. Test the whole footprint in the case's coordinates.
+    for (const [index, mount] of mounts.entries()) {
+      const local = mount.tray.worldToLocal(point.clone());
+      const n = mounts.length === 1 ? number : index + 1;
+      if (Math.hypot(local.x - 5, local.y) <= 60.1 && local.z >= -0.1)
+        return {
+          label: `Pick up disc ${n}`,
+          drag: "lift",
+          number: n,
+          activate: () => pickUp(n),
+        };
+    }
+    const inside = body.worldToLocal(point);
+    if (inside.x < -168 && inside.z > lid.position.z && x < 0)
+      return {
+        label: "Pull right to close",
+        edge: "left",
+        activate: () => go("closed"),
+      };
+    if (role) return inspect(role);
+    if (inside.x < -66 && copy.artwork.some((p) => p.role === "Booklet"))
+      return inspect("Booklet");
+    return { label: "Close case", activate: () => go("closed") };
+  }
+
+  // One continuous path: first swing the hinge, then lift off the hub.
+  // Reversing mid-gesture follows the same path back into the tray.
+  function render(now: number) {
+    frame = 0;
+    const dt = clamp(now - last, 1, 50);
+    last = now;
+    const ease = reduced.matches ? 1 : 1 - Math.exp(-dt / 70);
+    const step = reduced.matches ? 2 : dt / 620;
+    position += clamp(target - position, -step, step);
+    zoom = lerp(zoom, goalZoom, ease);
+    lift = lerp(lift, hover, ease);
+    if (Math.abs(speed) > 0.00003) {
+      spin(speed * dt);
+      speed *= Math.exp(-dt / 450);
+    }
+    pivot.quaternion.slerp(aim, ease);
+    const opened = smoothstep(position, 0, 1);
+    const raised = smoothstep(position, 1, 1.65);
+    const held = smoothstep(position, 1.15, 2);
+    const shift = 66 * opened;
+    body.position.set(shift, -320 * held, -150 * held);
+    body.visible = held < 1;
+    lid.rotation.y =
+      -opened * (PI - 0.045) - (mode === "closed" ? 0.024 * lift : 0);
+    // Compute each spindle in the pivot's coordinate system. Only the
+    // selected disc leaves its carrier as the case drops out of view.
+    pivot.updateMatrixWorld();
+    localFrame.copy(pivot.matrixWorld).invert();
+    for (const [index, mount] of mounts.entries()) {
+      const { disc } = mount;
+      const active = mount === selected();
+      const n = mounts.length === 1 ? number : index + 1;
+      const peek = mode === "open" && overDisc === n ? lift * 2 : 0;
+      carrier.multiplyMatrices(localFrame, mount.tray.matrixWorld);
+      disc.visible = active || body.visible;
+      disc.quaternion.setFromRotationMatrix(carrier);
+      disc.position.set(5, 0, 1.5 + peek).applyMatrix4(carrier);
+      if (active) {
+        disc.position.y -= body.position.y;
+        disc.position.z -= body.position.z;
+        disc.position.lerp(origin, held);
+        disc.position.z += 35 * (raised - held);
+        disc.quaternion.slerp(neutral, held);
+      }
+    }
+    // Fit the full spread on portrait screens without shrinking the loose disc.
+    const size = lerp(
+      lerp(
+        Math.max(174, 195 / camera.aspect),
+        Math.max(180, 318 / camera.aspect),
+        opened,
+      ),
+      Math.max(152, 156 / camera.aspect),
+      held,
+    );
+    // The leading edge rises nearly 140 mm towards the perspective camera.
+    const clearance = Math.sin(PI * opened) * 72;
+    camera.zoom =
+      (zoom * 2 * camera.position.z * Math.tan((camera.fov * PI) / 360)) /
+      (size + clearance);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    if (
+      position !== target ||
+      pivot.quaternion.angleTo(aim) > 0.0001 ||
+      Math.abs(speed) > 0.00003 ||
+      Math.abs(zoom - goalZoom) > 0.0001 ||
+      Math.abs(hover - lift) > 0.001
+    )
+      draw();
+  }
+  function draw() {
+    if (!frame && !signal.aborted) frame = requestAnimationFrame(render);
+  }
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    renderer.setSize(w, h, false);
+    draw();
+  }
+  rest();
+  pivot.quaternion.copy(aim);
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  const removeGestures = gestures(canvas, {
+    hit,
+    rotate,
+    spin,
+    coast,
+    fold,
+    zoom: magnify,
+    hover: highlight,
+  });
+  signal.addEventListener(
+    "abort",
+    () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      removeGestures();
+      dispose(scene);
+      renderer.dispose();
+    },
+    { once: true },
+  );
+  return {
+    go,
+    flip,
+    rotate,
+    reset: rest,
+    zoom: magnify,
+    changeDisc,
+    pickUp,
+    tint: model.tint,
+    spin: flick,
+  };
+}

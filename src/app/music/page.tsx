@@ -29,7 +29,7 @@ export default async function Music() {
             href={`/music/${album.id}`}
             className="group wrap-anywhere"
           >
-            <div className="mb-5 grid aspect-square place-items-center bg-ink/5 motion-safe:transition-transform group-hover:-translate-y-1">
+            <div className="relative mb-5 grid aspect-square place-items-center bg-ink/5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:-rotate-2">
               {album.cover ? (
                 <Image
                   unoptimized
@@ -42,6 +42,12 @@ export default async function Music() {
               ) : (
                 <span className="size-3/4 rounded-full border border-rule bg-paper ring-1 ring-inset ring-ink/10" />
               )}
+              <span
+                aria-hidden="true"
+                className="absolute bottom-4 rounded-full bg-ink px-5 py-3 text-sm text-paper opacity-0 motion-safe:transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+              >
+                Open album ↗
+              </span>
             </div>
             <h2 className="font-display text-3xl leading-tight tracking-tight">
               {album.title}

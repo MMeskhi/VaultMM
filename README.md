@@ -25,6 +25,14 @@ Drizzle applies migrations from `drizzle/` on first access. The embedded Postgre
 
 Without hosted credentials, editing is available only on the local development server. Keep it on loopback. For phone access, follow [the hosted setup](HOSTING.md) to configure Better Auth, PostgreSQL and a private R2 bucket. Setting hosted credentials switches to a separate database. Local entries stay on disk until you explicitly copy them.
 
+## Handling an album
+
+Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
+
+Use straight-on photos cropped to each surface. Disc images work best as tight squares with the hole centred. A two-disc release shows both discs side by side. Larger releases use a disc selector. Jewel cases and card packaging use different materials on the same hinged layout.
+
+The viewer loads Three.js only on the album page. WebGL textures use the same-origin `/artwork/[id]?texture` route, which checks photo visibility before reading and resizing the image. The originals retain their existing delivery path. No public bucket or additional browser permissions are needed.
+
 ## Verification
 
 | Command                       | Purpose                                             |

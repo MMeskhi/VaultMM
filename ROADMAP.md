@@ -30,14 +30,16 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 ## 4. Browsing
 
 - [ ] Artwork grid, compact list and spine shelf views. Add shareable search, filters, sorting and a random album picker.
-- [ ] Extract muted artwork colors for detail pages. Keep readable contrast and respect reduced motion.
+- [x] Tint the album viewer with the cover color and respect reduced motion.
 - [ ] Add statistics for owned copies, physical discs, track counts, playing time, collection growth and artists. Keep physical totals separate from published entries.
 
 ## 5. Physical viewer
 
-- [ ] Build a reusable React Three Fiber and Drei viewer with matching editor preview. Start with a hinged jewel case and removable disc.
-- [ ] Add folding digipaks, sleeves, box sets and a booklet reader. Use the owner's uploaded textures.
-- [ ] Retain static photos for missing textures, reduced motion and unsupported devices.
+- [x] Build the public Three.js viewer with a hinged cover, removable discs, reflective undersides, spin, tilt and zoom.
+- [x] Use the uploaded case and disc photos. Add a separate reader for artwork and booklet pages.
+- [x] Provide keyboard and touch controls, reduced motion, generated labels and a static photo fallback.
+- [ ] Model individual box lids, sleeve pockets, extra folds and swing trays for larger sets. The current viewer uses a single hinged spread.
+- [ ] Match the editor preview to the public 3D viewer.
 
 ## 6. Expansion
 
