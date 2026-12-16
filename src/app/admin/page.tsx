@@ -1,8 +1,8 @@
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getAlbum, listAlbums } from "@/db/catalog";
-import { hosted, isOwner, sessionCookie } from "./access";
+import { authClient, hosted, isOwner } from "./access";
 import { Editor } from "./editor";
 
 export const metadata = {
@@ -35,7 +35,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
           <form
             action={async () => {
               "use server";
-              (await cookies()).delete(sessionCookie);
+              await authClient().api.signOut({ headers: await headers() });
               redirect("/admin/login");
             }}
           >

@@ -1,26 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
-import { cookies, headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { nextCookies } from "better-auth/next-js";
+import { headers } from "next/headers";
 import { cache } from "react";
+import { createAuth } from "@/db/auth";
 
-export const sessionCookie = "vault-session";
 export const hosted = Boolean(
-  process.env.DATABASE_URL || process.env.SUPABASE_URL || process.env.VERCEL,
+  process.env.DATABASE_URL || process.env.BETTER_AUTH_URL || process.env.VERCEL,
 );
+let instance: ReturnType<typeof createAuth> | undefined;
 export function authClient() {
-  const {
-    SUPABASE_URL: url,
-    SUPABASE_PUBLISHABLE_KEY: key,
-    VAULT_OWNER_ID: owner,
-  } = process.env;
-  if (!hosted || !url || !key || !owner) notFound();
-  return createClient(url, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  }).auth;
+  instance ??= createAuth(process.env.DATABASE_URL, {
+    plugins: [nextCookies()],
+  });
+  return instance.auth;
 }
 
 export const isOwner = cache(async () => {
@@ -31,10 +22,13 @@ export const isOwner = cache(async () => {
       Boolean(host && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host))
     );
   }
-  const token = (await cookies()).get(sessionCookie)?.value;
-  if (!token) return false;
-  const { data, error } = await authClient().getUser(token);
-  return !error && !!data.user && data.user.id === process.env.VAULT_OWNER_ID;
+
+  const owner = process.env.VAULT_OWNER_EMAIL?.trim().toLowerCase();
+  if (!owner) return false;
+  const session = await authClient().api.getSession({
+    headers: await headers(),
+  });
+  return session?.user.email.toLowerCase() === owner;
 });
 
 export function sameOrigin(request: Request) {

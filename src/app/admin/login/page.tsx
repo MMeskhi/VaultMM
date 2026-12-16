@@ -1,25 +1,22 @@
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
-import { authClient, hosted, isOwner, sessionCookie } from "../access";
+import { authClient, hosted, isOwner } from "../access";
 
 async function login(form: FormData) {
   "use server";
-  const auth = authClient();
-  const { data, error } = await auth.signInWithPassword({
-    email: String(form.get("email")).trim(),
-    password: String(form.get("password")),
-  });
-  if (error || !data.session || data.user.id !== process.env.VAULT_OWNER_ID)
+  const email = String(form.get("email")).trim().toLowerCase();
+  if (!hosted || email !== process.env.VAULT_OWNER_EMAIL?.trim().toLowerCase())
     redirect("/admin/login?failed=1");
-  (await cookies()).set(sessionCookie, data.session.access_token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: data.session.expires_in,
-  });
+  try {
+    await authClient().api.signInEmail({
+      headers: await headers(),
+      body: { email, password: String(form.get("password")) },
+    });
+  } catch {
+    redirect("/admin/login?failed=1");
+  }
   redirect("/admin");
 }
 

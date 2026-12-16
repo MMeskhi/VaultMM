@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { getMigrations } from "better-auth/db/migration";
 import { drizzle as embedded } from "drizzle-orm/pglite";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { createAuth } from "../src/db/auth.ts";
 import { albums, photos } from "../src/db/schema.ts";
 import { putPhoto, readPhoto, removePhoto } from "../src/db/storage.ts";
 
@@ -82,8 +84,32 @@ async function cleanPending() {
 try {
   switch (process.argv[2]) {
     case "migrate":
-      await migrate(db, { migrationsFolder: "drizzle" });
-      console.log("Hosted schema ready.");
+    case "owner":
+      {
+        await migrate(db, { migrationsFolder: "drizzle" });
+        const { auth, pool } = createAuth(connection, {
+          bootstrap: process.argv[2] === "owner",
+        });
+        try {
+          await (await getMigrations(auth.options)).runMigrations();
+          if (process.argv[2] === "owner") {
+            const email = process.env.VAULT_OWNER_EMAIL?.trim().toLowerCase();
+            const password = process.env.VAULT_SETUP_PASSWORD;
+            if (!email || !password || password.length < 12)
+              throw new Error(
+                "Set VAULT_OWNER_EMAIL and VAULT_SETUP_PASSWORD (12+ characters).",
+              );
+            await auth.api.signUpEmail({
+              body: { name: "VaultMM", email, password },
+            });
+            console.log(
+              "Owner created. Remove VAULT_SETUP_PASSWORD from .env.local.",
+            );
+          } else console.log("Hosted schema ready.");
+        } finally {
+          await pool.end();
+        }
+      }
       break;
     case "copy":
       await copyLocal();

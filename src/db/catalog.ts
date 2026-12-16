@@ -19,7 +19,7 @@ async function connect(): Promise<PgDatabase<PgQueryResultHKT>> {
     });
     return remote(sql);
   }
-  if (process.env.VERCEL || process.env.SUPABASE_URL)
+  if (process.env.VERCEL || process.env.BETTER_AUTH_URL)
     throw new Error("Configure DATABASE_URL for hosted storage.");
   const client = new PGlite(path.resolve("vault-data"));
   const db = drizzle(client);

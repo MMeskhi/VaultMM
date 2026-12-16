@@ -21,7 +21,7 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 
 ## 3. Hosted administration
 
-- [x] Add Supabase Auth, owner checks, hosted Postgres connections, private R2 storage and one-at-a-time photo uploads.
+- [x] Add Better Auth, owner checks, Neon Postgres connections, private R2 storage and one-at-a-time photo uploads.
 - [x] Prepare the schema migration and an ID-preserving local copy command with image verification.
 - [ ] Configure [hosted accounts](HOSTING.md), back up the local database and transfer existing entries.
 - [ ] Verify owner login, draft isolation, publishing and sign-out on the deployed site from a phone.
