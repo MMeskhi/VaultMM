@@ -19,6 +19,11 @@ test("R2 uses private object URLs and short-lived, signed requests", async (t) =
   }
   const file = `photos/${crypto.randomUUID()}.webp`;
   const url = new URL(await readPhoto(file));
+  process.env.R2_BUCKET = ' "vault-test" ';
+  assert.equal(new URL(await readPhoto(file)).pathname, url.pathname);
+  process.env.R2_BUCKET = "R2_BUCKET=vault-test";
+  await assert.rejects(readPhoto(file), /Check R2_BUCKET/);
+  process.env.R2_BUCKET = settings.R2_BUCKET;
   assert.equal(url.pathname, `/vault-test/${file}`);
   assert.equal(url.searchParams.get("X-Amz-Expires"), "120");
   assert.ok(url.searchParams.has("X-Amz-Signature"));
@@ -29,7 +34,10 @@ test("R2 uses private object URLs and short-lived, signed requests", async (t) =
     requests.push(request);
     return new Response(null, { status: 200 });
   });
-  await putPhoto(file, new Uint8Array([10, 20]));
+  const image = new Uint8Array([0, 10, 20, 0]).subarray(1, 3);
+  await putPhoto(file, image);
+  assert.equal(requests[0].headers.get("content-length"), "2");
+  assert.deepEqual(new Uint8Array(await requests[0].arrayBuffer()), image);
   await removePhoto(file);
   assert.deepEqual(
     requests.map((req) => req.method),

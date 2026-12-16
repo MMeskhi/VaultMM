@@ -1,6 +1,6 @@
 import { database } from "@/db/catalog";
 import { photos } from "@/db/schema";
-import { putPhoto, removePhoto } from "@/db/storage";
+import { putPhoto, removePhoto, StorageError } from "@/db/storage";
 import { hosted, isOwner, sameOrigin } from "../access";
 import { processPhoto } from "../image";
 
@@ -24,18 +24,36 @@ export async function POST(request: Request) {
   const db = await database();
   try {
     await putPhoto(objectKey, image);
-    try {
-      await db
-        .insert(photos)
-        .values({ id, objectKey, role: "pending", position: 0 });
-    } catch (error) {
-      await removePhoto(objectKey);
-      throw error;
-    }
+  } catch (error) {
+    const message =
+      error instanceof StorageError
+        ? error.message
+        : "Couldn’t reach R2. Check the storage connection.";
+    console.error("Photo upload", id, message);
+    return Response.json({ error: message }, { status: 502 });
+  }
+  try {
+    await db
+      .insert(photos)
+      .values({ id, objectKey, role: "pending", position: 0 });
     return Response.json({ id });
-  } catch {
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : null;
+    console.error(
+      "Photo record failed",
+      id,
+      cause && typeof cause === "object" && "code" in cause
+        ? cause.code
+        : "unknown",
+    );
+    await removePhoto(objectKey).catch(() =>
+      console.error("Photo cleanup failed", id),
+    );
     return Response.json(
-      { error: "Couldn’t store the photo. Check storage settings." },
+      {
+        error:
+          "R2 accepted the photo but Neon couldn’t save its record. Check the database migrations.",
+      },
       { status: 502 },
     );
   }
