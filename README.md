@@ -17,7 +17,7 @@ Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. 
 
 ## Manage your collection
 
-Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Artist and title are required. Each album represents an owned copy. Set the packaging and disc count before picking images. Paste one track per line with an optional trailing duration such as `4:22`. Private fields stay in the editor.
+Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Artist and title are required. Each album represents an owned copy. Set the packaging and disc count before picking images. Enter a title and optional duration for each numbered track. Press Enter or select **Add track** for the next row. To fill several rows, paste one track per line into an empty title field with an optional trailing duration such as `4:22`. Private fields stay in the editor.
 
 New entries start as drafts. Check **Publish on /music** and save to include an album in [Music](http://127.0.0.1:3000/music). Clear it to unpublish. Changing the packaging preserves saved photos until you remove them. Uploaded images are rotated using their orientation metadata and converted to WebP up to 2400 pixels. Keep your originals.
 

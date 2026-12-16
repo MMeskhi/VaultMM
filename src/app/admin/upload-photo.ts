@@ -1,6 +1,10 @@
 // Keep each phone photo below the host's function request limit.
-async function compact(file: File) {
-  if (file.size <= 4_000_000) return file;
+export async function compact(file: File) {
+  if (
+    file.size <= 4_000_000 &&
+    ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+  )
+    return file;
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
