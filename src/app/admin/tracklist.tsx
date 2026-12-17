@@ -10,30 +10,26 @@ const row =
 
 type Track = Disc["tracks"][number];
 
-// Read the form in DOM order only when saving, including rows inserted by paste.
-export function readTracks(data: FormData, disc: number) {
-  const durations = data.getAll(`duration-${disc}`);
-  return data
-    .getAll(`track-${disc}`)
-    .map((title, index) => ({
-      title: String(title).trim(),
-      duration: String(durations[index] ?? ""),
-    }))
-    .filter(({ title, duration }) => title || duration);
-}
-
 export const Tracklist = memo(function Tracklist({
   disc,
   tracks,
+  onChange,
 }: {
   disc: number;
   tracks?: Disc["tracks"];
+  onChange: (tracks: Track[]) => void;
 }) {
   const [rows, setRows] = useState(() =>
     (tracks?.length ? tracks : [empty]).map((track, id) => ({ track, id })),
   );
   const nextId = useRef(rows.length);
   const list = useRef<HTMLDivElement>(null);
+  function update(next: typeof rows) {
+    setRows(next);
+    onChange(
+      next.map((r) => r.track).filter((t) => t.title.trim() || t.duration),
+    );
+  }
   function focus(index: number) {
     requestAnimationFrame(() =>
       list.current
@@ -53,7 +49,7 @@ export const Tracklist = memo(function Tracklist({
       ...inserted,
       ...rows.slice(index + 1),
     ];
-    setRows(next.length ? next : [{ track: empty, id: nextId.current++ }]);
+    update(next.length ? next : [{ track: empty, id: nextId.current++ }]);
     const target = inserted.length
       ? index + inserted.length - 1
       : Math.min(index, next.length - 1);
@@ -70,7 +66,12 @@ export const Tracklist = memo(function Tracklist({
       {rows.map(({ track, id }, index) => (
         <TrackRow
           key={id}
-          initial={track}
+          track={track}
+          setTrack={(changed) =>
+            update(
+              rows.map((r) => (r.id === id ? { ...r, track: changed } : r)),
+            )
+          }
           index={index}
           disc={disc}
           count={rows.length}
@@ -92,7 +93,8 @@ export const Tracklist = memo(function Tracklist({
 });
 
 function TrackRow({
-  initial,
+  track,
+  setTrack,
   index,
   disc,
   count,
@@ -100,7 +102,8 @@ function TrackRow({
   add,
   replace,
 }: {
-  initial: Track;
+  track: Track;
+  setTrack: (value: Track) => void;
   index: number;
   disc: number;
   count: number;
@@ -108,7 +111,6 @@ function TrackRow({
   add: () => void;
   replace: (tracks: Track[]) => void;
 }) {
-  const [track, setTrack] = useState(initial);
   const label = `Disc ${disc} track ${index + 1}`;
   function advance(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;

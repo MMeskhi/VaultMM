@@ -32,7 +32,12 @@ export const albums = pgTable("albums", {
     .notNull(),
   personal: jsonb()
     .$type<
-      Pick<AlbumInput, "price" | "shop" | "notes" | "acquired" | "condition">
+      Pick<
+        AlbumInput,
+        "price" | "shop" | "notes" | "acquired" | "condition"
+      > & {
+        artworkSources?: Record<string, { release: string; image: string }>;
+      }
     >()
     .notNull(),
   updated: timestamp({ withTimezone: true }).defaultNow().notNull(),

@@ -19,9 +19,13 @@ Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. 
 
 ## Manage your collection
 
-Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Artist and title are required. Each album represents an owned copy. Set the packaging and disc count before picking images. Enter a title and optional duration for each numbered track. Press Enter or select **Add track** for the next row. To fill several rows, paste one track per line into an empty title field with an optional trailing duration such as `4:22`. Private fields stay in the editor.
+Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Scan a barcode, choose a photo, type the digits, or use **Search without a barcode**. **Enter manually** works without a lookup. Review the match and choose **Use these details** to fill empty fields. An artist and title are enough to save a copy. A duplicate warning lets you compare another entry without preventing a second copy.
 
-New entries start as drafts. Check **Publish on /music** and save to include an album in [Music](http://127.0.0.1:3000/music). Clear it to unpublish. Changing the packaging preserves saved photos until you remove them. Uploaded images are rotated using their orientation metadata and converted to WebP up to 2400 pixels. Keep your originals.
+The overview lets you edit sections in any order. Check **Packaging** before choosing artwork. Select **Tracklist** to edit individual tracks, press Enter to advance, or paste one track per line into an empty title. A trailing duration such as `4:22` is optional. **Review & notes** keeps private details separate from the public review.
+
+**Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.
+
+Unsaved edits and accepted photo crops are backed up in this browser when storage is available. Open the catalog on the same device and browser to resume. Saving or discarding clears the backup. Use a private draft for durable storage across devices. Keep your original photos separately. Changing packaging preserves saved photos until you remove them. Uploads are oriented and converted to WebP up to 2400 pixels.
 
 Drizzle applies migrations from `drizzle/` on first access. The embedded PostgreSQL database (PGlite) stores entries and processed photos together in the ignored `vault-data/` folder. Stop the server before backing up the entire folder. Run only one server per data directory. Generate migrations after editing the schema with `corepack.cmd pnpm exec drizzle-kit generate`, then restart the server.
 
@@ -31,7 +35,7 @@ Without hosted credentials, editing is available only on the local development s
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
 
-In **Photos**, select a surface and use **Take photo** or **Choose file**. Keep the camera parallel to the print. Match the outline, including the disc rim and centre hole or the sleeve notch. Hold spines horizontally with the text reading left to right. Live camera guides require camera access on HTTPS or localhost. If that’s unavailable, use your device camera and frame the result afterwards.
+In **Artwork**, select a surface and use **Take photo** or **Choose file**. Keep the camera parallel to the print. Match the outline, including the disc rim and centre hole or the sleeve notch. Hold spines horizontally with the text reading left to right. Live camera guides require camera access on HTTPS or localhost. If that’s unavailable, use your device camera and frame the result afterwards.
 
 Drag to position the image, pinch or use the zoom slider, and straighten the edges against the grid. Arrow keys nudge the image when a slider is not focused. **Use photo** keeps only the framed area. Booklet pages can use their original aspect ratio. **Adjust crop** reopens the original while the photo is staged. **Preview in 3D** shows the result before upload. Saving sends only the cropped files, so keep your originals.
 

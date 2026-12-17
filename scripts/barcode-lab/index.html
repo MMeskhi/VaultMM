@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src 'self' blob: data:">
+  <title>Barcode test · VaultMM</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin:0; color:#1b1b19; background:#f7f5ee; font:16px/1.5 system-ui,sans-serif }
+    main { max-width:780px; margin:auto; padding:24px 5% 48px }
+    header, .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+    header { border-bottom:1px solid; padding-bottom:16px }
+    small, label { font:600 12px/1.4 system-ui; letter-spacing:.1em; text-transform:uppercase }
+    strong { letter-spacing:-.04em; font-size:20px }
+    h1, h2 { font:normal clamp(46px,8vw,78px)/1 Georgia,serif; letter-spacing:-.055em; margin:36px 0 0 }
+    h1::after { content:"."; color:#f34b23 }
+    h2 { font-size:32px; margin:0 }
+    p { color:#595954; max-width:50ch; margin:14px 0 24px }
+    button, input, select { font:inherit; background:transparent; color:inherit; border:1px solid #1b1b19; min-height:46px; padding:10px 16px }
+    button { border-radius:32px; cursor:pointer }
+    dialog button { padding:9px 13px }
+    button:disabled { opacity:.55; cursor:wait }
+    :focus-visible { outline:3px solid #ad3213; outline-offset:4px }
+    #choose { background:#1b1b19; color:#f7f5ee }
+    .actions { display:flex; gap:10px; flex-wrap:wrap }
+    .actions button { flex:auto }
+    canvas { display:block; max-width:100%; max-height:36vh; width:auto; height:auto }
+    .note { font-size:14px; margin:8px 0; color:#595954 }
+    dialog { width:min(96vw,520px); max-height:94dvh; background:#f7f5ee; color:#1b1b19; border:none; padding:18px; overscroll-behavior:contain }
+    dialog canvas { touch-action:none; cursor:move; background:#dedcd4; margin:auto; max-height:35vh; outline:1px solid #b7b6ad }
+    dialog input[type=range] { display:block; width:100%; accent-color:#1b1b19; padding:0; margin:8px 0 12px }
+    dialog a { color:inherit }
+    dialog .row { margin-bottom:14px }
+    dialog .note { overflow-wrap:anywhere }
+    dialog::backdrop { background:#1b1b19aa }
+    .gallery button { border:0; border-radius:0; padding:0; font-size:14px; width:100%; overflow-wrap:anywhere }
+    .artwork .actions button { padding:10px 12px; font-size:15px }
+    #expected { width:100%; margin:7px 0 20px; font:16px monospace; border-color:#b7b6ad }
+    #expected:invalid { border-color:#ad3213 }
+    li { border-top:1px solid #b7b6ad; padding:12px 0; overflow-wrap:anywhere }
+    #manual:not([hidden]) { display:flex; gap:8px; margin:12px 0 4px }
+    #digits { width:0; flex:1; font:16px monospace; padding:10px }
+    #results { overflow-wrap:anywhere; margin-bottom:24px }
+    #results h2 { margin:8px 0; line-height:1.1; letter-spacing:-.035em }
+    #results h3 { margin:24px 0 8px; font-size:16px }
+    #results small { color:#ad3213 }
+    #results button { text-align:left; margin:6px 0 }
+    #results .edition { width:100%; border-radius:0; border:0; border-top:1px solid #b7b6ad; padding:12px 0 }
+    .edition span { display:block; font-size:14px; color:#595954 }
+    #results a { color:inherit; text-underline-offset:4px; display:inline-block; padding:12px 0 }
+    #results li { display:grid; grid-template-columns:2em 1fr auto; gap:8px; font-variant-numeric:tabular-nums; padding:8px 0 }
+    #results li span { color:#595954 }
+    #online { margin:0 0 20px }
+    #online input { min-height:0; width:18px; height:18px; vertical-align:middle; accent-color:#1b1b19 }
+    #online label { text-transform:none; font-size:15px; letter-spacing:0 }
+    #modes:not([hidden]) { display:flex; gap:24px; margin-bottom:18px; border-bottom:1px solid #b7b6ad }
+    #modes button { border:none; border-radius:0; padding-inline:0; color:#595954 }
+    #modes [aria-pressed=true] { box-shadow:inset 0 -3px #f34b23; color:#1b1b19; font-weight:600 }
+    #search input, select { display:block; width:100%; border-color:#b7b6ad; margin:4px 0 12px; font:16px system-ui; min-width:0 }
+    #search .row { flex-wrap:nowrap }
+    #search .row label { flex:1 }
+    #search .row label:last-child { max-width:104px }
+    #search button, .primary { background:#1b1b19; color:#f7f5ee }
+    .artwork { margin:20px 0; padding:16px 0; border-block:1px solid #b7b6ad }
+    .gallery { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr)); margin:10px 0 }
+    .gallery img:not([hidden]) { display:block; width:100%; aspect-ratio:1; object-fit:contain; background:#e9e7df; margin-bottom:6px }
+    .gallery .remove { text-decoration:underline; min-height:44px; width:auto }
+    .gallery .picked { color:#ad3213; font-weight:600 }
+    .artwork .actions { gap:6px }
+    #comparison { margin:14px 0 }
+    summary { cursor:pointer; padding:10px 0 }
+    #status { color:inherit; overflow-wrap:anywhere; margin:20px 0 }
+    #photo { display:block; position:relative; margin:auto; width:fit-content; max-width:100%; cursor:crosshair }
+    #frame { position:absolute; border:3px solid #f34b23; box-shadow:0 0 0 1px white; pointer-events:none }
+    section { border-top:1px solid #b7b6ad; padding-top:20px; margin-top:28px }
+    #clear { padding:4px; border:none; text-decoration:underline }
+    ol { list-style:none; padding:0 }
+    b { font:600 18px monospace }
+    #bars { width:68px; height:23px; background:repeating-linear-gradient(90deg,#1b1b19 0 2px,transparent 2px 4px,#1b1b19 4px 5px,transparent 5px 7px,#1b1b19 7px 11px, transparent 11px 13px) }
+  </style>
+</head>
+<body>
+  <main>
+    <header><strong>VaultMM</strong><small>CD / Field test</small><span id="bars" aria-hidden="true"></span></header>
+    <h1>Barcode <em>test</em></h1>
+    <p id="intro">Choose a back cover or take a close-up. Photos and results stay on this device. Nothing is saved to your collection.</p>
+    <div id="modes" hidden>
+      <button type="button" id="byCode" aria-pressed="true">Barcode</button>
+      <button type="button" id="byText" aria-pressed="false">Search without barcode</button>
+    </div>
+    <form id="search" hidden>
+      <label>Catalog number<input name="catalog" placeholder="On the spine or disc" maxlength="120"></label>
+      <label>Artist<input name="artist" maxlength="120"></label>
+      <label>Album title<input name="title" maxlength="120"></label>
+      <div class="row">
+        <label>Record label<input name="label" maxlength="120"></label>
+        <label>Year<input name="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
+      </div>
+      <button type="submit">Search CDs</button>
+      <p class="note">Use any catalog number, artist, title or label. Add a year to narrow the MusicBrainz search.</p>
+    </form>
+    <div id="barcodeMode">
+    <div id="online" hidden>
+      <label><input type="checkbox" id="automatic" checked> Look up scans on MusicBrainz</label>
+      <p class="note">MusicBrainz receives the code and release IDs. Your photos stay on your phone.</p>
+    </div>
+    <div class="actions">
+      <button type="button" id="choose">Choose photo</button>
+      <button type="button" id="take">Take close-up</button>
+    </div>
+    <input hidden type="file" id="file" accept="image/*">
+    <input hidden type="file" id="camera" accept="image/*" capture="environment">
+    <form hidden id="manual">
+      <input type="text" id="digits" aria-label="Barcode" placeholder="Or type the barcode" inputmode="numeric" autocomplete="off" maxlength="26" required>
+      <button type="submit">Look up</button>
+    </form>
+    <details id="comparison" open>
+      <summary>Check scanner accuracy</summary>
+      <label for="expected">Expected digits · optional</label>
+      <input id="expected" inputmode="numeric" placeholder="Compare with the printed barcode" autocomplete="off" maxlength="24">
+    </details>
+    <p role="status" id="status">Ready for EAN-13 or UPC-A.</p>
+    </div>
+    <section hidden id="results" aria-label="Album results"></section>
+    <div id="preview" hidden>
+      <div id="photo"><canvas aria-label="Selected photograph"></canvas><span hidden id="frame"></span></div>
+      <p class="note">Tap the barcode to scan a smaller area, or scan all four corners.</p>
+      <div class="actions">
+        <button type="button" id="again">Full photo</button>
+        <button type="button" id="corners">Scan all corners</button>
+      </div>
+    </div>
+    <section hidden id="history">
+      <h2>Scan log</h2>
+      <ol id="scans"></ol>
+    </section>
+    <button type="button" id="clear">Clear session</button>
+    <noscript>Open this file in a browser with JavaScript enabled to scan photos.</noscript>
+  </main>
+  <!-- license -->
+  <script type="text/plain" id="reader">/* worker */</script>
+  <script>/* app */</script>
+</body>
+</html>

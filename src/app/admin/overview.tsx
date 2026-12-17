@@ -1,0 +1,225 @@
+import Image from "next/image";
+import { type AlbumInput, slots } from "@/catalog/album";
+import { trackCount } from "@/catalog/editor";
+import { Button } from "@/components/ui/button";
+import styles from "./editor.module.css";
+import type { usePhotos } from "./photos";
+import { type Section, sections } from "./sections";
+
+type Props = {
+  album: AlbumInput;
+  photos: ReturnType<typeof usePhotos>;
+  go: (name: Section | "Artwork" | "Visibility" | "Identify") => void;
+  addNext: () => void;
+};
+
+const icons = [
+  "M3 6.5 12 2l9 4.5v11L12 22l-9-4.5Z M3 6.5l9 5 9-5 M12 11.5V22 M7 4.5l9 5",
+  "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  "M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12",
+  "M3 21l1-5L18 2l4 4-14 14Z M15 5l4 4",
+];
+export function Cover({
+  album,
+  photos,
+  go,
+}: Pick<Props, "album" | "photos" | "go">) {
+  const front = photos.views("Front")[0]?.url;
+  return (
+    <aside className="flex min-w-0 items-center gap-5 md:sticky md:top-8 md:block">
+      <button
+        type="button"
+        className={styles.stage}
+        aria-label="Edit front cover"
+        onClick={() => {
+          photos.select("Front");
+          go("Artwork");
+        }}
+      >
+        <span className={styles.disc} />
+        <span className={styles.sleeve}>
+          {front ? (
+            <Image
+              unoptimized
+              src={front}
+              width={400}
+              height={400}
+              alt=""
+              className="size-full object-cover"
+            />
+          ) : (
+            <span className={styles.print}>
+              <span>VAULT / MM</span>
+              <span>CD — 01</span>
+            </span>
+          )}
+        </span>
+      </button>
+      <div className="min-w-0 md:mt-6">
+        <p className="label mb-2 text-focus">
+          {[
+            album.year,
+            album.discs.length > 1
+              ? `${album.discs.length} × CD`
+              : album.discs[0].format,
+          ]
+            .filter(Boolean)
+            .join(" / ")}
+        </p>
+        <h1 className="font-display text-[clamp(1.9rem,5vw,3.1rem)] leading-none tracking-[-0.045em] wrap-anywhere">
+          {album.title || "Untitled album"}
+        </h1>
+        <p className="mt-2 wrap-anywhere">{album.artist || "Artist"}</p>
+        <p className="mt-1 text-xs text-muted wrap-anywhere">
+          {[album.label, album.catalogNumber].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+export function Overview({ album, photos, go, addNext }: Props) {
+  const roles = [...slots(album.packaging, album.discs.length), "Booklet"];
+  const filled = roles.filter((r) => photos.views(r).length);
+  const count = trackCount(album.discs);
+  const tracks = album.discs.flatMap((d) => d.tracks);
+  const seconds = tracks.reduce((n, t) => {
+    const [m, s] = t.duration.split(":").map(Number);
+    return n + m * 60 + s;
+  }, 0);
+  const time =
+    seconds > 0 && Number.isFinite(seconds)
+      ? " · " +
+        Math.floor(seconds / 60) +
+        ":" +
+        String(seconds % 60).padStart(2, "0")
+      : "";
+  const summaries = [
+    album.packaging +
+      " · " +
+      album.discs.length +
+      (album.discs.length === 1 ? " disc" : " discs"),
+    !album.artist.trim() || !album.title.trim()
+      ? "Add artist and title"
+      : [album.label, album.catalogNumber, album.editionYear]
+          .filter(Boolean)
+          .join(" · ") || "Artist, title and edition",
+    count
+      ? count + (count === 1 ? " track" : " tracks") + time
+      : "Add or paste tracks",
+    album.rating
+      ? `${album.rating} / 5`
+      : album.review || album.notes
+        ? "Edit your notes"
+        : "Optional · Includes private details",
+  ];
+  function art(role: string) {
+    photos.select(role);
+    go("Artwork");
+  }
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-3xl tracking-tight">Artwork</h2>
+        <Button
+          variant="text"
+          className="text-focus"
+          onClick={() => art(roles.find((r) => !filled.includes(r)) ?? "Front")}
+        >
+          Choose images →
+        </Button>
+      </div>
+      <p className="mb-3 text-xs text-muted" role="status">
+        {filled.length} of {roles.length} views ·{" "}
+        {filled.length ? filled.join(", ") : "All optional"}
+      </p>
+      <div className="mb-4 grid grid-cols-4 items-start gap-2">
+        {["Front", "Back", "Disc 1", "More"].map((role) => {
+          const picture = photos.views(role)[0];
+          return (
+            <button
+              key={role}
+              type="button"
+              className="text-xs hover:text-focus"
+              onClick={() =>
+                art(
+                  role === "More"
+                    ? (roles.find(
+                        (r) =>
+                          !filled.includes(r) &&
+                          !["Front", "Back", "Disc 1"].includes(r),
+                      ) ?? "Spine")
+                    : role,
+                )
+              }
+            >
+              {picture ? (
+                <Image
+                  unoptimized
+                  width={180}
+                  height={180}
+                  className={
+                    "mb-1.5 aspect-square w-full object-contain " +
+                    (role === "Disc 1" ? "rounded-full" : "")
+                  }
+                  src={picture.url}
+                  alt=""
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={
+                    "mb-1.5 grid aspect-square place-items-center border border-dashed border-rule bg-black/3 text-2xl font-light " +
+                    (role === "Disc 1" ? "rounded-full" : "")
+                  }
+                >
+                  +
+                </span>
+              )}
+              {role}
+            </button>
+          );
+        })}
+      </div>
+      <div className="border-b border-rule">
+        {sections.map((name, i) => (
+          <button
+            className={styles.row}
+            key={name}
+            type="button"
+            onClick={() => go(name)}
+          >
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              strokeWidth="1.5"
+              stroke="currentColor"
+              fill="none"
+            >
+              <path d={icons[i]} />
+            </svg>
+            <span className="min-w-0">
+              <span className="font-medium">{name}</span>
+              <span className="mt-0.5 block text-xs text-muted wrap-anywhere">
+                {summaries[i]}
+              </span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+        <Button variant="text" onClick={() => go("Visibility")}>
+          {album.published ? "Make private…" : "Publish…"}
+        </Button>
+        {!album.published && (
+          <Button variant="text" className="text-focus" onClick={addNext}>
+            Save draft & scan next →
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}

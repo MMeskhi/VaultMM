@@ -1,120 +1,207 @@
 "use client";
-import Image from "next/image";
-import Link from "next/link";
-import { type FormEvent, useRef, useState } from "react";
-import { type AlbumInput, packages, slots } from "@/catalog/album";
+
+import { useMemo, useRef, useState } from "react";
+import { type AlbumInput, albumInput, slots } from "@/catalog/album";
+import { initialAlbum } from "@/catalog/editor";
 import type { Copy } from "@/components/player/model";
 import { Viewer } from "@/components/player/viewer";
 import { Button } from "@/components/ui/button";
-import type { Entry } from "@/db/catalog";
+import type { Entry, OwnedCopy } from "@/db/catalog";
+import { Archive, BackLookup } from "./artwork";
+import { Duplicates } from "./duplicates";
 import styles from "./editor.module.css";
+import { Identify } from "./identify";
+import { Cover, Overview } from "./overview";
 import { Photos, usePhotos } from "./photos";
-import { readTracks, Tracklist } from "./tracklist";
+import { useRecovery, useSession } from "./recovery";
+import { type Section, Sections } from "./sections";
 import { uploadPhoto } from "./upload-photo";
 
-const discNumbers = Array.from({ length: 20 }, (_, i) => i + 1);
-const fields = [
-  ["artist", "Artist"],
-  ["title", "Album title"],
-  ["year", "Original year"],
-  ["editionYear", "Edition year"],
-  ["genres", "Genres"],
-  ["country", "Country"],
-  ["label", "Record label"],
-  ["catalogNumber", "Catalog number"],
-  ["barcode", "Barcode"],
-  ["edition", "Edition notes"],
-] as const;
-const privateFields = [
-  ["acquired", "Acquired"],
-  ["price", "Purchase price"],
-  ["shop", "Purchased from"],
-  ["condition", "Condition"],
-] as const;
-const control =
-  "mt-2 block w-full border border-rule bg-white/50 px-3 py-2.5 text-base font-normal";
-const steps = ["Release", "Photos", "Tracks", "Notes"];
-const heading = "mt-10 mb-5 border-t border-rule pt-6 font-display text-3xl";
-const grid = "grid gap-5 sm:grid-cols-2 text-sm font-medium";
+type Screen = Section | "Overview" | "Identify" | "Artwork" | "Visibility";
+type Action = "save" | "next" | "publish" | "unpublish";
+type Props = { entry?: Entry; hosted: boolean; copies: OwnedCopy[] };
 
-export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
-  const [packaging, setPackaging] = useState<AlbumInput["packaging"]>(
-    entry?.packaging ?? "Jewel case",
-  );
-  const [count, setCount] = useState(entry?.discs.length ?? 1);
+export function Editor({ entry, hosted, copies }: Props) {
+  const [initial] = useState(() => initialAlbum(entry));
+  const [album, setAlbum] = useState(initial);
+  const [screen, setScreen] = useState<Screen>(entry ? "Overview" : "Identify");
+  const [scanFile, setFile] = useState<File>();
+  const [code, setCode] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
-  const roles = slots(packaging, count);
-  const photos = usePhotos(entry?.artwork);
-  const [artist, setArtist] = useState(entry?.artist ?? "");
-  const [title, setTitle] = useState(entry?.title ?? "");
-  const [step, setStep] = useState(0);
-  const nav = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [invalid, setInvalid] = useState("");
+  const [permission, setPermission] = useState(false);
   const [preview, setPreview] = useState<Copy>();
-  const front = photos.views("Front")[0]?.url;
-  function go(index: number) {
-    setStep(index);
-    requestAnimationFrame(() =>
-      nav.current?.scrollIntoView({ block: "nearest" }),
+  const dialog = useRef<HTMLDialogElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const photos = usePhotos(entry?.artwork);
+  const { pictures, removed } = photos;
+  const updated = entry?.updated.toISOString();
+  const dirty = Boolean(
+    pictures.length ||
+      removed.length ||
+      scanFile ||
+      JSON.stringify(initial) !== JSON.stringify(album),
+  );
+  const snapshot = useMemo(
+    () => ({ album, pictures, removed, updated, scanFile }),
+    [album, pictures, removed, updated, scanFile],
+  );
+  const recovery = useRecovery(
+    (hosted ? "owner:" : "local:") + (entry?.id ?? "new"),
+    snapshot,
+    dirty,
+  );
+  const session = useSession();
+  const recent = session.ids.flatMap((id) =>
+    copies.filter((c) => c.id === id && !c.published),
+  );
+  const others = useMemo(
+    () => copies.filter((c) => c.id !== entry?.id),
+    [copies, entry],
+  );
+  const roles = slots(album.packaging, album.discs.length);
+  const stagedArchive = pictures.some((p) => p.archive);
+  const imported =
+    stagedArchive ||
+    entry?.artwork.some(
+      ({ id, role }) =>
+        entry.artworkSources?.[id] &&
+        photos.views(role).some((p) => "id" in p && p.id === id),
     );
+  const overview = screen === "Overview";
+  const identify = screen === "Identify";
+  const visibility = screen === "Visibility";
+  const canReturn = Boolean(entry || album !== initial || code);
+  const alert = useRef<HTMLParagraphElement>(null);
+  function go(next: Screen) {
+    setError("");
+    setInvalid("");
+    setCode(undefined);
+    setPermission(false);
+    setScreen(next);
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      main.current?.focus({ preventScroll: true });
+    });
   }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || photos.processing) return;
-    const invalid = event.currentTarget.querySelector<HTMLElement>(
-      ":invalid:not(fieldset)",
-    );
-    if (invalid) {
-      go(Number(invalid.closest("[data-step]")?.getAttribute("data-step")));
-      requestAnimationFrame(() => {
-        invalid.focus();
-        if (invalid instanceof HTMLInputElement) invalid.reportValidity();
-      });
+  function change(patch: Partial<AlbumInput>) {
+    setAlbum((old) => ({ ...old, ...patch }));
+    setError("");
+    setInvalid("");
+  }
+  function leave() {
+    if (busy) return;
+    if (!dirty) {
+      window.location.assign("/admin");
       return;
     }
-    const data = new FormData(event.currentTarget);
-    const value = (name: string) => String(data.get(name) ?? "");
-    const album = {
-      ...Object.fromEntries(
-        [...fields, ...privateFields].map(([key]) => [key, value(key)]),
+    dialog.current?.showModal();
+  }
+  function showPreview() {
+    setPreview({
+      packaging: album.packaging,
+      artist: album.artist || "Artist",
+      title: album.title || "Untitled album",
+      discNames: album.discs.map((d) => d.name),
+      artwork: [...roles, "Booklet"].flatMap((role) =>
+        photos.views(role).map((photo) => ({
+          role,
+          id: "id" in photo ? photo.id : photo.url,
+          preview: photo.url,
+        })),
       ),
-      packaging,
-      review: value("review"),
-      rating: value("rating"),
-      notes: value("notes"),
-      published: value("published") === "on",
-      discs: Array.from({ length: count }, (_, i) => ({
-        name: value(`name-${i}`),
-        format: value(`format-${i}`),
-        tracks: readTracks(data, i + 1),
-      })),
-    };
+    });
+    dialog.current?.showModal();
+  }
+  function fail(message: string) {
+    setError(message);
+    requestAnimationFrame(() => alert.current?.focus());
+  }
+
+  async function save(action: Action, candidate = album) {
+    if (busy || photos.processing) return;
+    const published =
+      action === "publish" || (action === "save" && Boolean(entry?.published));
+    if (
+      published &&
+      (stagedArchive || (!entry?.published && imported)) &&
+      !permission
+    ) {
+      go("Visibility");
+      return;
+    }
+    const parsed = albumInput.safeParse({ ...candidate, published });
+    if (!parsed.success) {
+      const problem = parsed.error.issues[0];
+      const field = String(problem.path[0]);
+      const next =
+        field === "discs"
+          ? "Tracklist"
+          : [
+                "acquired",
+                "price",
+                "shop",
+                "notes",
+                "condition",
+                "rating",
+                "review",
+              ].includes(field)
+            ? "Review & notes"
+            : "Release details";
+      go(next);
+      setInvalid(field);
+      fail(
+        field === "artist" || field === "title"
+          ? "Enter an artist and album title to save."
+          : field === "discs"
+            ? "Check disc " +
+              (Number(problem.path[1]) + 1) +
+              ", track " +
+              (Number(problem.path[3]) + 1) +
+              ". Enter a title and use minutes:seconds for durations."
+            : field === "year" || field === "editionYear"
+              ? "Enter a four-digit year or leave it blank."
+              : `Check ${field} before saving.`,
+      );
+      return;
+    }
+    const available = slots(candidate.packaging, candidate.discs.length);
+    const misplaced = pictures.find(
+      (p) => p.key !== "Booklet" && !available.includes(p.key),
+    );
+    if (misplaced) {
+      photos.select(misplaced.key);
+      go("Artwork");
+      fail(
+        "Discard the " +
+          misplaced.key +
+          " photo or restore the previous packaging and disc count.",
+      );
+      return;
+    }
+    if (
+      !hosted &&
+      pictures.reduce((total, p) => total + p.file.size, 0) > 39 * 1024 * 1024
+    ) {
+      fail("Save fewer than 39 MB of pictures per batch.");
+      return;
+    }
     const payload = new FormData();
-    payload.set("album", JSON.stringify(album));
+    payload.set("album", JSON.stringify(parsed.data));
+    payload.set("intent", action);
+    if (permission) payload.set("artworkPermission", "yes");
     if (entry) {
       payload.set("id", entry.id);
       payload.set("updated", entry.updated.toISOString());
     }
-    const { pictures, removed } = photos;
     for (const id of removed) payload.append("remove", id);
-    if (pictures.some((p) => p.key !== "Booklet" && !roles.includes(p.key))) {
-      go(1);
-      setError(
-        "Discard photos that don’t match this packaging or restore the previous packaging and disc count.",
-      );
-      return;
-    }
-    const size = pictures.reduce((total, p) => total + p.file.size, 0);
-    if (!hosted && size > 39 * 1024 * 1024) {
-      setError("Save fewer than 39 MB of pictures per batch.");
-      return;
-    }
     setBusy(true);
     setError("");
     try {
-      for (const [i, { key, file }] of pictures.entries()) {
+      for (const [i, { key, file, archive }] of pictures.entries()) {
+        payload.append("source", JSON.stringify(archive ?? null));
         if (hosted) {
           setProgress(`Uploading ${i + 1} of ${pictures.length}…`);
           payload.append(`photo:${key}`, await uploadPhoto(file));
@@ -126,349 +213,410 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
         body: payload,
       });
       const result = await response.json();
-      if (!response.ok) {
-        setError(result.error);
-        return;
-      }
-      window.location.assign("/admin");
+      if (!response.ok) throw new Error(result.error || "Save failed.");
+      await recovery.finish();
+      if (action === "next") session.record(result.id);
+      window.location.replace(action === "next" ? "/admin?edit=new" : "/admin");
     } catch (e) {
-      setError(
+      setBusy(false);
+      fail(
         e instanceof Error && !(e instanceof SyntaxError)
           ? e.message
-          : "Save failed. Check the connection and retry.",
+          : "Save failed. Check your connection and retry.",
       );
-    } finally {
-      setBusy(false);
     }
   }
 
-  function releaseFields(start: number, end?: number) {
+  if (!recovery.ready)
     return (
-      <div className={grid}>
-        {fields.slice(start, end).map(([key, label]) => (
-          <label key={key}>
-            {label}
-            {(key === "artist" || key === "title") && (
-              <span className="text-focus"> *</span>
-            )}
-            <input
-              className={control}
-              required={key === "title" || key === "artist"}
-              name={key}
-              onChange={
-                key === "artist"
-                  ? (e) => setArtist(e.target.value)
-                  : key === "title"
-                    ? (e) => setTitle(e.target.value)
-                    : undefined
-              }
-              inputMode={
-                key === "year" || key === "editionYear" || key === "barcode"
-                  ? "numeric"
-                  : undefined
-              }
-              pattern={
-                key === "year" || key === "editionYear" ? "[0-9]{4}" : undefined
-              }
-              defaultValue={entry?.[key]}
-              maxLength={300}
-            />
-          </label>
-        ))}
-      </div>
+      <main className={styles.shell}>
+        <p role="status" className="label mt-10">
+          Opening editor…
+        </p>
+      </main>
     );
-  }
-  return (
-    <form onSubmit={save} noValidate>
-      <fieldset disabled={busy} className="min-w-0">
-        <div className="my-7 flex items-center justify-between">
-          <h1 className="title">{entry ? "Edit album" : "New album"}</h1>
-          <Link className="text-sm underline" href="/admin">
-            Cancel
-          </Link>
-        </div>
-        <div className="grid items-start gap-6 md:grid-cols-[34%_1fr] md:gap-12">
-          <aside className="flex items-center gap-5 md:sticky md:top-8 md:block">
-            <button
-              type="button"
-              aria-label="Edit front cover"
-              className={styles.stage}
+  if (recovery.pending) {
+    const backup = recovery.pending;
+    const conflict = backup.updated !== updated;
+    return (
+      <main className={styles.shell}>
+        <div className={styles.identify}>
+          <p className="label mb-4 text-focus">On this device</p>
+          <h1 className="title">
+            Resume <em>editing?</em>
+          </h1>
+          <p className="my-5 wrap-anywhere">
+            {backup.album.title || "Untitled album"} ·{" "}
+            {backup.album.artist || "Artist"} · {backup.pictures.length} new
+            photos
+          </p>
+          {conflict && (
+            <p className="mb-5">
+              This album was updated elsewhere. Recover your changes as a
+              separate private copy. Previously saved artwork stays with the
+              original.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-4">
+            <Button
               onClick={() => {
-                photos.select("Front");
-                photos.setError("");
-                go(1);
+                if (conflict) {
+                  const copy = {
+                    ...backup,
+                    updated: undefined,
+                    removed: [],
+                    album: { ...backup.album, published: false },
+                  };
+                  void recovery
+                    .copyAsNew(copy)
+                    .then(() => window.location.replace("/admin?edit=new"))
+                    .catch(() =>
+                      fail(
+                        "Couldn’t create a separate backup. Check for another unfinished album first.",
+                      ),
+                    );
+                  return;
+                }
+                setAlbum(backup.album);
+                setFile(backup.scanFile);
+                photos.restore(backup.pictures, backup.removed);
+                recovery.resume();
+                go(
+                  backup.album.artist || backup.album.title || entry
+                    ? "Overview"
+                    : "Identify",
+                );
               }}
             >
-              <span className={styles.disc} />
-              <span className={styles.sleeve}>
-                {front ? (
-                  <Image
-                    unoptimized
-                    src={front}
-                    width={400}
-                    height={400}
-                    alt="Front cover"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <span className={styles.print}>
-                    <span>VAULT / MM</span>
-                    <span>CD — 01</span>
-                  </span>
-                )}
-              </span>
-            </button>
-            <div className="min-w-0 md:mt-6">
-              <p className="label mb-2 text-focus">
-                {packaging} · {count} {count === 1 ? "disc" : "discs"}
-              </p>
-              <p className="font-display text-2xl leading-tight wrap-anywhere md:text-4xl">
-                {title || "Untitled album"}
-              </p>
-              <p className="text-sm text-muted wrap-anywhere">
-                {artist || "Artist"}
-              </p>
-              <Button
-                variant="text"
-                aria-haspopup="dialog"
-                disabled={photos.processing}
-                onClick={(e) => {
-                  const fields = e.currentTarget.form?.elements;
-                  setPreview({
-                    packaging,
-                    artist: artist || "Artist",
-                    title: title || "Untitled album",
-                    discNames: Array.from({ length: count }, (_, i) => {
-                      const name = fields?.namedItem(`name-${i}`);
-                      return name instanceof HTMLInputElement ? name.value : "";
-                    }),
-                    artwork: [...roles, "Booklet"].flatMap((role) =>
-                      photos.views(role).map((photo) => ({
-                        role,
-                        id: "id" in photo ? photo.id : photo.url,
-                        preview: photo.url,
-                      })),
-                    ),
-                  });
-                  dialog.current?.showModal();
-                }}
-              >
-                Preview in 3D ↗
-              </Button>
-              <dialog
-                ref={dialog}
-                aria-label="Packaging preview"
-                className="w-[min(96vw,85rem)] max-w-none max-h-[95svh] wrap-anywhere"
-                onClose={(event) => {
-                  // Closing the nested artwork reader keeps the 3D scene alive.
-                  if (event.target === event.currentTarget)
-                    setPreview(undefined);
-                }}
-              >
-                {preview && (
-                  <Viewer
-                    copy={preview}
-                    closePreview={() => dialog.current?.close()}
-                  />
-                )}
-              </dialog>
-            </div>
-          </aside>
-          <div className="min-w-0">
-            <div
-              ref={nav}
-              className="mb-7 grid scroll-mt-4 grid-cols-4 border-b border-rule"
+              {conflict ? "Recover as new draft" : "Resume editing"}
+            </Button>
+            <Button
+              variant="text"
+              onClick={() => {
+                if (window.confirm("Discard this browser backup?"))
+                  void recovery.discard();
+              }}
             >
-              {steps.map((name, i) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-current={step === i ? "step" : undefined}
-                  className="border-b-2 border-transparent pb-3 text-left text-sm hover:text-focus aria-current:border-signal aria-current:text-focus"
-                  onClick={() => go(i)}
-                >
-                  <span className="label mb-1 block">0{i + 1}</span>
-                  {name}
-                </button>
-              ))}
-            </div>
-            <section data-step="0" hidden={step !== 0}>
-              <h2 className="mb-4 font-display text-3xl">On the sleeve</h2>
-              {releaseFields(0, 4)}
-              <div className="mt-5">
-                <div className={grid}>
-                  <label>
-                    Packaging
-                    <select
-                      className={control}
-                      value={packaging}
-                      onChange={(e) =>
-                        setPackaging(e.target.value as AlbumInput["packaging"])
-                      }
-                    >
-                      {packages.map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Number of discs
-                    <select
-                      className={control}
-                      value={count}
-                      onChange={(e) => setCount(Number(e.target.value))}
-                    >
-                      {discNumbers.map((number) => (
-                        <option key={number}>{number}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </div>
-              <details className="mt-5 border-y border-rule py-4">
-                <summary className="cursor-pointer text-sm font-medium">
-                  More details · Genre, label, barcode & edition
-                </summary>
-                <div className="mt-4"> {releaseFields(4)}</div>
-              </details>
-            </section>
-            <section data-step="1" hidden={step !== 1}>
-              {step === 1 && (
-                <Photos
-                  roles={roles}
-                  photos={photos}
-                  packaging={packaging}
-                  count={count}
-                />
-              )}
-            </section>
-            <section data-step="2" hidden={step !== 2}>
-              <h2 className="font-display text-3xl">Tracklist</h2>
-              {discNumbers.slice(0, count).map((number) => {
-                const i = number - 1;
-                const disc = entry?.discs[i];
-                return (
-                  <fieldset key={number} className="mt-5 grid gap-3">
-                    <legend className="label mb-2">Disc {i + 1}</legend>
-                    <div className="flex gap-3">
-                      <select
-                        aria-label={`Disc ${i + 1} format`}
-                        className="border border-rule p-2"
-                        name={`format-${i}`}
-                        defaultValue={disc?.format}
-                      >
-                        <option>CD</option>
-                        <option>CD-R</option>
-                      </select>
-                      <input
-                        className="min-w-0 flex-1 border border-rule p-2"
-                        name={`name-${i}`}
-                        placeholder="Disc title (optional)"
-                        aria-label={`Disc ${i + 1} title`}
-                        defaultValue={disc?.name}
-                      />
-                    </div>
-                    <Tracklist disc={number} tracks={disc?.tracks} />
-                  </fieldset>
-                );
-              })}
-            </section>
-            <section data-step="3" hidden={step !== 3}>
-              <h2 className="mb-4 font-display text-3xl">Public review</h2>
-              <label>
-                Rating
-                <select
-                  className={control}
-                  name="rating"
-                  defaultValue={entry?.rating}
-                >
-                  <option value="">Unrated</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n} / 5
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <textarea
-                className={control}
-                name="review"
-                aria-label="Review"
-                placeholder="Review or story"
-                maxLength={10000}
-                rows={4}
-                defaultValue={entry?.review}
-              />
-              <h2 className={heading}>Private details</h2>
-              <div className={grid}>
-                {privateFields.map(([key, label]) => (
-                  <label key={key}>
-                    {label}
-                    <input
-                      className={control}
-                      name={key}
-                      type={key === "acquired" ? "date" : "text"}
-                      defaultValue={entry?.[key]}
-                    />
-                  </label>
-                ))}
-              </div>
-              <textarea
-                className={control}
-                aria-label="Private notes"
-                name="notes"
-                maxLength={10000}
-                rows={3}
-                placeholder="Private notes"
-                defaultValue={entry?.notes}
-              />
-            </section>
-            <div className="mt-6 flex items-center justify-between">
-              <Button
-                variant="text"
-                disabled={!step}
-                onClick={() => go(step - 1)}
-              >
-                ← Back
-              </Button>
-              {step < 3 && (
-                <Button onClick={() => go(step + 1)}>
-                  Next · {steps[step + 1]} →
-                </Button>
-              )}
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-5 text-sm">
-              <label className="mr-auto">
-                <input
-                  type="checkbox"
-                  name="published"
-                  defaultChecked={entry?.published}
-                />{" "}
-                Publish on /music
-              </label>
-
-              <Button type="submit" disabled={busy || photos.processing}>
-                {busy ? progress : "Save album"}
-              </Button>
-            </div>
-            {error && (
-              <p role="alert" className="mt-4 text-focus">
-                {error}
-                {hosted && (
-                  <a
-                    href="/admin/login"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ml-2 underline"
-                  >
-                    Check sign-in in a new tab
-                  </a>
-                )}
-              </p>
+              Discard backup
+            </Button>
+            <Button
+              variant="text"
+              onClick={() => window.location.assign("/admin")}
+            >
+              Catalog
+            </Button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </main>
+    );
+  }
+  const status = busy
+    ? progress
+    : dirty
+      ? "Unsaved"
+      : entry?.published
+        ? "Published"
+        : entry
+          ? "Private draft"
+          : "New album";
+  return (
+    <main ref={main} tabIndex={-1} className={styles.shell}>
+      <fieldset disabled={busy} className="min-w-0">
+        <header className={styles.header}>
+          <Button
+            variant="text"
+            onClick={() =>
+              overview || (identify && !canReturn) ? leave() : go("Overview")
+            }
+          >
+            ← {overview || (identify && !canReturn) ? "Catalog" : "Overview"}
+          </Button>
+          <div className="text-right">
+            <p className="label">
+              <span className="text-signal">●</span> {status}
+            </p>
+            {recovery.status && (
+              <p className="text-xs text-muted">{recovery.status}</p>
             )}
           </div>
-        </div>
+        </header>
+        {error && (
+          <p tabIndex={-1} ref={alert} className="my-4 text-focus" role="alert">
+            {error}
+            {hosted && (
+              <a
+                className="ml-2 underline"
+                href="/admin/login"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Check sign-in ↗
+              </a>
+            )}
+          </p>
+        )}
+        {identify ? (
+          <div className="pb-10">
+            {!entry && recent.length > 0 && (
+              <div className={styles.recent}>
+                <p className="text-sm" role="status">
+                  <strong>{recent[0].title}</strong> saved privately.
+                </p>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm text-focus">
+                    {recent.length} saved this session
+                  </summary>
+                  {recent.map((c) => (
+                    <p key={c.id} className="my-3 text-sm">
+                      <a
+                        className="underline"
+                        href={`/admin?edit=${c.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {c.title} — {c.artist} ↗
+                      </a>
+                    </p>
+                  ))}
+                  <Button variant="text" onClick={session.end}>
+                    Clear session list
+                  </Button>
+                </details>
+              </div>
+            )}
+            <Identify
+              album={album}
+              copies={others}
+              file={scanFile}
+              setFile={setFile}
+              code={code}
+              quick={!entry}
+              another={!entry && recent.length > 0}
+              apply={(next, quick) => {
+                setAlbum(next);
+                go("Overview");
+                if (quick) void save("next", next);
+              }}
+              manual={(patch) => {
+                change(patch);
+                go("Release details");
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            <div className={styles.layout}>
+              <Cover album={album} photos={photos} go={go} />
+              <section className="min-w-0">
+                {(overview || screen === "Release details" || visibility) && (
+                  <Duplicates album={album} copies={others} />
+                )}
+                {!overview && (
+                  <h2 className="mb-5 font-display text-4xl tracking-tight">
+                    {visibility
+                      ? album.published
+                        ? stagedArchive
+                          ? "Update public album"
+                          : "Make private?"
+                        : "Publish album?"
+                      : screen}
+                  </h2>
+                )}
+                {overview ? (
+                  <Overview
+                    album={album}
+                    photos={photos}
+                    go={go}
+                    addNext={() => save("next")}
+                  />
+                ) : screen === "Artwork" ? (
+                  <>
+                    {album.releaseId && (
+                      <Archive
+                        release={album.releaseId}
+                        roles={roles}
+                        photos={photos}
+                      />
+                    )}
+                    {scanFile &&
+                      !pictures.some((p) => p.source === scanFile) && (
+                        <Button
+                          variant="text"
+                          className="mb-3"
+                          onClick={() => {
+                            photos.select("Back");
+                            photos.start("Back", [scanFile]);
+                          }}
+                        >
+                          Use barcode photo as back →
+                        </Button>
+                      )}
+                    {!album.releaseId && (
+                      <BackLookup
+                        photos={photos}
+                        identify={(digits, file) => {
+                          go("Identify");
+                          setCode(digits);
+                          setFile(file);
+                        }}
+                      />
+                    )}
+                    <Photos
+                      roles={roles}
+                      packaging={album.packaging}
+                      count={album.discs.length}
+                      photos={photos}
+                    />
+                  </>
+                ) : visibility ? (
+                  <div>
+                    {(!album.published || stagedArchive) && (
+                      <>
+                        <p>
+                          Visitors will see the release details, artwork,
+                          tracklist, review and rating. Your purchase details
+                          and private notes stay private.
+                        </p>
+                        {imported && (
+                          <label className="mt-5 flex items-start gap-3 text-sm">
+                            <input
+                              type="checkbox"
+                              className="mt-1 size-5 shrink-0"
+                              checked={permission}
+                              onChange={(e) => setPermission(e.target.checked)}
+                            />
+                            I have permission to publish the imported artwork.
+                          </label>
+                        )}
+                        <Button
+                          className="mt-5"
+                          disabled={imported && !permission}
+                          onClick={() =>
+                            save(album.published ? "save" : "publish")
+                          }
+                        >
+                          {album.published
+                            ? "Save public changes"
+                            : "Publish album"}
+                        </Button>
+                      </>
+                    )}
+                    {album.published && (
+                      <div className="mt-6">
+                        <p>
+                          Remove this album from public view and save your edits
+                          privately.
+                        </p>
+                        <Button
+                          className="mt-4"
+                          onClick={() => save("unpublish")}
+                        >
+                          Make private
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <Sections
+                    section={screen}
+                    album={album}
+                    change={change}
+                    invalid={invalid}
+                    find={() => go("Identify")}
+                    photos={[
+                      ...new Set([
+                        ...pictures.map((p) => p.key),
+                        ...photos.existing
+                          .filter((p) => !removed.includes(p.id))
+                          .map((p) => p.role),
+                      ]),
+                    ]}
+                  />
+                )}
+              </section>
+            </div>
+            <footer className={styles.footer}>
+              <Button
+                variant="text"
+                onClick={showPreview}
+                disabled={photos.processing}
+                aria-haspopup="dialog"
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M2 12Q12-3 22 12 12 27 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>{" "}
+                Preview
+              </Button>
+              {overview ? (
+                <Button
+                  className="grow sm:grow-0 sm:min-w-64"
+                  onClick={() => save("save")}
+                >
+                  {busy
+                    ? progress
+                    : album.published
+                      ? "Save changes"
+                      : "Save draft"}
+                </Button>
+              ) : (
+                <Button
+                  className="grow sm:grow-0 sm:min-w-64"
+                  onClick={() => go("Overview")}
+                >
+                  {visibility ? "Cancel" : "Done"}
+                </Button>
+              )}
+            </footer>
+          </>
+        )}
       </fieldset>
-    </form>
+      <dialog
+        ref={dialog}
+        aria-label={preview ? "Packaging preview" : "Unsaved changes"}
+        className={
+          preview
+            ? "w-[min(96vw,85rem)] max-w-none max-h-[95svh] wrap-anywhere"
+            : "w-[min(90vw,28rem)]"
+        }
+        onClose={(event) => {
+          if (event.target === event.currentTarget) setPreview(undefined);
+        }}
+      >
+        {preview ? (
+          <Viewer copy={preview} closePreview={() => dialog.current?.close()} />
+        ) : (
+          <div className="bg-paper p-6">
+            <h2 className="font-display text-3xl">Unsaved changes</h2>
+            <p className="my-4">
+              Discard your edits and the backup on this device?
+            </p>
+            <div className="flex flex-wrap gap-4">
+              <Button onClick={() => dialog.current?.close()}>
+                Keep editing
+              </Button>
+              <Button
+                variant="text"
+                onClick={async () => {
+                  await recovery.finish();
+                  window.location.assign("/admin");
+                }}
+              >
+                Discard & leave
+              </Button>
+            </div>
+          </div>
+        )}
+      </dialog>
+    </main>
   );
 }

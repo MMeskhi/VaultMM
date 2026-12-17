@@ -85,10 +85,74 @@ export async function POST(request: Request) {
   const removal = z.array(z.uuid()).safeParse(form.getAll("remove"));
   if (!removal.success) return fail("Invalid image selection.");
   const remove = removal.data;
+  const sources = z
+    .array(
+      z
+        .object({
+          release: z.uuid(),
+          image: z.string().regex(/^\d{1,16}$/),
+        })
+        .nullable(),
+    )
+    .safeParse(
+      form.getAll("source").map((value) => {
+        try {
+          return JSON.parse(String(value));
+        } catch {
+          return false;
+        }
+      }),
+    );
+  if (
+    !sources.success ||
+    (sources.data.length && sources.data.length !== uploads.length)
+  )
+    return fail("Check the image sources.");
+  if (
+    published &&
+    sources.data.some(Boolean) &&
+    form.get("artworkPermission") !== "yes"
+  )
+    return fail("Confirm permission to publish the imported artwork.");
   const updated = new Date(String(form.get("updated")));
   if (id && !Number.isFinite(updated.getTime()))
     return fail("Missing edit timestamp.");
   const db = await database();
+  // The update below checks the same version atomically before replacing it.
+  const [prior] =
+    typeof id === "string" && id
+      ? await db
+          .select({ personal: albums.personal, published: albums.published })
+          .from(albums)
+          .where(eq(albums.id, id))
+      : [];
+  if (published && !prior?.published && form.get("intent") !== "publish")
+    return fail("Confirm publishing this album.");
+  const artworkSources = { ...prior?.personal.artworkSources };
+  const savePersonal = { ...values.personal, artworkSources };
+  const replacing = uploads
+    .map((u) => u.role)
+    .filter((role) => role !== "Booklet");
+  if (
+    published &&
+    !prior?.published &&
+    Object.keys(artworkSources).length &&
+    form.get("artworkPermission") !== "yes"
+  ) {
+    const existing = await db
+      .select({ id: photos.id, role: photos.role })
+      .from(photos)
+      .where(eq(photos.albumId, String(id)));
+    if (
+      existing.some(
+        (p) =>
+          artworkSources[p.id] &&
+          !remove.includes(p.id) &&
+          !replacing.includes(p.role),
+      )
+    )
+      return fail("Confirm permission to publish the imported artwork.");
+  }
   const saved = await db.transaction(async (tx) => {
     const result =
       typeof id === "string" && id
@@ -100,9 +164,6 @@ export async function POST(request: Request) {
         : await tx.insert(albums).values(values).returning({ id: albums.id });
     if (!result[0]) return;
     const albumId = result[0].id;
-    const replacing = uploads
-      .map((u) => u.role)
-      .filter((role) => role !== "Booklet");
     const removed = await tx
       .delete(photos)
       .where(
@@ -111,13 +172,15 @@ export async function POST(request: Request) {
           or(inArray(photos.id, remove), inArray(photos.role, replacing)),
         ),
       )
-      .returning({ key: photos.objectKey });
+      .returning({ id: photos.id, key: photos.objectKey });
+    for (const photo of removed) delete artworkSources[photo.id];
     const existing = await tx
       .select({ position: photos.position })
       .from(photos)
       .where(eq(photos.albumId, albumId));
     const last = Math.max(0, ...existing.map((p) => p.position));
     for (const [index, upload] of uploads.entries()) {
+      const source = sources.data[index];
       if ("pending" in upload) {
         const attached = await tx
           .update(photos)
@@ -126,12 +189,20 @@ export async function POST(request: Request) {
           .returning({ id: photos.id });
         if (!attached.length)
           throw new Error("Photo has already been used or expired.");
+        if (source) artworkSources[attached[0].id] = source;
         continue;
       }
-      await tx
+      const [created] = await tx
         .insert(photos)
-        .values({ ...upload, albumId, position: last + index + 1 });
+        .values({ ...upload, albumId, position: last + index + 1 })
+        .returning({ id: photos.id });
+      if (source) artworkSources[created.id] = source;
     }
+    if (Object.keys(artworkSources).length)
+      await tx
+        .update(albums)
+        .set({ personal: savePersonal })
+        .where(eq(albums.id, albumId));
     return { albumId, removed };
   });
   if (!saved)

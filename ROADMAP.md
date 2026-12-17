@@ -1,6 +1,6 @@
 # VaultMM
 
-A personal archive curated by hand. The owner enters edition details, tracklists and artwork directly. Every album should work without third-party catalog accounts or automated imports.
+A personal archive curated by hand. The owner provides the artwork and reviews edition details and tracklists. Barcode suggestions are optional. Every album should work without third-party catalog accounts or automated imports.
 
 ## 1. Foundation
 
@@ -16,6 +16,18 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 - [x] Public review and rating, private acquisition date, shop, price, condition and notes.
 - [x] Published gallery and album detail pages with artwork and tracklists.
 - [x] Guide camera capture and file cropping with packaging-specific frames. Preview staged photos and adjust crops before saving.
+- [x] Build an [offline barcode prototype](BARCODE_AUTOFILL.md) and test public artwork, EAN-13 and UPC-A rotations, checksums and leading zeros.
+- [x] Test barcode scanning on the owner's iPhone 17. Some copies required close-ups.
+- [x] Add optional MusicBrainz lookup, manual barcode entry, edition comparison and shared tracklists to the phone prototype.
+- [x] Test MusicBrainz identification and edition choices on the owner's phone with more than ten barcoded albums.
+- [x] Add search by catalog number, artist, title, label and year to the prototype. Keep loaded details during retries.
+- [x] Prototype edition-specific artwork selection, individual crops, multiple booklet pages and replacements with personal photos.
+- [x] Identify a CD without a barcode and test Imaginal Disk artwork on the owner's iPhone.
+- [x] Integrate reviewed barcode and text lookup, edition-specific artwork, duplicate warnings and the album overview.
+- [x] Add private draft and scan next, recent session entries, separate publishing, optional sections and artwork progress.
+- [x] Recover unsaved edits and staged photos in the same browser. Protect navigation and stale versions.
+- [x] Record imported image sources privately and ask the owner to confirm permission before publishing.
+- [ ] Check the integrated editor on iPhone and hosted storage, including mixing personal photos with archive scans and restoring an interrupted session.
 - [ ] Add album deletion with recovery and photo reordering.
 - [ ] Support custom panel counts, tray positions, pockets and additional photography.
 - [ ] Add portable export and restore for metadata and original artwork references.

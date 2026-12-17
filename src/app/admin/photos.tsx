@@ -6,12 +6,15 @@ import type { Entry } from "@/db/catalog";
 import { PhotoGuide } from "./photo-guide";
 import { type FramedPhoto, PhotoStudio } from "./photo-studio";
 
-type Picture = FramedPhoto & { key: string; url: string };
+export type Source = { release: string; image: string };
+export type Staged = FramedPhoto & { key: string; archive?: Source };
+type Picture = Staged & { url: string };
 type Session = {
   key: string;
   files: File[];
   index: number;
   previous?: Picture;
+  archive?: Source;
 };
 const noPhotos: Entry["artwork"] = [];
 
@@ -58,7 +61,12 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
   function views(key: string) {
     return byRole.get(key) ?? [];
   }
-  function start(key: string, files?: File[], previous?: Picture) {
+  function start(
+    key: string,
+    files?: File[],
+    previous?: Picture,
+    archive?: Source,
+  ) {
     if (session || files?.length === 0) return;
     setError("");
     if (key !== "Booklet" && files && files.length > 1)
@@ -72,14 +80,30 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
         40
     )
       return setError("Save up to 40 photos at a time.");
-    setSession({ key, files: files ?? [], index: 0, previous });
+    setSession({
+      key,
+      files: files ?? [],
+      index: 0,
+      previous,
+      archive: previous?.archive ?? archive,
+    });
+  }
+  function restore(staged: Staged[], deleted: string[]) {
+    setRemoved(deleted);
+    setPictures(
+      staged.map((p) => {
+        const url = URL.createObjectURL(p.file);
+        urls.current.add(url);
+        return { ...p, url };
+      }),
+    );
   }
   function accept(photo: FramedPhoto) {
     if (!session) return;
     const { key, files, index, previous } = session;
     const url = URL.createObjectURL(photo.file);
     urls.current.add(url);
-    const picture = { ...photo, key, url };
+    const picture = { ...photo, key, url, archive: session.archive };
     setPictures((old) =>
       previous
         ? old.map((p) => (p === previous ? picture : p))
@@ -100,6 +124,7 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
     views,
     start,
     accept,
+    restore,
     error,
     setError,
     setRemoved,

@@ -12,6 +12,7 @@ export const packages = [
 const text = z.string().trim().max(300);
 const year = z.string().regex(/^(?:\d{4})?$/);
 export const albumInput = z.object({
+  releaseId: z.uuid().optional(),
   artist: text.min(1),
   title: text.min(1),
   year,

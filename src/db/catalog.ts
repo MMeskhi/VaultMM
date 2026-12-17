@@ -1,6 +1,6 @@
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -77,3 +77,29 @@ export async function getAlbum(id: string, includeDrafts = false) {
   return { ...base, ...details, ...(includeDrafts ? personal : {}), artwork };
 }
 export type Entry = NonNullable<Awaited<ReturnType<typeof getAlbum>>>;
+
+// Only called after the admin owner check. Include drafts without serializing
+// every tracklist, private note or photo into the editor.
+export async function ownedCopies() {
+  const db = await database();
+  return db
+    .select({
+      id: albums.id,
+      artist: albums.artist,
+      title: albums.title,
+      published: albums.published,
+      barcode: sql<string | null>`${albums.details}->>'barcode'`,
+      catalogNumber: sql<string | null>`${albums.details}->>'catalogNumber'`,
+      country: sql<string | null>`${albums.details}->>'country'`,
+      editionYear: sql<string | null>`${albums.details}->>'editionYear'`,
+      releaseId: sql<string | null>`${albums.details}->>'releaseId'`,
+    })
+    .from(albums)
+    .orderBy(
+      asc(albums.artist),
+      asc(albums.title),
+      desc(albums.updated),
+      asc(albums.id),
+    );
+}
+export type OwnedCopy = Awaited<ReturnType<typeof ownedCopies>>[number];
