@@ -1,0 +1,79 @@
+# VaultMM project context
+
+VaultMM is Mikheil Meskhi’s personal archive of physical media. Music is the first volume. Movies are next. The goal is to let a visitor handle a specific copy as they would at home, from pulling open its case to turning over the disc. The owner should be able to add that copy from a phone while holding it.
+
+## Where we left off
+
+The last development milestone was the interaction and performance pass in `b59ae95`, following the seven packaging designs and guided photo capture. The viewer and editor work end to end in local browser tests. The next feature is open. The most useful remaining check is a full capture, edit and preview session on a physical phone.
+
+The homepage and About dialog share a manually set count of **27 physical CDs** in `src/app/(public)/page.tsx`. The gallery counts **published album entries**. An entry represents one owned edition and may contain several discs. A partially cataloged shelf, drafts and multi-disc sets all affect these numbers differently.
+
+For a fresh chat, read the current request, check `git status --short --branch` and `git log -3 --oneline`, then inspect the relevant files below. Later commits and explicit owner decisions take precedence over this snapshot.
+
+## Working on another computer
+
+Use Node.js 24 and the pnpm version pinned in [package.json](package.json). From the repository root in Windows PowerShell, run
+
+```powershell
+corepack.cmd pnpm install --frozen-lockfile
+corepack.cmd pnpm dev
+```
+
+Open [the local site](http://127.0.0.1:3000) or [the editor](http://127.0.0.1:3000/admin). A fresh clone includes the application and these notes. Chat history, `.env.local`, local records in `vault-data/` and original photography stay outside Git.
+
+- **Local development** uses embedded PGlite without hosted settings. An empty catalog on a new machine is expected. Local editing runs on loopback in development. Stop the server before copying or backing up the entire data directory.
+- **Hosted editing** uses Vercel, Neon PostgreSQL, Better Auth and a private Cloudflare R2 bucket. The owner can sign in remotely. See [HOSTING.md](HOSTING.md) for configuration and [the environment template](.env.example) for variable names. A development server connected to the live database can change the real collection.
+- **Changing machines** does not require provisioning another owner or rerunning `db:copy`. That command is a one-time transfer into an empty hosted catalog. There is no continuous local-to-hosted sync. Keep credentials, raw chat exports, personal notes and database backups out of the repository.
+
+## Decisions to carry forward
+
+- **Manual curation is intentional.** The MusicBrainz and Cover Art Archive trial found front covers for two actual editions but lacked the disc, tray, back and booklet scans needed to reproduce those copies. The owner chose to enter metadata, tracks and photos directly. Keep the archive usable without a third-party catalog account or lookup service.
+- **Remote editing matters even after quiet periods.** The owner chose Neon and private R2 storage after considering Supabase and Convex. Concerns included inactivity pauses, surprise charges and reliable access from a phone. Keep those priorities in mind if hosting comes up again.
+- **The design is a printed catalog with tactile objects.** Use warm paper, dark ink, fine rules, restrained orange, Newsreader and Geist. Give artwork room and keep reflections, shadows and plastic effects on physical objects. Follow [DESIGN.md](DESIGN.md) and [the theme](src/app/globals.css).
+- **Make editing enjoyable on a phone.** Keep individual track rows, quick keyboard entry, paste support, guided framing and a preview before saving. Preserve visible controls for actions also available by hovering or dragging.
+- **Protect interaction quality.** The owner is an experienced frontend developer who prefers incremental, testable changes. Preserve touch, mouse, keyboard, reduced motion and photo-only access when refining the 3D experience. Measure expensive interactions before adding more effects.
+
+## Find the implementation
+
+| Area           | Start here                                                                                                                                                                             | Important behavior                                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homepage       | [Volume](src/components/volume.tsx), [About](src/components/archive-info.tsx)                                                                                                          | The CSS volume illustration identifies the music section. Each album has its own artwork.                                                                                                                        |
+| Public catalog | [Gallery](src/app/music/page.tsx), [catalog queries](src/db/catalog.ts), `src/app/music/[id]/page.tsx`                                                                                 | Public queries exclude drafts and private purchase information.                                                                                                                                                  |
+| Admin          | [Editor](src/app/admin/editor.tsx), [tracks](src/app/admin/tracklist.tsx), [validation and photo slots](src/catalog/album.ts)                                                          | Release, Photos, Tracks and Notes. An entry supports 1–20 discs and up to 150 tracks per disc. Rows keep local state and serialize in form order on save.                                                        |
+| Storage        | [Schema](src/db/schema.ts), [access](src/app/admin/access.ts), [save](src/app/admin/save/route.ts)                                                                                     | Drizzle separates public edition details from personal fields. Saving checks owner, origin and edit timestamp. Photos have a role and position.                                                                  |
+| Artwork        | [Upload](src/app/admin/upload/route.ts), [storage](src/db/storage.ts), `src/app/artwork/[id]/route.ts`                                                                                 | Sharp produces WebP. Local photos live in Postgres. Hosted uploads create pending private objects one at a time, then saving links them to the album. The artwork route checks visibility before serving pixels. |
+| Viewer         | [React controls](src/components/player/viewer.tsx), [scene](src/components/player/scene.ts), [gestures](src/components/player/gestures.ts), [reader](src/components/player/reader.tsx) | Public albums and admin previews share the same viewer. Three.js loads on demand. The reader displays scans and booklet pages, including when WebGL is unavailable.                                              |
+
+## From a photograph to a physical surface
+
+The selected packaging and disc count determine available photo slots. [Frame definitions](src/catalog/photo-frame.ts) describe each surface. [Photo Studio](src/app/admin/photo-studio.tsx) accepts camera or file input. The [guide](src/app/admin/photo-guide.tsx) and [exporter](src/app/admin/crop.ts) share the same outline, including spindle holes and sleeve notches. The user can reframe a staged original. Saving sends the crop, so keep the originals separately.
+
+When changing a package, check its slots, frame dimensions, printed mesh and opening motion together. The [frame tests](tests/photo-frame.test.mjs) cover the guide definitions and the [packaging tests](tests/packaging.test.mjs) compare them with the meshes. Geometry uses millimetres. [Structure](src/components/player/structure.ts) defines the shared contract.
+
+| Packaging         | Model                                          | Physical interaction                              |
+| ----------------- | ---------------------------------------------- | ------------------------------------------------- |
+| Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                         |
+| Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.    |
+| Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two wings with moulded trays.              |
+| Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Open the gatefold and slide discs out of pockets. |
+| Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.    |
+| Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                       |
+| Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.             |
+
+Two-disc copies have separate seats. Larger sets use a selector and one seat. [Disc geometry](src/components/player/disc.ts) shares the reflective underside while each label stays independent. Visitors can lift, tilt, flip, spin, zoom and return the disc.
+
+## Performance and verification
+
+- [Model loading](src/components/player/model.ts) waits for the cover, samples it for the background tint and fills other visible surfaces asynchronously. Slow scans can briefly leave a surface blank. Failed scans use generated artwork. A disc change cancels superseded label requests and reuses the mesh.
+- The viewer batches hover picking once per animation frame, uses a simple cylinder for disc picking and stops drawing when motion settles. Fixed parts share draw calls. The drawing buffer is capped at two million pixels. Closing a preview releases its WebGL resources.
+- [Crop gestures](src/app/admin/use-photo-crop.ts) keep the latest crop ready for export and paint a transform once per frame. Capture, retake and cancellation should release camera tracks, including delayed requests.
+
+At `b59ae95`, Biome, TypeScript, 35 tests and the production build passed. A local Chromium test moving the pointer 100 times over an unchanged, settled cover went from 530 WebGL draw calls to zero. Desktop and emulated mobile checks covered all seven designs. The camera was simulated. Frame rates on physical phones remain unmeasured.
+
+Use the [verification commands](README.md#verification) after changes. For interaction work, exercise a two-disc swing tray, a sleeve pocket, a missing scan, a delayed disc switch and closing the reader inside a preview. Check that the case remains open after the reader closes and that the next preview opens cleanly.
+
+## Open possibilities
+
+See [ROADMAP.md](ROADMAP.md) for the backlog. Candidates include album recovery, photo reordering, custom tray stacks, a spine shelf, search, collection statistics and movies. Barcode scanning and page transitions were exploratory ideas. Direct Three.js and canvas color sampling already handle the viewer and tint. Earlier library suggestions were exploratory too.
+
+When a milestone changes the architecture, workflow or open questions, refresh the relevant sections here and the roadmap in the same change. Keep this file short enough to read at the start of a new chat.

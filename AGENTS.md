@@ -1,3 +1,7 @@
+## VaultMM
+
+Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) when starting a new session. It records the owner's decisions, the current implementation, and how to work across machines. Keep it and [ROADMAP.md](ROADMAP.md) current when a milestone changes those decisions or workflows.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

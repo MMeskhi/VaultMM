@@ -15,7 +15,8 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 - [x] Package-specific photo slots, individual disc faces and multiple booklet pages. Process uploaded photos with Sharp.
 - [x] Public review and rating, private acquisition date, shop, price, condition and notes.
 - [x] Published gallery and album detail pages with artwork and tracklists.
-- [ ] Add album deletion with recovery, photo reordering, cropping and image previews before saving.
+- [x] Guide camera capture and file cropping with packaging-specific frames. Preview staged photos and adjust crops before saving.
+- [ ] Add album deletion with recovery and photo reordering.
 - [ ] Support custom panel counts, tray positions, pockets and additional photography.
 - [ ] Add portable export and restore for metadata and original artwork references.
 
@@ -29,7 +30,8 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 
 ## 4. Browsing
 
-- [ ] Artwork grid, compact list and spine shelf views. Add shareable search, filters, sorting and a random album picker.
+- [x] Show published releases in a responsive artwork grid.
+- [ ] Add compact list and spine shelf views, shareable search, filters, sorting and a random album picker.
 - [x] Tint the album viewer with the cover color and respect reduced motion.
 - [ ] Add statistics for owned copies, physical discs, track counts, playing time, collection growth and artists. Keep physical totals separate from published entries.
 
@@ -40,6 +42,8 @@ A personal archive curated by hand. The owner enters edition details, tracklists
 - [x] Provide keyboard and touch controls, reduced motion, generated labels and a static photo fallback.
 - [x] Give all seven packaging choices their own models and motions, including lift-off lids, sleeve pockets, folding wings and a swing tray.
 - [x] Preview the public 3D model in the editor using staged photos.
+- [x] Batch hover and crop updates, reuse geometry, load secondary artwork progressively and release resources when previews close.
+- [ ] Check camera capture, cropping, repeated previews and disc handling on a physical phone.
 - [ ] Allow custom layouts and physical tray stacks for releases with three or more discs.
 
 ## 6. Expansion

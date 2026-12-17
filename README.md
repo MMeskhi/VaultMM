@@ -2,6 +2,8 @@
 
 Personal, manually curated physical media archive. The homepage shows the owner's physical CD count. The music gallery counts published albums separately. See the [roadmap](ROADMAP.md).
 
+Starting on a new computer or in a fresh Codex chat? Read [the project context](PROJECT_CONTEXT.md) for the latest milestone, design decisions, implementation map and local data setup.
+
 ## Local development
 
 Use Node.js 24 and the pnpm version pinned in package.json. No API keys or hosted accounts are needed.
@@ -45,14 +47,14 @@ Drag to position the image, pinch or use the zoom slider, and straighten the edg
 
 These are representative layouts. Two-disc copies have two physical positions. Releases with three or more discs use a selector to load each disc into a single position.
 
-The viewer loads Three.js only on the album page. WebGL textures use the same-origin `/artwork/[id]?texture` route, which checks photo visibility before reading and resizing the image. The originals retain their existing delivery path. No public bucket or additional browser permissions are needed.
+The viewer loads Three.js on demand on the album page and in the editor’s 3D preview. WebGL textures use the same-origin `/artwork/[id]?texture` route, which checks photo visibility before reading and resizing the image. The originals retain their existing delivery path. No public bucket or additional browser permissions are needed.
 
 ## Verification
 
 | Command                       | Purpose                                             |
 | ----------------------------- | --------------------------------------------------- |
 | `corepack.cmd pnpm check`     | Check formatting, imports and lint rules with Biome |
-| `corepack.cmd pnpm test`      | Test catalog validation and database migrations     |
+| `corepack.cmd pnpm test`      | Test catalog, storage, access, framing and viewer   |
 | `corepack.cmd pnpm format`    | Apply formatting                                    |
 | `corepack.cmd pnpm typecheck` | Generate route types and run TypeScript             |
 | `corepack.cmd pnpm build`     | Build the production site                           |
