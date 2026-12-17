@@ -33,7 +33,7 @@ export default async function Music() {
               {album.cover ? (
                 <Image
                   unoptimized
-                  src={`/artwork/${album.cover}`}
+                  src={`/artwork/${album.cover}?texture`}
                   width={500}
                   height={500}
                   className="aspect-square w-full object-contain"

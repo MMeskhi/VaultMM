@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { block, print, seat } from "./paper";
+import { block, mould, print, seat } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 const { PI } = Math;
@@ -64,7 +64,8 @@ function gatefold(options: Parts): Structure {
   const right = seat(spread, width / 2, 0, 0);
 
   for (const panel of [left, right]) {
-    block(panel, kraft, 0, 0, -3, width, height, 1);
+    const stock = mould(panel);
+    stock.block(kraft, 0, 0, -3, width, height, 1);
     const cover = print(
       options,
       panel === left ? "Front" : "Back",
@@ -84,7 +85,10 @@ function gatefold(options: Parts): Structure {
     const lining = print(options, role, width, height);
     lining.position.z = -2.48;
     panel.add(cover, lining);
-    if (panel === left && !options.pair) continue;
+    if (panel === left && !options.pair) {
+      stock.assemble();
+      continue;
+    }
 
     // Use the lower strip of the interior print when the flap has no scan.
     const h = 57;
@@ -101,9 +105,10 @@ function gatefold(options: Parts): Structure {
     flap.position.set(0, y, -0.13);
     panel.add(flap);
     for (const side of [-1, 1]) {
-      block(panel, kraft, side * (width / 2 - 1.4), y, -1.63, 2.8, h, 1.72);
+      stock.block(kraft, side * (width / 2 - 1.4), y, -1.63, 2.8, h, 1.72);
     }
-    block(panel, kraft, 0, -height / 2 + 1, -1.63, width, 2, 1.72);
+    stock.block(kraft, 0, -height / 2 + 1, -1.63, width, 2, 1.72);
+    stock.assemble();
   }
 
   const seats = (options.pair ? [left, right] : [right]).map((panel) =>
@@ -144,9 +149,9 @@ function slipcase(options: Parts): Structure {
   back.rotation.y = PI;
   back.position.z = -depth / 2;
   envelope.add(front, back);
+  const stock = mould(envelope);
   for (const side of [-1, 1]) {
-    block(
-      envelope,
+    stock.block(
       kraft,
       0,
       side * (height / 2 - 1.5),
@@ -162,14 +167,15 @@ function slipcase(options: Parts): Structure {
   spine.position.x = -width / 2 - 0.02;
   if (options.pair) {
     // Opposing slots, separated by a thin card, reveal both labels at once.
-    block(envelope, kraft, 0, 0, 0, width, height - 6, 0.5);
-    block(envelope, kraft, -65, 0, 1.2, 2, height - 6, 2);
-    block(envelope, kraft, 65, 0, -1.2, 2, height - 6, 2);
+    stock.block(kraft, 0, 0, 0, width, height - 6, 0.5);
+    stock.block(kraft, -65, 0, 1.2, 2, height - 6, 2);
+    stock.block(kraft, 65, 0, -1.2, 2, height - 6, 2);
     spine.scale.x = 0.5;
     spine.position.z = depth / 4;
   } else {
-    block(envelope, kraft, -65, 0, 0, 2, height - 6, depth - board * 2);
+    stock.block(kraft, -65, 0, 0, 2, height - 6, depth - board * 2);
   }
+  stock.assemble();
   envelope.add(spine);
   const insert = options.maps.has("Insert")
     ? print(options, "Insert", 124, 124)

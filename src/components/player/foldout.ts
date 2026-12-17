@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { block, hub, print, seat } from "./paper";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { block, hub, mould, print, seat } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 const { smoothstep } = THREE.MathUtils;
@@ -47,12 +48,14 @@ function clearTray(parent: THREE.Group) {
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(126, 125, 0.85), plastic);
   sheet.position.z = 0.59;
   parent.add(sheet);
+  const trim = mould(parent);
   for (const sign of [-1, 1]) {
-    block(parent, 0x8d8880, sign * 62.7, 0, 1.18, 0.75, 125, 2.18);
-    block(parent, 0xdedcd6, 0, sign * 62.2, 1.18, 125, 0.66, 2.18);
+    trim.block(0x8d8880, sign * 62.7, 0, 1.18, 0.75, 125, 2.18);
+    trim.block(0xdedcd6, 0, sign * 62.2, 1.18, 125, 0.66, 2.18);
     for (const x of [-1, 1])
-      block(parent, 0x888682, x * 58.4, sign * 59, 1.1, 6, 1, 2);
+      trim.block(0x888682, x * 58.4, sign * 59, 1.1, 6, 1, 2);
   }
+  trim.assemble();
   return hub(parent, 0, 1.04);
 }
 
@@ -68,14 +71,19 @@ export function makeDigipak(options: Parts): Structure {
     panel(root, options, "Center panel", 0, 0);
   else {
     block(root, 0x292725, 0, 0, 0, 135, 128, 0.1);
-    for (let i = 0; i < 13; i++) {
-      const line = new THREE.Mesh(
-        new THREE.RingGeometry(7 + i * 3.8, 8 + i * 3.8, 128),
+    const lines = Array.from({ length: 13 }, (_, i) =>
+      new THREE.RingGeometry(7 + i * 3.8, 8 + i * 3.8, 128).translate(
+        12 - i,
+        0,
+        0.1,
+      ),
+    );
+    root.add(
+      new THREE.Mesh(
+        mergeGeometries(lines),
         new THREE.MeshBasicMaterial({ color: 0xf34b23 }),
-      );
-      line.position.set(12 - i, 0, 0.1);
-      root.add(line);
-    }
+      ),
+    );
   }
   spine(root, options, leftHeight, board);
   block(root, board, 69, 0, 1.75, 2, 130, 7.5, 0.4);

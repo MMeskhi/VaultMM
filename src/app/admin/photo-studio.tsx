@@ -1,10 +1,11 @@
 import Image from "next/image";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PhotoFrame } from "@/catalog/photo-frame";
 import { Button } from "@/components/ui/button";
-import { type Crop, constrain, cropPhoto, MAX_ZOOM, scaleFor } from "./crop";
+import { type Crop, cropPhoto, MAX_ZOOM } from "./crop";
 import { PhotoGuide } from "./photo-guide";
 import styles from "./photo-studio.module.css";
+import { usePhotoCrop } from "./use-photo-crop";
 
 export type FramedPhoto = {
   file: File;
@@ -24,23 +25,23 @@ type Props = {
   onCancel: () => void;
 };
 type Size = { width: number; height: number };
-type Point = { x: number; y: number };
 const initial: Crop = { x: 0, y: 0, zoom: 1, rotation: 0 };
 const cameraCrop = { ...initial, zoom: 1.15 };
 
-function snapshot(video: HTMLVideoElement) {
-  const canvas = document.createElement("canvas");
+function snapshot(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx || !canvas.width) throw new Error("The camera isn’t ready yet.");
   ctx.drawImage(video, 0, 0);
-  return new Promise<File>((resolve, reject) =>
+  // Review and crop the original pixels while the source file for future
+  // edits encodes in the background.
+  return new Promise<File | null>((resolve) =>
     canvas.toBlob(
       (blob) =>
         blob
           ? resolve(new File([blob], "capture.jpg", { type: blob.type }))
-          : reject(new Error("Couldn’t capture the photo. Try again.")),
+          : resolve(null),
       "image/jpeg",
       0.97,
     ),
@@ -60,25 +61,21 @@ export function PhotoStudio({
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const photo = useRef<HTMLImageElement>(null);
   const native = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const pointers = useRef(new Map<number, Point>());
   const [source, setSource] = useState(file);
+  const [capture, setCapture] = useState<Promise<File | null>>();
   const [deviceCapture, setDeviceCapture] = useState(false);
   const [url, setUrl] = useState("");
   const [size, setSize] = useState<Size>();
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [grid, setGrid] = useState(false);
   const [keepRatio, setKeepRatio] = useState(previous?.keepRatio ?? false);
-  const [transform, setCrop] = useState(
-    previous?.crop ?? (file ? initial : cameraCrop),
-  );
+  const start = previous?.crop ?? (file ? initial : cameraCrop);
+  const [quarter, setQuarter] = useState(Math.round(start.rotation / 90) * 90);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const camera = !source;
-  const quarter = Math.round(transform.rotation / 90) * 90;
+  const camera = !source && !capture;
   const swap = Math.abs(quarter % 180) === 90;
   const frame =
     role === "Booklet" && keepRatio && size
@@ -90,16 +87,15 @@ export function PhotoStudio({
         }
       : target;
   const ratio = frame.width / frame.height;
-  // Orientation changes can alter the camera dimensions during a drag.
-  const crop = size
-    ? constrain(size.width, size.height, ratio, transform)
-    : transform;
   const w = Math.min(bounds.width * 0.89, bounds.height * 0.86 * ratio);
-  const h = w / ratio;
   const ready = !!size && w > 0;
-  const scale = size
-    ? w * scaleFor(size.width, size.height, ratio, crop.rotation) * crop.zoom
-    : 0;
+  const controls = usePhotoCrop(start, size, w, ratio, quarter);
+  const { crop, adjust, video, photo, still } = controls;
+  // Zoom, straighten and pan only transform this fixed box.
+  const mediaStyle = {
+    width: w,
+    height: size ? (w * size.height) / size.width : 0,
+  };
 
   useEffect(() => {
     const modal = dialog.current;
@@ -125,14 +121,22 @@ export function PhotoStudio({
       setUrl(src);
       return () => URL.revokeObjectURL(src);
     }
+    if (!camera) return;
     const element = video.current;
     if (!element) return;
     let disposed = false;
     let stream: MediaStream | undefined;
     function stop() {
-      for (const track of stream?.getTracks() ?? []) track.stop();
-      element?.pause();
-      if (element) element.srcObject = null;
+      if (!stream) return;
+      for (const track of stream.getTracks()) {
+        track.removeEventListener("ended", unavailable);
+        track.stop();
+      }
+      if (element?.srcObject === stream) {
+        element.pause();
+        element.srcObject = null;
+      }
+      stream = undefined;
     }
     function unavailable() {
       if (disposed) return;
@@ -164,89 +168,64 @@ export function PhotoStudio({
         unavailable();
       }
     }
-    void start();
+    queueMicrotask(() => {
+      if (!disposed) void start();
+    });
     return () => {
       disposed = true;
       stop();
     };
-  }, [source]);
+  }, [camera, source, video]);
 
-  function load(next?: File, captured = false) {
+  function reset(next: Crop) {
+    setQuarter(next.rotation);
+    adjust(next);
+  }
+  function load(next?: File) {
+    // Release the previous camera frame before opening another stream.
+    if (still.current) still.current.width = 0;
     setDeviceCapture(false);
-    pointers.current.clear();
+    setCapture(undefined);
     setError("");
     setUrl("");
     setSize(undefined);
-    if (!captured) {
-      setCrop(next ? initial : cameraCrop);
-      setKeepRatio(false);
-    }
+    reset(next ? initial : cameraCrop);
+    setKeepRatio(false);
     setSource(next);
   }
-  function adjust(next: Crop) {
-    if (size) setCrop(constrain(size.width, size.height, ratio, next));
-  }
   function videoReady(element: HTMLVideoElement) {
-    if (element.videoWidth && element.videoHeight)
-      setSize({ width: element.videoWidth, height: element.videoHeight });
-  }
-  function drag(e: PointerEvent<HTMLDivElement>) {
-    const active = pointers.current;
-    const prev = active.get(e.pointerId);
-    if (!prev || !ready || busy) return;
-    const p = { x: e.clientX, y: e.clientY };
-    const other = Array.from(active.entries()).find(
-      ([id]) => id !== e.pointerId,
-    )?.[1];
-    active.set(e.pointerId, p);
-    if (!other) {
-      adjust({
-        ...crop,
-        x: crop.x + (p.x - prev.x) / w,
-        y: crop.y + (p.y - prev.y) / h,
-      });
-      return;
-    }
-    const bounds = e.currentTarget.getBoundingClientRect();
-    const zoom = Math.max(
-      1,
-      Math.min(
-        MAX_ZOOM,
-        (crop.zoom * Math.hypot(p.x - other.x, p.y - other.y)) /
-          Math.max(1, Math.hypot(prev.x - other.x, prev.y - other.y)),
-      ),
-    );
-    const k = zoom / crop.zoom;
-    const x = (other.x - bounds.left - bounds.width / 2) / w;
-    const y = (other.y - bounds.top - bounds.height / 2) / h;
-    adjust({ ...crop, zoom, x: x + (crop.x - x) * k, y: y + (crop.y - y) * k });
+    const { videoWidth: width, videoHeight: height } = element;
+    if (width && height)
+      setSize((current) =>
+        current?.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
   }
   async function confirm() {
     if (!ready || busy) return;
     setBusy(true);
     setError("");
     try {
-      if (camera && video.current) load(await snapshot(video.current), true);
-      else if (photo.current && source) {
-        const result = await cropPhoto(photo.current, frame, crop);
-        onUse({ source, file: result, crop, keepRatio });
+      if (camera && video.current && still.current) {
+        const canvas = still.current;
+        setCapture(snapshot(video.current, canvas));
+        setSize({ width: canvas.width, height: canvas.height });
+        return;
       }
+      const pixels = photo.current ?? still.current;
+      const selection = crop.current;
+      const original = source ?? (await capture);
+      if (!pixels || !original)
+        throw new Error("Couldn’t capture the photo. Try again.");
+      const result = await cropPhoto(pixels, frame, selection);
+      onUse({ source: original, file: result, crop: selection, keepRatio });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t prepare this image.");
     } finally {
       setBusy(false);
     }
   }
-  const mediaStyle = {
-    width: size ? size.width * scale : 0,
-    height: size ? size.height * scale : 0,
-    marginLeft: w * crop.x,
-    marginTop: h * crop.y,
-    transform: `translate(-50%, -50%) rotate(${crop.rotation}deg)`,
-  };
-  const choose = (next?: File) => {
-    if (next) load(next);
-  };
   return (
     <dialog
       ref={dialog}
@@ -265,7 +244,7 @@ export function PhotoStudio({
           e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
         if (dx || dy) {
           e.preventDefault();
-          adjust({ ...crop, x: crop.x + dx / w, y: crop.y + dy / h });
+          controls.pan(dx, dy);
         }
       }}
       onCancel={(e) => {
@@ -289,16 +268,20 @@ export function PhotoStudio({
       <div
         className={styles.stage}
         ref={stage}
-        onPointerDown={(e) => {
-          if (!ready || busy || e.button !== 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        }}
-        onPointerMove={drag}
-        onPointerUp={(e) => pointers.current.delete(e.pointerId)}
-        onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
-        onLostPointerCapture={(e) => pointers.current.delete(e.pointerId)}
+        onPointerDown={ready && !busy ? controls.begin : undefined}
+        onPointerMove={ready && !busy ? controls.drag : undefined}
+        onPointerUp={controls.end}
+        onPointerCancel={controls.end}
+        onLostPointerCapture={controls.end}
       >
+        {!source && (
+          <canvas
+            ref={still}
+            hidden={camera}
+            aria-label={role}
+            style={mediaStyle}
+          />
+        )}
         {camera ? (
           <video
             ref={video}
@@ -366,7 +349,7 @@ export function PhotoStudio({
                 type="button"
                 className="min-h-11"
                 onClick={() =>
-                  setCrop({ ...initial, rotation: (quarter + 90) % 360 })
+                  reset({ ...initial, rotation: (quarter + 90) % 360 })
                 }
               >
                 ↻ Rotate
@@ -386,7 +369,7 @@ export function PhotoStudio({
                   aria-pressed={keepRatio}
                   onClick={() => {
                     setKeepRatio(!keepRatio);
-                    setCrop({ ...initial, rotation: quarter });
+                    reset({ ...initial, rotation: quarter });
                   }}
                 >
                   Original ratio
@@ -395,7 +378,7 @@ export function PhotoStudio({
               <button
                 type="button"
                 className="min-h-11"
-                onClick={() => setCrop(camera ? cameraCrop : initial)}
+                onClick={() => reset(camera ? cameraCrop : initial)}
               >
                 Reset
               </button>
@@ -407,12 +390,12 @@ export function PhotoStudio({
                 min={1}
                 max={MAX_ZOOM}
                 step=".01"
-                value={crop.zoom}
+                ref={controls.zoom}
                 onChange={(e) =>
-                  adjust({ ...crop, zoom: e.target.valueAsNumber })
+                  adjust({ ...crop.current, zoom: e.target.valueAsNumber })
                 }
               />
-              <span>{crop.zoom.toFixed(2)}×</span>
+              <span ref={controls.zoomLabel} />
             </label>
             <label className={styles.slider}>
               Straighten
@@ -421,15 +404,15 @@ export function PhotoStudio({
                 min={-15}
                 max={15}
                 step=".1"
-                value={crop.rotation - quarter}
+                ref={controls.angle}
                 onChange={(e) =>
                   adjust({
-                    ...crop,
+                    ...crop.current,
                     rotation: quarter + e.target.valueAsNumber,
                   })
                 }
               />
-              <span>{(crop.rotation - quarter).toFixed(1)}°</span>
+              <span ref={controls.angleLabel} />
             </label>
           </fieldset>
         )}
@@ -440,7 +423,8 @@ export function PhotoStudio({
             accept="image/*"
             ref={files}
             onChange={(e) => {
-              choose(e.target.files?.[0]);
+              const next = e.target.files?.[0];
+              if (next) load(next);
               e.target.value = "";
             }}
           />

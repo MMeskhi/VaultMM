@@ -34,7 +34,9 @@
 .hint {
   position: absolute;
   pointer-events: none;
-  transform: translateX(-50%);
+  top: 0;
+  left: 0;
+  white-space: nowrap;
   background: var(--color-ink);
   color: var(--color-paper);
   border-radius: 2rem;

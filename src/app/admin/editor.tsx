@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
 import styles from "./editor.module.css";
 import { Photos, usePhotos } from "./photos";
-import { Tracklist } from "./tracklist";
+import { readTracks, Tracklist } from "./tracklist";
 import { uploadPhoto } from "./upload-photo";
 
 const discNumbers = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -46,9 +46,7 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const roles = slots(packaging, count);
-  const existing = entry?.artwork ?? [];
-
-  const photos = usePhotos(existing);
+  const photos = usePhotos(entry?.artwork);
   const [artist, setArtist] = useState(entry?.artist ?? "");
   const [title, setTitle] = useState(entry?.title ?? "");
   const [step, setStep] = useState(0);
@@ -90,7 +88,7 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
       discs: Array.from({ length: count }, (_, i) => ({
         name: value(`name-${i}`),
         format: value(`format-${i}`),
-        tracks: JSON.parse(value(`tracks-${i}`)),
+        tracks: readTracks(data, i + 1),
       })),
     };
     const payload = new FormData();
@@ -235,14 +233,15 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
                 aria-haspopup="dialog"
                 disabled={photos.processing}
                 onClick={(e) => {
-                  const data = new FormData(e.currentTarget.form ?? undefined);
+                  const fields = e.currentTarget.form?.elements;
                   setPreview({
                     packaging,
                     artist: artist || "Artist",
                     title: title || "Untitled album",
-                    discNames: Array.from({ length: count }, (_, i) =>
-                      String(data.get(`name-${i}`) ?? ""),
-                    ),
+                    discNames: Array.from({ length: count }, (_, i) => {
+                      const name = fields?.namedItem(`name-${i}`);
+                      return name instanceof HTMLInputElement ? name.value : "";
+                    }),
                     artwork: [...roles, "Booklet"].flatMap((role) =>
                       photos.views(role).map((photo) => ({
                         role,
@@ -260,7 +259,11 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
                 ref={dialog}
                 aria-label="Packaging preview"
                 className="w-[min(96vw,85rem)] max-w-none max-h-[95svh] wrap-anywhere"
-                onClose={() => setPreview(undefined)}
+                onClose={(event) => {
+                  // Closing the nested artwork reader keeps the 3D scene alive.
+                  if (event.target === event.currentTarget)
+                    setPreview(undefined);
+                }}
               >
                 {preview && (
                   <Viewer
@@ -291,9 +294,8 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
             </div>
             <section data-step="0" hidden={step !== 0}>
               <h2 className="mb-4 font-display text-3xl">On the sleeve</h2>
-              {releaseFields(0, 4)}{" "}
+              {releaseFields(0, 4)}
               <div className="mt-5">
-                {" "}
                 <div className={grid}>
                   <label>
                     Packaging
@@ -331,12 +333,14 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
               </details>
             </section>
             <section data-step="1" hidden={step !== 1}>
-              <Photos
-                roles={roles}
-                photos={photos}
-                packaging={packaging}
-                count={count}
-              />
+              {step === 1 && (
+                <Photos
+                  roles={roles}
+                  photos={photos}
+                  packaging={packaging}
+                  count={count}
+                />
+              )}
             </section>
             <section data-step="2" hidden={step !== 2}>
               <h2 className="font-display text-3xl">Tracklist</h2>
@@ -364,7 +368,7 @@ export function Editor({ entry, hosted }: { entry?: Entry; hosted: boolean }) {
                         defaultValue={disc?.name}
                       />
                     </div>
-                    <Tracklist disc={number} tracks={disc?.tracks ?? []} />
+                    <Tracklist disc={number} tracks={disc?.tracks} />
                   </fieldset>
                 );
               })}

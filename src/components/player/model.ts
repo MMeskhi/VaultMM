@@ -1,14 +1,16 @@
 import * as THREE from "three";
-import { type AlbumInput, slots } from "@/catalog/album";
+import type { AlbumInput } from "@/catalog/album";
+import { type Photo, textureUrl } from "./artwork";
 import { makeBox } from "./box";
 import { makeCase } from "./case";
-import { makeDisc } from "./disc";
+import { makeDiscs, printedLabel } from "./disc";
 import { makeDigipak, makeFolio } from "./foldout";
+import { insert } from "./paper";
 import { makeSleeve } from "./sleeve";
 import type { Parts, Structure } from "./structure";
 
 export type Copy = Pick<AlbumInput, "artist" | "title" | "packaging"> & {
-  artwork: { id: string; role: string; preview?: string }[];
+  artwork: Photo[];
   discNames: string[];
 };
 
@@ -26,42 +28,64 @@ export function dispose(root: THREE.Object3D) {
     for (const material of materials) {
       resources.add(material);
       if (material.map) resources.add(material.map);
+      if (material.emissiveMap) resources.add(material.emissiveMap);
     }
   });
   for (const resource of resources) resource.dispose();
 }
 
 // Sample only the same-origin texture. CSS mixes this color with paper.
-function tint(front?: THREE.Texture) {
-  const sample = document.createElement("canvas").getContext("2d");
-  if (!sample || !(front?.image instanceof HTMLImageElement)) return;
-  sample.drawImage(front.image, 0, 0, 1, 1);
+function tint(front?: HTMLImageElement | HTMLCanvasElement) {
+  if (!front) return;
+  const pixel = document.createElement("canvas");
+  pixel.width = pixel.height = 1;
+  const sample = pixel.getContext("2d", { willReadFrequently: true });
+  if (!sample) return;
+  sample.drawImage(front, 0, 0, 1, 1);
   const [r, g, b] = sample.getImageData(0, 0, 1, 1).data;
   return `rgb(${r} ${g} ${b})`;
 }
 
-function textureUrl(photo: Copy["artwork"][number]) {
-  if (photo.preview?.startsWith("blob:")) return photo.preview;
-  return `/artwork/${photo.id}?texture${photo.preview ? "&preview" : ""}`;
+// Local editor previews bypass the server's 1280px texture resize.
+function fit(image: HTMLImageElement) {
+  const { naturalWidth: w, naturalHeight: h } = image;
+  const scale = 1280 / Math.max(w, h);
+  if (scale >= 1) return image;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return image;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
-async function load(photo: Copy["artwork"][number], signal: AbortSignal) {
+
+async function load(photo: Photo, signal: AbortSignal) {
+  if (signal.aborted) return;
   const image = new Image();
   const cancel = () => image.removeAttribute("src");
   signal.addEventListener("abort", cancel, { once: true });
   try {
+    image.decoding = "async";
+    image.fetchPriority = photo.role === "Front" ? "high" : "auto";
     image.src = textureUrl(photo);
     await image.decode();
-    const texture = new THREE.Texture(image);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    return texture;
+    if (!signal.aborted) return fit(image);
   } catch {
     // A missing scan should never prevent opening the rest of the album.
     return undefined;
   } finally {
     signal.removeEventListener("abort", cancel);
   }
+}
+
+// A texture with no image allocates no GPU storage until its first upload.
+function texture(image?: HTMLImageElement | HTMLCanvasElement) {
+  const map = new THREE.Texture(image);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  if (image) map.needsUpdate = true;
+  return map;
 }
 
 const designs = {
@@ -74,21 +98,27 @@ const designs = {
   Other: makeFolio,
 } satisfies Record<Parts["packaging"], (options: Parts) => Structure>;
 
-export async function buildModel(copy: Copy, signal: AbortSignal) {
+export async function buildModel(
+  copy: Copy,
+  signal: AbortSignal,
+  redraw: () => void,
+) {
   const { title, artist, packaging, artwork } = copy;
-  const maps = new Map<string, THREE.Texture>();
   const pair = copy.discNames.length === 2;
-  const roles = slots(packaging, pair ? 2 : 1);
-  if (!pair) roles.push("Booklet");
-  await Promise.all(
-    roles.map(async (role) => {
-      const photo = artwork.find((p) => p.role === role);
-      if (!photo) return;
-      const map = await load(photo, signal);
-      if (map) maps.set(role, map);
-    }),
-  );
+  const photos = new Map<string, Photo>();
+  for (const photo of artwork) {
+    if (!photos.has(photo.role)) photos.set(photo.role, photo);
+  }
+  const cover = photos.get("Front");
+  const front = cover && (await load(cover, signal));
   signal.throwIfAborted();
+  const maps = new Map<string, THREE.Texture>();
+  if (front) maps.set("Front", texture(front));
+  for (const role of photos.keys()) {
+    if (role === "Front" || role.startsWith("Disc ")) continue;
+    if (pair && role === "Booklet") continue;
+    maps.set(role, texture());
+  }
   const design: Structure = designs[packaging]({
     title,
     artist,
@@ -97,45 +127,66 @@ export async function buildModel(copy: Copy, signal: AbortSignal) {
     pair,
     count: copy.discNames.length,
   });
-  const mounts = design.seats.map((tray, index) => {
-    const disc = new THREE.Group();
-    disc.add(
-      makeDisc(
-        maps.get(`Disc ${index + 1}`),
-        title,
-        artist,
-        index + 1,
-        copy.discNames[index],
-      ),
-    );
-    return { tray, disc, slide: design.slide?.[index] };
-  });
-  let revision = 0;
-  function changeDisc(number: number) {
-    const current = ++revision;
-    const role = `Disc ${number}`;
-    const photo = artwork.find((p) => p.role === role);
-    const { disc } = mounts[0];
-    dispose(disc);
-    disc.clear();
-    const surface = makeDisc(
-      undefined,
-      title,
-      artist,
-      number,
-      copy.discNames[number - 1],
-    );
-    disc.add(surface);
-    if (!photo) return;
-    return load(photo, signal).then((texture) => {
-      if (!texture || current !== revision || signal.aborted) return;
-      const print = surface.getObjectByName("print");
-      if (print instanceof THREE.Mesh) {
-        print.material.map?.dispose();
-        print.material.map = texture;
-        print.material.needsUpdate = true;
-      }
-    });
+  async function populate(
+    map: THREE.Texture,
+    photo: Photo,
+    request: AbortSignal,
+    fallback: () => THREE.CanvasTexture | null,
+  ) {
+    const scan = await load(photo, request);
+    if (request.aborted) return;
+    const image = scan ?? fallback()?.image;
+    if (!image) return;
+    map.image = image;
+    // The plane was built upright before the scan's dimensions were known.
+    if (photo.role === "Spine" && map.width > map.height) {
+      map.center.set(0.5, 0.5);
+      map.rotation = -Math.PI / 2;
+    }
+    map.needsUpdate = true;
+    redraw();
   }
-  return { design, mounts, changeDisc, tint: tint(maps.get("Front")) };
+  // Designs choose between an insert and booklet, and can share a single
+  // print across multiple pockets. Only request the scans actually used.
+  const used = new Set<string>();
+  design.root.traverse(({ userData }) => {
+    if (userData.role && userData.role !== "Front") used.add(userData.role);
+  });
+  for (const role of used) {
+    const map = maps.get(role);
+    const photo = photos.get(role);
+    if (!map || !photo) continue;
+    void populate(map, photo, signal, () => insert(role, title, artist));
+  }
+
+  let labels = new AbortController();
+  signal.addEventListener("abort", () => labels.abort(), { once: true });
+  function label(number: number) {
+    const photo = photos.get(`Disc ${number}`);
+    const fallback = () =>
+      printedLabel(title, artist, number, copy.discNames[number - 1]);
+    if (!photo) return fallback();
+    const map = texture();
+    void populate(map, photo, labels.signal, fallback);
+    return map;
+  }
+  const discs = makeDiscs(design.seats.map((_, index) => label(index + 1)));
+  const mounts = design.seats.map((tray, index) => ({
+    tray,
+    disc: discs[index],
+    slide: design.slide?.[index],
+  }));
+  let current = 1;
+  function changeDisc(number: number) {
+    if (pair || number === current || signal.aborted) return;
+    const print = mounts[0].disc.getObjectByName("print");
+    if (!(print instanceof THREE.Mesh)) return;
+    labels.abort();
+    labels = new AbortController();
+    current = number;
+    print.material.map?.dispose();
+    print.material.map = label(number);
+    redraw();
+  }
+  return { design, mounts, changeDisc, tint: tint(front) };
 }

@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { textureUrl } from "./artwork";
 import type { Copy } from "./model";
 import { Reader, type ReaderHandle } from "./reader";
 import type { Mode, Player } from "./scene";
@@ -51,7 +52,6 @@ export function Viewer({
     "loading",
   );
   const [mode, setMode] = useState<Mode>("closed");
-  const [hint, setHint] = useState("");
   const [tint, setTint] = useState<string>();
   const [disc, setDisc] = useState(1);
   const [backTray, setBackTray] = useState(false);
@@ -79,12 +79,20 @@ export function Viewer({
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
+    const tip = tooltip.current;
+    function hint(text: string, x: number, y: number) {
+      if (!tip) return;
+      if (tip.textContent !== text) tip.textContent = text;
+      if (text)
+        tip.style.transform = `translate3d(${x}px, ${y + 18}px, 0) translateX(-50%)`;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     function fallback() {
       if (signal.aborted) return;
       controller.abort();
       player.current = null;
+      hint("", 0, 0);
       setStatus("static");
     }
     element.addEventListener("webglcontextlost", fallback, { signal });
@@ -98,7 +106,7 @@ export function Viewer({
             mode: setMode,
             select: setDisc,
             turn: setBackTray,
-            hint: setHint,
+            hint,
             read: (role) => reader.current?.open(role),
           },
           signal,
@@ -112,6 +120,7 @@ export function Viewer({
     return () => {
       controller.abort();
       player.current = null;
+      hint("", 0, 0);
     };
   }, [copy]);
 
@@ -160,7 +169,7 @@ export function Viewer({
                 width={600}
                 height={600}
                 className="size-full object-contain"
-                src={cover.preview ?? `/artwork/${cover.id}?texture`}
+                src={textureUrl(cover)}
                 alt={`${title} · ${cover.role}`}
               />
             </a>
@@ -175,13 +184,6 @@ export function Viewer({
           style={{ visibility: ready ? "visible" : "hidden" }}
           aria-label={`${title}, 3D ${held ? "disc" : "case"}. Arrow keys rotate, F flips, Enter to ${action.toLowerCase()}, Escape to return.`}
           tabIndex={ready ? 0 : -1}
-          onPointerMove={(e) => {
-            const el = tooltip.current;
-            if (!el || e.pointerType === "touch") return;
-            const { offsetX: x, offsetY: y } = e.nativeEvent;
-            el.style.left = `${Math.min(Math.max(85, x), e.currentTarget.clientWidth - 85)}px`;
-            el.style.top = `${y + 18}px`;
-          }}
           onKeyDown={(e) => {
             const scene = player.current;
             if (!scene || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -219,9 +221,7 @@ export function Viewer({
             e.preventDefault();
           }}
         />
-        <span ref={tooltip} className={styles.hint} aria-hidden="true">
-          {hint}
-        </span>
+        <span ref={tooltip} className={styles.hint} aria-hidden="true" />
         {ready && (
           <div className={styles.tools}>
             <button

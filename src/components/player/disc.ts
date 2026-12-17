@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-function printedLabel(
+export function printedLabel(
   title: string,
   artist: string,
   number: number,
@@ -96,91 +97,81 @@ function silver() {
   });
 }
 
-export function makeDisc(
-  label: THREE.Texture | undefined,
-  title: string,
-  artist: string,
-  number: number,
-  name?: string,
-): THREE.Group {
-  const disc = new THREE.Group();
-  const print = new THREE.Mesh(
-    new THREE.RingGeometry(15, 59.4, 192),
-    new THREE.MeshStandardMaterial({
-      map: label ?? printedLabel(title, artist, number, name),
-      roughness: 0.44,
-    }),
-  );
-  print.name = "print";
-  print.position.z = 0.6;
-  const back = new THREE.Mesh(new THREE.RingGeometry(15, 59.4, 192), silver());
-  back.rotation.x = Math.PI;
-  back.position.z = -0.6;
-  disc.add(print, back);
+// Both discs in a pair share their geometry and all but the printed material.
+export function makeDiscs(labels: (THREE.Texture | null)[]): THREE.Group[] {
+  const face = new THREE.RingGeometry(15, 59.4, 192);
+  const tracks = silver();
 
   // Revolve radial cross-sections in millimetres to leave the spindle hole open.
-  function profile(points: [number, number][], material: THREE.Material) {
-    const geometry = new THREE.LatheGeometry(
+  function profile(points: [number, number][]) {
+    return new THREE.LatheGeometry(
       points.map(([r, z]) => new THREE.Vector2(r, z)),
       192,
-    );
-    geometry.rotateX(Math.PI / 2);
-    disc.add(new THREE.Mesh(geometry, material));
+    ).rotateX(Math.PI / 2);
   }
   const edge = new THREE.MeshStandardMaterial({
     color: 0xa1abb0,
     roughness: 0.14,
     metalness: 0.26,
   });
-  profile(
-    [
+  const rims = mergeGeometries([
+    profile([
       [59.4, -0.6],
       [59.9, -0.6],
       [60, -0.45],
       [60, 0.45],
       [59.9, 0.6],
       [59.4, 0.6],
-    ],
-    edge,
-  );
-  profile(
-    [
+    ]),
+    profile([
       [8, 0.6],
       [7.5, 0.42],
       [7.5, -0.42],
       [8, -0.6],
-    ],
-    edge,
-  );
-  profile(
-    [
+    ]),
+    profile([
       [14.6, -0.6],
       [15, -0.6],
       [15, 0.6],
       [14.6, 0.6],
-    ],
-    edge,
-  );
-  profile(
-    [
-      [8, -0.6],
-      [11.6, -0.6],
-      [11.8, -0.48],
-      [12, -0.6],
-      [14.6, -0.6],
-      [14.6, 0.6],
-      [12, 0.6],
-      [11.8, 0.48],
-      [11.6, 0.6],
-      [8, 0.6],
-    ],
-    new THREE.MeshStandardMaterial({
-      color: 0xdce0e2,
-      transparent: true,
-      opacity: 0.41,
-      depthWrite: false,
-      roughness: 0.17,
-    }),
-  );
-  return disc;
+    ]),
+  ]);
+  const spindle = profile([
+    [8, -0.6],
+    [11.6, -0.6],
+    [11.8, -0.48],
+    [12, -0.6],
+    [14.6, -0.6],
+    [14.6, 0.6],
+    [12, 0.6],
+    [11.8, 0.48],
+    [11.6, 0.6],
+    [8, 0.6],
+  ]);
+  const plastic = new THREE.MeshStandardMaterial({
+    color: 0xdce0e2,
+    transparent: true,
+    opacity: 0.41,
+    depthWrite: false,
+    roughness: 0.17,
+  });
+  return labels.map((map) => {
+    const disc = new THREE.Group();
+    const print = new THREE.Mesh(
+      face,
+      new THREE.MeshStandardMaterial({ map, roughness: 0.44 }),
+    );
+    print.name = "print";
+    print.position.z = 0.6;
+    const back = new THREE.Mesh(face, tracks);
+    back.rotation.x = Math.PI;
+    back.position.z = -0.6;
+    disc.add(
+      print,
+      back,
+      new THREE.Mesh(rims, edge),
+      new THREE.Mesh(spindle, plastic),
+    );
+    return disc;
+  });
 }

@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Parts } from "./structure";
 
 // A paper insert for surfaces that haven't been photographed.
-function insert(side: string, title: string, artist: string) {
+export function insert(side: string, title: string, artist: string) {
   const sheet = document.createElement("canvas");
   sheet.width = 1024;
   sheet.height = side === "Spine" ? 76 : 1024;
@@ -84,6 +85,40 @@ export function print(
   return plane;
 }
 
+function finish(color: number) {
+  return new THREE.MeshPhongMaterial({ color, specular: 0x151515 });
+}
+
+// Keep each moving panel independent, batching its fixed parts by material.
+export function mould(parent: THREE.Group) {
+  const parts = new Map<number | THREE.Material, THREE.BufferGeometry[]>();
+  function block(
+    material: number | THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    radius = 0.2,
+  ) {
+    const shape = new RoundedBoxGeometry(w, h, d, 1, radius);
+    const batch = parts.get(material) ?? [];
+    batch.push(shape.translate(x, y, z));
+    parts.set(material, batch);
+  }
+  function assemble() {
+    for (const [key, shapes] of parts) {
+      const material = typeof key === "number" ? finish(key) : key;
+      const geometry =
+        shapes.length === 1 ? shapes[0] : mergeGeometries(shapes);
+      parent.add(new THREE.Mesh(geometry, material));
+    }
+    parts.clear();
+  }
+  return { block, assemble };
+}
+
 export function block(
   parent: THREE.Group,
   color: number,
@@ -97,7 +132,7 @@ export function block(
 ) {
   const mesh = new THREE.Mesh(
     new RoundedBoxGeometry(w, h, d, 1, radius),
-    new THREE.MeshPhongMaterial({ color, specular: 0x151515 }),
+    finish(color),
   );
   mesh.position.set(x, y, z);
   parent.add(mesh);
@@ -117,27 +152,25 @@ export function hub(parent: THREE.Group, x: number, z: number) {
     specular: 0x555555,
     shininess: 33,
   });
-  const lip = new THREE.Mesh(
-    new THREE.TorusGeometry(60.8, 0.58, 8, 144),
-    resin,
-  );
-  lip.position.z = -0.96;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(7.3, 11, 80), resin);
-  ring.position.z = -1.38;
+  const rings = mergeGeometries([
+    new THREE.TorusGeometry(60.8, 0.58, 8, 144).translate(0, 0, -0.96),
+    new THREE.RingGeometry(7.3, 11, 80).translate(0, 0, -1.38),
+  ]);
   const teeth = new THREE.InstancedMesh(
     new RoundedBoxGeometry(3.5, 2.1, 2.5, 1, 0.4),
     resin,
     12,
   );
+  const matrix = new THREE.Matrix4();
   for (let i = 0; i < 12; i++) {
     const angle = (i * Math.PI) / 6;
     teeth.setMatrixAt(
       i,
-      new THREE.Matrix4()
+      matrix
         .makeRotationZ(angle)
         .setPosition(5.55 * Math.cos(angle), 5.55 * Math.sin(angle), -0.22),
     );
   }
-  anchor.add(lip, ring, teeth);
+  anchor.add(new THREE.Mesh(rings, resin), teeth);
   return anchor;
 }

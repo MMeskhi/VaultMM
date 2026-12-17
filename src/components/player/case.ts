@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-import { seat as anchor, block, hub, print } from "./paper";
+import { seat as anchor, block, hub, mould, print } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 // Two soft studio lights reflected in the clear acrylic, moving with the view.
@@ -33,32 +33,19 @@ function acrylic() {
   });
 }
 
-// Batch repeated mouldings, including teeth and ribs, by material.
-function mould(group: THREE.Group) {
-  const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  function block(
-    material: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    radius = 0.2,
-    angle = 0,
-  ) {
-    const shape = new RoundedBoxGeometry(w, h, d, 1, radius);
-    shape.rotateZ(angle).translate(x, y, z);
-    const batch = parts.get(material) ?? [];
-    batch.push(shape);
-    parts.set(material, batch);
+function ribs(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  count: number,
+  dx: number,
+  dy: number,
+) {
+  const row = new THREE.InstancedMesh(geometry, material, count);
+  const matrix = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) {
+    row.setMatrixAt(i, matrix.makeTranslation(i * dx, i * dy, 0));
   }
-  function finish() {
-    for (const [material, shapes] of parts) {
-      group.add(new THREE.Mesh(mergeGeometries(shapes), material));
-    }
-  }
-  return { block, finish };
+  return row;
 }
 
 export function makeCase(options: Parts): Structure {
@@ -140,9 +127,15 @@ export function makeCase(options: Parts): Structure {
   // Ribbed black hinge strip, acrylic edges and retaining tabs.
   bottom.block(black, -63.3, 0, 1 - depth / 2, 15, 122, 7.6 + depth);
   bottom.block(rim, 70, 0, -0.9 - depth / 2, 1.6, 122, 4.8 + depth);
-  for (let i = 0; i < 18; i++) {
-    bottom.block(resin, -70.1 + i * 0.8, 0, 4.8, 0.52, 121, 0.5);
-  }
+  const hinge = ribs(
+    new RoundedBoxGeometry(0.52, 121, 0.5, 1, 0.2),
+    resin,
+    18,
+    0.8,
+    0,
+  );
+  hinge.position.set(-70.1, 0, 4.8);
+  base.add(hinge);
   for (const sign of [-1, 1]) {
     bottom.block(
       rim,
@@ -165,8 +158,8 @@ export function makeCase(options: Parts): Structure {
     }
   }
 
-  top.finish();
-  bottom.finish();
+  top.assemble();
+  bottom.assemble();
 
   function bed(group: THREE.Group, role: string, d = 2.7) {
     block(group, 0x27272a, 6, 0, -d / 2, 126, 123, d, 0.5);
@@ -183,21 +176,30 @@ export function makeCase(options: Parts): Structure {
     seats.push(bed(upper, "Front tray"));
     const back = bed(tray, "Back tray");
     if (pair) seats.push(back);
+    const clips = mould(leaf);
     for (const sign of [-1, 1]) {
-      block(leaf, 0x111114, 1.4, sign * 52, -3, 2.5, 14, 8);
-      block(leaf, 0x969799, 1, sign * 52, 0, 2.8, 14, 2.4, 0.9);
+      clips.block(0x111114, 1.4, sign * 52, -3, 2.5, 14, 8);
+      clips.block(0x969799, 1, sign * 52, 0, 2.8, 14, 2.4, 0.9);
     }
+    clips.assemble();
     // Recessed rings on the underside and ribbed finger grip on the free edge.
-    for (const radius of [15, 56, 59]) {
-      const ridge = new THREE.Mesh(
-        new THREE.TorusGeometry(radius, 0.38, 6, 120),
-        black,
-      );
-      ridge.position.set(5, 0, -2.72);
-      upper.add(ridge);
-    }
-    for (let i = -6; i <= 6; i++)
-      block(upper, 0x919198, 67.5, i * 2, 0, 2, 0.7, 3).userData.turn = true;
+    const ridges = mergeGeometries(
+      [15, 56, 59].map(
+        (radius) => new THREE.TorusGeometry(radius, 0.38, 6, 120),
+      ),
+    );
+    const ridge = new THREE.Mesh(ridges, black);
+    ridge.position.set(5, 0, -2.72);
+    const grip = ribs(
+      new RoundedBoxGeometry(2, 0.7, 3, 1, 0.2),
+      new THREE.MeshPhongMaterial({ color: 0x919198, specular: 0x151515 }),
+      13,
+      0,
+      2,
+    );
+    grip.position.set(67.5, -12, 0);
+    grip.userData.turn = true;
+    upper.add(ridge, grip);
   } else {
     if (onLid) {
       const left = anchor(lid, center + 5, 0, -1.4);

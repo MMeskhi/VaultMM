@@ -11,7 +11,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   touch-action: none;
   user-select: none;
@@ -22,6 +22,7 @@
   cursor: grabbing;
 }
 .stage img,
+.stage canvas,
 .stage video {
   position: absolute;
   top: 50%;

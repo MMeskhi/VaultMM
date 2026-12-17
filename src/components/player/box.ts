@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { block, hub, print } from "./paper";
+import { block, hub, mould, print } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 const cloth = 0x262524;
@@ -37,12 +37,14 @@ function border(parent: THREE.Group, size: number, depth: number) {
 function shell(size: number, depth: number) {
   const group = new THREE.Group();
   const d = 2.4;
-  block(group, cloth, 0, 0, d / 2, size, size, d, 0.6);
+  const walls = mould(group);
+  walls.block(cloth, 0, 0, d / 2, size, size, d, 0.6);
   for (const sign of [-1, 1]) {
     const offset = (sign * (size - d)) / 2;
-    block(group, cloth, offset, 0, depth / 2, d, size, depth, 0.3);
-    block(group, cloth, 0, offset, depth / 2, size - 2 * d, d, depth, 0.3);
+    walls.block(cloth, offset, 0, depth / 2, d, size, depth, 0.3);
+    walls.block(cloth, 0, offset, depth / 2, size - 2 * d, d, depth, 0.3);
   }
+  walls.assemble();
   border(group, size - 2.8, depth + 0.02);
   return group;
 }

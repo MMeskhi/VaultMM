@@ -1,13 +1,20 @@
 "use client";
 
 import Image from "next/image";
-import { type Ref, useImperativeHandle, useRef, useState } from "react";
+import {
+  type Ref,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
+import { type Photo, textureUrl } from "./artwork";
 
 export type ReaderHandle = { open: (role?: string) => void };
 
 type ReaderProps = {
-  artwork: { id: string; role: string; preview?: string }[];
+  artwork: Photo[];
   title: string;
   ref: Ref<ReaderHandle>;
 };
@@ -16,14 +23,17 @@ export function Reader({ artwork, title, ref }: ReaderProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState<number | null>(null);
-  const booklet = artwork.filter((photo) => photo.role === "Booklet");
-  const photos = [
-    ...artwork.filter((photo) => photo.role === "Front"),
-    ...artwork.filter(
-      (photo) => photo.role !== "Front" && photo.role !== "Booklet",
-    ),
-    ...booklet,
-  ];
+  const { booklet, photos } = useMemo(() => {
+    const booklet = artwork.filter((photo) => photo.role === "Booklet");
+    const photos = [
+      ...artwork.filter((photo) => photo.role === "Front"),
+      ...artwork.filter(
+        (photo) => photo.role !== "Front" && photo.role !== "Booklet",
+      ),
+      ...booklet,
+    ];
+    return { booklet, photos };
+  }, [artwork]);
   const photo = index === null ? undefined : photos[index];
   const label =
     photo?.role === "Booklet"
@@ -101,7 +111,7 @@ export function Reader({ artwork, title, ref }: ReaderProps) {
               unoptimized
               draggable={false}
               className="object-contain"
-              src={photo.preview ?? `/artwork/${photo.id}`}
+              src={textureUrl(photo)}
               alt={`${title} · ${label}`}
             />
           </a>

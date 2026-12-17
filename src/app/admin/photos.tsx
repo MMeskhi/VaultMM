@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AlbumInput } from "@/catalog/album";
 import { photoFrame } from "@/catalog/photo-frame";
 import type { Entry } from "@/db/catalog";
@@ -13,7 +13,9 @@ type Session = {
   index: number;
   previous?: Picture;
 };
-export function usePhotos(existing: Entry["artwork"]) {
+const noPhotos: Entry["artwork"] = [];
+
+export function usePhotos(existing: Entry["artwork"] = noPhotos) {
   const [selected, select] = useState("Front");
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
@@ -33,12 +35,28 @@ export function usePhotos(existing: Entry["artwork"]) {
         urls.current.delete(url);
       }
   }, [pictures]);
+  // Index each slot once when the staged or saved photos change. Booklet
+  // pages append to existing pages, while other slots replace the saved image.
+  const byRole = useMemo(() => {
+    type View = Picture | { id: string; url: string };
+    const groups = new Map<string, View[]>();
+    function append(key: string, photo: View) {
+      const group = groups.get(key);
+      if (group) group.push(photo);
+      else groups.set(key, [photo]);
+    }
+    for (const { id, role } of existing) {
+      if (!removed.includes(id))
+        append(role, { id, url: `/artwork/${id}?preview` });
+    }
+    for (const photo of pictures) {
+      if (photo.key === "Booklet") append(photo.key, photo);
+      else groups.set(photo.key, [photo]);
+    }
+    return groups;
+  }, [existing, removed, pictures]);
   function views(key: string) {
-    const added = pictures.filter((p) => p.key === key);
-    const saved = existing
-      .filter((p) => p.role === key && !removed.includes(p.id))
-      .map((p) => ({ url: `/artwork/${p.id}?preview`, id: p.id }));
-    return key === "Booklet" || !added.length ? [...saved, ...added] : added;
+    return byRole.get(key) ?? [];
   }
   function start(key: string, files?: File[], previous?: Picture) {
     if (session || files?.length === 0) return;

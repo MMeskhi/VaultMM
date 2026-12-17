@@ -9,7 +9,7 @@ export type Hit = {
 type Point = { x: number; y: number };
 type Actions = {
   hit: (x: number, y: number) => Hit | undefined;
-  hover: (hit?: Hit) => void;
+  hover: (hit?: Hit, x?: number, y?: number) => void;
   rotate: (dx: number, dy: number) => void;
   spin: (angle: number) => void;
   coast: (speed: number) => void;
@@ -29,8 +29,12 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
   let velocity = 0;
   let pulling = false;
 
-  function point(e: PointerEvent) {
-    const bounds = canvas.getBoundingClientRect();
+  let pending: PointerEvent | undefined;
+  let frame = 0;
+  let bounds: DOMRect;
+  let span = 1;
+
+  function point(e: PointerEvent, bounds: DOMRect) {
     return {
       x: e.clientX - bounds.left - bounds.width / 2,
       y: e.clientY - bounds.top - bounds.height / 2,
@@ -40,9 +44,28 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
     const [a, b] = fingers.values();
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
   }
-  function hover(hit?: Hit) {
-    canvas.style.cursor = hit?.edge ? "ew-resize" : hit ? "pointer" : "grab";
-    actions.hover(hit);
+  function cancelHover() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    pending = undefined;
+  }
+  function clearHover() {
+    cancelHover();
+    canvas.style.cursor = fingers.size ? "grabbing" : "grab";
+    actions.hover();
+  }
+
+  // Use only the most recent mouse or pen position for each rendered frame.
+  function hover() {
+    frame = 0;
+    if (!pending) return;
+    const rect = canvas.getBoundingClientRect();
+    const { x, y } = point(pending, rect);
+    pending = undefined;
+    const hit = actions.hit(x, y);
+    const cursor = hit?.edge ? "ew-resize" : hit ? "pointer" : "grab";
+    if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    actions.hover(hit, x + rect.width / 2, y + rect.height / 2);
   }
   canvas.addEventListener(
     "pointerdown",
@@ -53,27 +76,32 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
       velocity = 0;
       actions.coast(0);
       canvas.setPointerCapture(e.pointerId);
-      const p = point(e);
+      if (!fingers.size) {
+        bounds = canvas.getBoundingClientRect();
+        span = Math.max(1, Math.min(bounds.width, bounds.height));
+      }
+      const p = point(e, bounds);
       fingers.set(e.pointerId, p);
       start = fingers.size === 1 ? p : undefined;
       grabbed = start && actions.hit(p.x, p.y);
       lastTime = e.timeStamp;
       dragging = false;
-      hover();
-      canvas.style.cursor = "grabbing";
+      clearHover();
     },
     options,
   );
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      const p = point(e);
       const prev = fingers.get(e.pointerId);
       if (!prev) {
-        if (!fingers.size && e.pointerType !== "touch")
-          hover(actions.hit(p.x, p.y));
+        if (!fingers.size && e.pointerType !== "touch") {
+          pending = e;
+          if (!frame) frame = requestAnimationFrame(hover);
+        }
         return;
       }
+      const p = point(e, bounds);
       if (fingers.size >= 2) {
         const before = distance();
         fingers.set(e.pointerId, p);
@@ -93,17 +121,14 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
         if (grabbed?.drag === "lift") grabbed.activate();
       }
       if (pulling) {
-        actions.fold(
-          (start.x - p.x) / Math.min(canvas.clientHeight, canvas.clientWidth),
-        );
+        actions.fold((start.x - p.x) / span);
       } else if (grabbed?.drag === "spin") {
         const delta = Math.atan2(p.y, p.x) - Math.atan2(prev.y, prev.x);
         const angle = -Math.atan2(Math.sin(delta), Math.cos(delta));
         actions.spin(angle);
         velocity = angle / Math.max(10, e.timeStamp - lastTime);
       } else {
-        const scale =
-          (Math.PI * 1.4) / Math.min(canvas.clientHeight, canvas.clientWidth);
+        const scale = (Math.PI * 1.4) / span;
         actions.rotate((p.x - prev.x) * scale, (p.y - prev.y) * scale);
       }
       lastTime = e.timeStamp;
@@ -123,11 +148,14 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
     start = fingers.size === 1 ? fingers.values().next().value : undefined;
     grabbed = undefined;
     dragging = Boolean(start);
-    hover();
+    clearHover();
   }
   canvas.addEventListener("pointerup", release, options);
   canvas.addEventListener("lostpointercapture", release, options);
   canvas.addEventListener("pointercancel", release, options);
-  canvas.addEventListener("pointerleave", () => hover(), options);
-  return () => events.abort();
+  canvas.addEventListener("pointerleave", clearHover, options);
+  return () => {
+    events.abort();
+    cancelHover();
+  };
 }
