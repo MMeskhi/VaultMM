@@ -60,12 +60,7 @@ export function makeBox(options: Parts): Structure {
   cover.position.z = -0.06;
   lid.add(cover);
   border(lid, 140.6, -0.05);
-  const spine = print(
-    options,
-    "Spine",
-    options.maps.has("Spine") ? 20 : 10,
-    136,
-  );
+  const spine = print(options, "Spine", 20, 136);
   spine.rotation.y = Math.PI / 2;
   spine.position.set(74.06, 0, 11);
   lid.add(spine);

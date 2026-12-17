@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { AlbumInput } from "@/catalog/album";
 import { type Photo, textureUrl } from "./artwork";
 import { makeBox } from "./box";
 import { makeCase } from "./case";
@@ -7,9 +6,10 @@ import { makeDiscs, printedLabel } from "./disc";
 import { makeDigipak, makeFolio } from "./foldout";
 import { insert } from "./paper";
 import { makeSleeve } from "./sleeve";
+import { coverPalette, drawSpine, type SpineDetails } from "./spine";
 import type { Parts, Structure } from "./structure";
 
-export type Copy = Pick<AlbumInput, "artist" | "title" | "packaging"> & {
+export type Copy = SpineDetails & {
   artwork: Photo[];
   discNames: string[];
 };
@@ -107,12 +107,17 @@ export async function buildModel(
   const pair = copy.discNames.length === 2;
   const photos = new Map<string, Photo>();
   for (const photo of artwork) {
+    if (photo.role === "Spine") continue;
     if (!photos.has(photo.role)) photos.set(photo.role, photo);
   }
   const cover = photos.get("Front");
   const front = cover && (await load(cover, signal));
   signal.throwIfAborted();
   const maps = new Map<string, THREE.Texture>();
+  const binding = document.createElement("canvas");
+  drawSpine(binding, copy, copy.discNames.length, coverPalette(front));
+  const spine = texture(binding);
+  maps.set("Spine", spine);
   if (front) maps.set("Front", texture(front));
   for (const role of photos.keys()) {
     if (role === "Front" || role.startsWith("Disc ")) continue;
@@ -138,10 +143,11 @@ export async function buildModel(
     const image = scan ?? fallback()?.image;
     if (!image) return;
     map.image = image;
-    // The plane was built upright before the scan's dimensions were known.
-    if (photo.role === "Spine" && map.width > map.height) {
-      map.center.set(0.5, 0.5);
-      map.rotation = -Math.PI / 2;
+    // A back-only copy can use the same asynchronous scan without delaying
+    // first paint or requesting another copy of it.
+    if (!front && photo.role === "Back" && scan) {
+      drawSpine(binding, copy, copy.discNames.length, coverPalette(scan));
+      spine.needsUpdate = true;
     }
     map.needsUpdate = true;
     redraw();

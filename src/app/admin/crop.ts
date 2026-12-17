@@ -68,7 +68,7 @@ export function constrain(
     return Math.max(-limit, Math.min(value, limit));
   }
   // Clamp in image space, then return to screen axes. This keeps all four
-  // corners inside the photo even when straightening a very narrow spine.
+  // corners inside the photo even while straightening a narrow print.
   const u = bound(c * x + (s * y) / ratio, width * scale - across);
   const v = bound(-s * x + (c * y) / ratio, height * scale - down);
   return {

@@ -19,12 +19,13 @@ export async function GET(
       image: photos.image,
       objectKey: photos.objectKey,
       published: albums.published,
+      role: photos.role,
     })
     .from(photos)
     .innerJoin(albums, eq(photos.albumId, albums.id))
     .where(eq(photos.id, id));
   if (!row) notFound();
-  if (!row.published) {
+  if (!row.published || row.role === "Spine") {
     if (!new URL(request.url).searchParams.has("preview")) notFound();
     if (!(await isOwner())) notFound();
   }
@@ -48,9 +49,10 @@ export async function GET(
     return new Response(new Uint8Array(texture), {
       headers: {
         "Content-Type": "image/webp",
-        "Cache-Control": row.published
-          ? "private, max-age=300"
-          : "private, no-store",
+        "Cache-Control":
+          row.published && row.role !== "Spine"
+            ? "private, max-age=300"
+            : "private, no-store",
       },
     });
   }

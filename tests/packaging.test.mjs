@@ -4,6 +4,7 @@ import test from "node:test";
 import { Raycaster, Texture, Vector3 } from "three";
 import { packages, slots } from "../src/catalog/album.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
+import { spineSize } from "../src/components/player/spine.ts";
 
 // Node's native TS loader needs the file extension for the shared helpers.
 const hooks = registerHooks({
@@ -35,7 +36,7 @@ for (const packaging of packages) {
   for (const count of [1, 2]) {
     test(`${packaging} opens and exposes ${count} disc(s)`, () => {
       const maps = new Map(
-        slots(packaging, count).map((role) => [
+        [...slots(packaging, count), "Spine"].map((role) => [
           role,
           new Texture({ width: 1024, height: role === "Spine" ? 74 : 1024 }),
         ]),
@@ -59,13 +60,17 @@ for (const packaging of packages) {
         if (role.startsWith("Disc ")) continue;
         const face = art.get(role);
         assert.ok(face, role);
-        // Compare in the surface's own axes. Spine photos are taken horizontally.
+        // The generated horizontal strip turns down the side of the case.
         face.geometry.computeBoundingBox();
         const size = face.geometry.boundingBox
           .getSize(new Vector3())
           .multiply(face.getWorldScale(new Vector3()));
         const [w, h] = role === "Spine" ? [size.y, size.x] : [size.x, size.y];
-        const { width, height } = photoFrame(packaging, role, count);
+        const [length, depth] = spineSize(packaging, count);
+        const { width, height } =
+          role === "Spine"
+            ? { width: length, height: depth }
+            : photoFrame(packaging, role, count);
         assert.ok(
           Math.abs(width - w) < 0.0001 && Math.abs(height - h) < 0.0001,
           `${role} frame ${width} × ${height} mm differs from mesh ${w} × ${h} mm`,

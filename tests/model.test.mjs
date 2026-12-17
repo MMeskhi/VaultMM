@@ -39,6 +39,7 @@ async function setup(t) {
         getImageData: () => ({ data: [12, 34, 56, 255] }),
         fillRect() {},
         fillText() {},
+        measureText: (value) => ({ width: value.length * 20 }),
         scale() {},
         beginPath() {},
         arc() {},
@@ -52,7 +53,7 @@ async function setup(t) {
     delete globalThis.Image;
     delete globalThis.document;
   });
-  const roles = [...slots("Jewel case", 3), "Booklet"];
+  const roles = [...slots("Jewel case", 3), "Booklet", "Spine"];
   const copy = {
     title: "Record",
     artist: "Artist",
@@ -85,13 +86,17 @@ test("the cover is ready before other scans, with fallbacks for missing artwork"
   assert.equal(scans.Booklet, undefined);
   assert.equal(scans["Disc 2"], undefined);
   assert.equal(draw.mock.callCount(), 0);
-  scans.Spine.reject(new Error("Missing spine"));
+  assert.equal(scans.Spine, undefined, "ignore legacy spine files");
   scans["Disc 1"].reject(new Error("Missing label"));
   scans.Back.resolve();
   await setImmediate();
   assert.equal(maps.Back.image, scans.Back);
   assert.ok(maps.Spine.width > maps.Spine.height);
-  assert.equal(maps.Spine.rotation, -Math.PI / 2);
+  assert.equal(
+    maps.Spine.rotation,
+    0,
+    "the generated print is rotated by its geometry",
+  );
   assert.ok(print.material.map.width > 0);
   assert.ok(draw.mock.callCount() > 0);
 });

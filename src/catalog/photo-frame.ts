@@ -6,7 +6,7 @@ type Packaging = AlbumInput["packaging"];
 export type PhotoFrame = {
   width: number;
   height: number;
-  shape: "rectangle" | "disc" | "spine" | "pocket";
+  shape: "rectangle" | "disc" | "pocket";
   notch?: "left" | "right";
   hubX?: number;
   guide: string;
@@ -27,34 +27,27 @@ function surface(packaging: Packaging, role: string, pair: boolean): Size {
     case "Double jewel case":
       if (role === "Front") return jewelFront;
       if (role === "Back") return jewelBack;
-      if (role === "Spine")
-        return [122, packaging === "Double jewel case" ? 15.6 : 8.6];
       if (role === "Inside cover" && !(packaging === "Jewel case" && pair))
         return [123, 121];
       return tray;
     case "Digipak":
-      return role === "Spine" ? [128, pair ? 13 : 9] : panel;
+      return panel;
     case "Digisleeve":
-      if (role === "Spine") return [130, 7];
       return role === "Pocket" ? [132, 57] : sleeve;
     case "Cardboard sleeve":
-      if (role === "Spine") return [130, pair ? 2.9 : 3.6];
       return role === "Insert" ? [124, 124] : sleeve;
     case "Box set":
-      if (role === "Spine") return [136, 20];
       if (role === "Front") return [138, 138];
       if (role === "Back") return [134, 134];
       return role === "Insert" ? [129.6, 129.6] : [133, 133];
     case "Other":
-      return role === "Spine" ? [128, pair ? 11 : 7] : panel;
+      return panel;
   }
 }
 
 const guides: Record<string, string> = {
   Front: "Fill the frame with the front artwork. Keep the spine outside.",
   Back: "Line up all four corners of the back print. Keep the track list upright.",
-  Spine:
-    "Turn the spine so the text reads left to right. Fit both ends in the strip.",
   Tray: "Remove the disc and frame the entire tray, including the hub.",
   "Front tray": "Remove the first disc and frame the front of the swing tray.",
   "Back tray":
@@ -114,8 +107,7 @@ export function photoFrame(
   const frame: PhotoFrame = {
     width,
     height,
-    shape:
-      role === "Spine" ? "spine" : role === "Pocket" ? "pocket" : "rectangle",
+    shape: role === "Pocket" ? "pocket" : "rectangle",
     guide: guides[role] ?? "Line up the edges of the artwork with the frame.",
   };
   if (packaging === "Box set" && role === "Front")

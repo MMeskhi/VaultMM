@@ -37,7 +37,9 @@ Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cove
 
 In **Artwork**, select a surface and use **Take photo** or **Choose file**. For a cover or booklet page, leave all four corners visible against a contrasting surface. The editor looks for straight edges locally and corrects clear perspective distortion after capture. **Adjust corners** lets you refine the result, and **Undo correction** brings back the original. If the outline is missed, select **Fix perspective**, drag the dots onto the print or try **Find edges**, then **Apply corners**. Arrow keys move a focused dot.
 
-**Fit** includes the whole image and may leave white margins. **Fill** covers the frame and can trim edges. Drag to position, pinch to zoom, or straighten against the grid. Align discs with the rim and center hole. Hold thin spines horizontally. Booklet pages can use their original aspect ratio. Live camera guides require camera access on HTTPS or localhost.
+**Fit** includes the whole image and may leave white margins. **Fill** covers the frame and can trim edges. Drag to position, pinch to zoom, or straighten against the grid. Align discs with the rim and center hole. Booklet pages can use their original aspect ratio. Live camera guides require camera access on HTTPS or localhost.
+
+VaultMM generates the **spine** from the front cover’s colors and the album details. It uses the back cover if the front is missing and a neutral palette if neither is available. Tap the strip in the editor or on the album page to enlarge it. Changing the cover or release details updates the design automatically.
 
 **Browse release artwork** stays open between crops and marks images in use. Archive scans skip automatic perspective correction. **Use photo** stages a crop, **Adjust crop** reopens the original while staged, and **Preview** shows the result before upload. Saving sends only the cropped files, so keep the originals separately.
 

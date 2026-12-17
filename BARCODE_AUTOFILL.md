@@ -5,7 +5,7 @@
 ## Standalone phone lab
 
 - **Search without barcode** accepts a catalog number, artist, title or record label. Add a release year to narrow the search. Try the number on the spine, disc or back first. Live searches found one CD for `PTPS60CD` and two CDs for Geese and Getting Killed.
-- **Browse artwork** requests [Cover Art Archive thumbnails](https://musicbrainz.org/doc/Cover_Art_Archive/API) for one specific edition. Confirm packaging before selecting scans. Choose a photo slot, rotate, zoom and drag to frame the original, then accept. Reuse a combined scan for separate back and spine crops. Booklet pages append in selection order.
+- **Browse artwork** requests [Cover Art Archive thumbnails](https://musicbrainz.org/doc/Cover_Art_Archive/API) for one specific edition. Confirm packaging before selecting scans. Choose a photo slot, rotate, zoom and drag to frame the original, then accept. Crop the back from combined back and spine scans. VaultMM generates the spine automatically. Booklet pages append in selection order.
 - **Add my photo** accepts a local image even if the archive is empty or unavailable. Assign an occupied slot to replace it, tap a selected image to adjust it or remove it. Remove all choices to change packaging. The [crop dialog](scripts/barcode-lab/crop-dialog.mjs) uses the editor's frame geometry and crop exporter.
 - **Retry tracklist** keeps the release summary and artwork available. **Retry artwork** leaves the tracklist alone. Switching between editions of one search preserves separate selections. A new lookup, clearing the session or reloading discards the temporary crops. The lab never saves or publishes an album.
 

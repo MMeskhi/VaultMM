@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { type AlbumInput, albumInput, slots } from "@/catalog/album";
 import { initialAlbum } from "@/catalog/editor";
 import type { Copy } from "@/components/player/model";
+import { spineDetails } from "@/components/player/spine";
 import { Viewer } from "@/components/player/viewer";
 import { Button } from "@/components/ui/button";
 import type { Entry, OwnedCopy } from "@/db/catalog";
@@ -101,9 +102,7 @@ export function Editor({ entry, hosted, copies }: Props) {
   }
   function showPreview() {
     setPreview({
-      packaging: album.packaging,
-      artist: album.artist || "Artist",
-      title: album.title || "Untitled album",
+      ...spineDetails(album),
       discNames: album.discs.map((d) => d.name),
       artwork: [...roles, "Booklet"].flatMap((role) =>
         photos.views(role).map((photo) => ({
@@ -237,6 +236,7 @@ export function Editor({ entry, hosted, copies }: Props) {
     );
   if (recovery.pending) {
     const backup = recovery.pending;
+    const oldSpine = backup.pictures.find((p) => p.key === "Spine");
     const conflict = backup.updated !== updated;
     return (
       <main className={styles.shell}>
@@ -250,6 +250,25 @@ export function Editor({ entry, hosted, copies }: Props) {
             {backup.album.artist || "Artist"} · {backup.pictures.length} new
             photos
           </p>
+          {oldSpine && (
+            <p className="mb-5">
+              Spines are generated automatically now. This older scan will be
+              left out when you resume.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  const link = document.createElement("a");
+                  link.href = URL.createObjectURL(oldSpine.source);
+                  link.download = oldSpine.source.name;
+                  link.click();
+                  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                }}
+              >
+                Download original
+              </button>
+            </p>
+          )}
           {conflict && (
             <p className="mb-5">
               This album was updated elsewhere. Recover your changes as a
@@ -279,7 +298,10 @@ export function Editor({ entry, hosted, copies }: Props) {
                 }
                 setAlbum(backup.album);
                 setFile(backup.scanFile);
-                photos.restore(backup.pictures, backup.removed);
+                photos.restore(
+                  backup.pictures.filter((p) => p.key !== "Spine"),
+                  backup.removed,
+                );
                 recovery.resume();
                 go(
                   backup.album.artist || backup.album.title || entry

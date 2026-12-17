@@ -52,7 +52,10 @@ export function createArchive(request = fetch) {
           if (!file) return [];
           return JSON.parse(file.body)
             .images.filter(
-              (image) => image.approved && /^\d{1,16}$/.test(image.id),
+              (image) =>
+                image.approved &&
+                /^\d{1,16}$/.test(image.id) &&
+                !(image.types?.length === 1 && image.types[0] === "Spine"),
             )
             .map((image) => ({
               id: String(image.id),

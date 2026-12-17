@@ -15,10 +15,7 @@ test("every photo slot has a guide and a positive crop size", () => {
           assert.equal(frame.width, 120);
           assert.equal(frame.height, 120);
         }
-        if (role === "Spine") {
-          assert.equal(frame.shape, "spine");
-          assert.ok(frame.width > frame.height);
-        }
+        assert.notEqual(role, "Spine");
       }
     }
   }

@@ -32,6 +32,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Package-specific photo slots, individual disc faces and multiple booklet pages. Process uploaded photos with Sharp.
 - [x] Public review and rating, private acquisition date, shop, price, condition and notes.
 - [x] Published gallery and album detail pages with artwork and tracklists.
+- [x] Generate a color-matched spine from cover artwork and edition details across all packaging types. Show an enlarged preview in the editor and on the public album page.
 - [x] Guide camera capture and file cropping with packaging-specific frames. Preview staged photos and adjust crops before saving.
 - [x] Build an [offline barcode prototype](BARCODE_AUTOFILL.md) and test public artwork, EAN-13 and UPC-A rotations, checksums and leading zeros.
 - [x] Test barcode scanning on the owner's iPhone 17. Some copies required close-ups.

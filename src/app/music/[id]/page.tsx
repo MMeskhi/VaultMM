@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { spineDetails } from "@/components/player/spine";
+import { SpinePreview } from "@/components/player/spine-preview";
 import { Viewer } from "@/components/player/viewer";
 import { getAlbum } from "@/db/catalog";
 
@@ -12,9 +14,7 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
       <Viewer
         key={album.id}
         copy={{
-          title: album.title,
-          artist: album.artist,
-          packaging: album.packaging,
+          ...spineDetails(album),
           discNames: album.discs.map((disc) => disc.name),
           artwork: album.artwork,
         }}
@@ -22,6 +22,11 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
       <div className="mx-auto grid max-w-[86rem] gap-10 px-margin py-10 md:grid-cols-[2fr_3fr] md:gap-16 md:py-14">
         <section aria-label="Release and artwork">
           <h2 className="font-display text-3xl">Release details</h2>
+          <SpinePreview
+            details={spineDetails(album)}
+            count={album.discs.length}
+            artwork={album.artwork}
+          />
           <div className="mt-5 grid grid-cols-3 gap-4 sm:grid-cols-4">
             {[...album.artwork]
               .sort((a, b) => Number(b === cover) - Number(a === cover))

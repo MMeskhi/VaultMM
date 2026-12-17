@@ -7,43 +7,38 @@ import type { Parts } from "./structure";
 export function insert(side: string, title: string, artist: string) {
   const sheet = document.createElement("canvas");
   sheet.width = 1024;
-  sheet.height = side === "Spine" ? 76 : 1024;
+  sheet.height = 1024;
   const ctx = sheet.getContext("2d");
   if (!ctx) throw new Error("Unable to print album insert");
   const ink = "#1b1b19";
   const signal = "#f34b23";
   const paper = "#f7f5ee";
-  const dark = side === "Back" || side === "Spine";
+  const dark = side === "Back";
   ctx.fillStyle = dark ? ink : paper;
   ctx.fillRect(0, 0, sheet.width, sheet.height);
   ctx.fillStyle = dark ? paper : ink;
-  if (side === "Spine") {
-    ctx.font = "bold 39px sans-serif";
-    ctx.fillText(`${artist}   /   ${title}`, 28, 51, 960);
-  } else {
-    const front = side === "Front";
-    ctx.font = "bold 25px monospace";
-    ctx.fillText("VAULTMM", 52, 74);
-    ctx.textAlign = "right";
-    ctx.fillText("COMPACT DISC", 968, 74);
-    ctx.fillRect(52, 98, 916, 3);
-    ctx.textAlign = "left";
-    ctx.font = "bold 48px sans-serif";
-    ctx.fillText(artist, 52, front ? 179 : 857, 916);
-    ctx.font = "italic 112px Georgia, serif";
-    ctx.fillText(title, 45, front ? 294 : 972, 923);
-    ctx.translate(512, front ? 829 : 454);
-    ctx.fillStyle = signal;
+  const front = side === "Front";
+  ctx.font = "bold 25px monospace";
+  ctx.fillText("VAULTMM", 52, 74);
+  ctx.textAlign = "right";
+  ctx.fillText("COMPACT DISC", 968, 74);
+  ctx.fillRect(52, 98, 916, 3);
+  ctx.textAlign = "left";
+  ctx.font = "bold 48px sans-serif";
+  ctx.fillText(artist, 52, front ? 179 : 857, 916);
+  ctx.font = "italic 112px Georgia, serif";
+  ctx.fillText(title, 45, front ? 294 : 972, 923);
+  ctx.translate(512, front ? 829 : 454);
+  ctx.fillStyle = signal;
+  ctx.beginPath();
+  ctx.arc(0, 0, front ? 474 : 290, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = dark ? paper : ink;
+  ctx.lineWidth = front ? 13 : 7;
+  for (let i = 1; i <= 16; i++) {
     ctx.beginPath();
-    ctx.arc(0, 0, front ? 474 : 290, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.strokeStyle = dark ? paper : ink;
-    ctx.lineWidth = front ? 13 : 7;
-    for (let i = 1; i <= 16; i++) {
-      ctx.beginPath();
-      ctx.arc((16 - i) * 5, 0, i * (front ? 27 : 16), 0, 2 * Math.PI);
-      ctx.stroke();
-    }
+    ctx.arc((16 - i) * 5, 0, i * (front ? 27 : 16), 0, 2 * Math.PI);
+    ctx.stroke();
   }
   const map = new THREE.CanvasTexture(sheet);
   map.colorSpace = THREE.SRGBColorSpace;

@@ -14,6 +14,7 @@ const list = () =>
         image: "https://invalid.example",
       },
       { approved: false, id: 102, types: ["Other"] },
+      { approved: true, id: 103, types: ["Spine"] },
     ],
   });
 
@@ -33,6 +34,7 @@ test("archive allows only approved images from the selected edition and caches t
     { id: "101", types: ["Back", "Spine"], comment: "" },
   ]);
   assert.equal(await archive(id, "102", "full"), null);
+  assert.equal(await archive(id, "103", "full"), null);
   assert.equal((await archive(id, "101", "thumb")).type, "image/jpeg");
   assert.equal(calls.length, 3);
   assert.equal(calls[1], `https://coverartarchive.org/release/${id}/101-250`);
@@ -63,7 +65,7 @@ test("archive outages can retry and an absent edition is an empty gallery", asyn
 });
 
 test("suggestions fit the package and let combined scans serve multiple roles", () => {
-  const roles = ["Front", "Back", "Spine", "Disc 1", "Booklet"];
+  const roles = ["Front", "Back", "Disc 1", "Booklet"];
   assert.equal(suggestedRole(["Back", "Spine"], roles), "Back");
   assert.equal(suggestedRole(["Medium"], roles), "Disc 1");
   assert.equal(suggestedRole(["Tray"], roles), "");

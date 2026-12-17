@@ -81,7 +81,6 @@ export function slots(packaging: AlbumInput["packaging"], discCount: number) {
   return [
     "Front",
     "Back",
-    "Spine",
     ...inside[packaging],
     ...Array.from({ length: discCount }, (_, i) => `Disc ${i + 1}`),
   ];

@@ -252,7 +252,9 @@ export async function createScene(
     }
     if (!intersection) return;
     const { object, point } = intersection;
-    const role = object.userData.role;
+    // Generated print has no corresponding scan in the photo reader.
+    const role =
+      object.userData.role === "Spine" ? undefined : object.userData.role;
     const inspect = (name: string) => ({
       label:
         name === "Booklet" ? "Read booklet" : `Inspect ${name.toLowerCase()}`,

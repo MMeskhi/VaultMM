@@ -75,17 +75,8 @@ export function PhotoGuide({
           />
         </g>
       )}
-      {grid && live && shape === "spine" && (
-        <path
-          d={`M0 ${h / 2}H${w}`}
-          stroke="#ff6840"
-          vectorEffect="non-scaling-stroke"
-          strokeDasharray="6 3"
-        />
-      )}
       {grid &&
         live &&
-        shape !== "spine" &&
         [1 / 3, 2 / 3].map((t) => {
           const edge = shape === "disc" ? 0.032 : 0;
           return (

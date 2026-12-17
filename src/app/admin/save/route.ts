@@ -146,6 +146,7 @@ export async function POST(request: Request) {
     if (
       existing.some(
         (p) =>
+          p.role !== "Spine" &&
           artworkSources[p.id] &&
           !remove.includes(p.id) &&
           !replacing.includes(p.role),

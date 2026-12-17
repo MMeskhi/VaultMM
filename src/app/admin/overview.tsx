@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { type AlbumInput, slots } from "@/catalog/album";
 import { trackCount } from "@/catalog/editor";
+import { spineDetails } from "@/components/player/spine";
+import { SpinePreview } from "@/components/player/spine-preview";
 import { Button } from "@/components/ui/button";
 import styles from "./editor.module.css";
 import type { usePhotos } from "./photos";
@@ -148,7 +150,7 @@ export function Overview({ album, photos, go, addNext }: Props) {
                         (r) =>
                           !filled.includes(r) &&
                           !["Front", "Back", "Disc 1"].includes(r),
-                      ) ?? "Spine")
+                      ) ?? "Booklet")
                     : role,
                 )
               }
@@ -181,6 +183,23 @@ export function Overview({ album, photos, go, addNext }: Props) {
           );
         })}
       </div>
+      <SpinePreview
+        editor
+        details={spineDetails(album)}
+        count={album.discs.length}
+        artwork={["Front", "Back"].flatMap((role) => {
+          const photo = photos.views(role)[0];
+          return photo
+            ? [
+                {
+                  role,
+                  id: "id" in photo ? photo.id : photo.url,
+                  preview: photo.url,
+                },
+              ]
+            : [];
+        })}
+      />
       <div className="border-b border-rule">
         {sections.map((name, i) => (
           <button
