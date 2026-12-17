@@ -2,7 +2,15 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { PhotoFrame } from "@/catalog/photo-frame";
 import { Button } from "@/components/ui/button";
-import { type Crop, cropPhoto, MAX_ZOOM } from "./crop";
+import { CornerEditor } from "./corners";
+import { type Crop, cropPhoto, fitZoom, MAX_ZOOM, scaleFor } from "./crop";
+import {
+  type Correction,
+  detect,
+  type Original,
+  type Quad,
+  rectify,
+} from "./perspective";
 import { PhotoGuide } from "./photo-guide";
 import styles from "./photo-studio.module.css";
 import { usePhotoCrop } from "./use-photo-crop";
@@ -12,6 +20,7 @@ export type FramedPhoto = {
   source: File;
   crop: Crop;
   keepRatio: boolean;
+  correction?: Correction;
 };
 type Props = {
   frame: PhotoFrame;
@@ -19,14 +28,15 @@ type Props = {
   packaging: string;
   file?: File;
   previous?: FramedPhoto;
+  archive?: boolean;
   page?: string;
   more: boolean;
   onUse: (photo: FramedPhoto) => void;
   onCancel: () => void;
 };
 type Size = { width: number; height: number };
-const initial: Crop = { x: 0, y: 0, zoom: 1, rotation: 0 };
-const cameraCrop = { ...initial, zoom: 1.15 };
+const initial: Crop = { x: 0, y: 0, zoom: 1, rotation: 0, allowFit: true };
+const cameraCrop = { ...initial, allowFit: false };
 
 function snapshot(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
   canvas.width = video.videoWidth;
@@ -54,6 +64,7 @@ export function PhotoStudio({
   packaging,
   file,
   previous,
+  archive,
   page,
   more,
   onUse,
@@ -71,7 +82,14 @@ export function PhotoStudio({
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [grid, setGrid] = useState(false);
   const [keepRatio, setKeepRatio] = useState(previous?.keepRatio ?? false);
-  const start = previous?.crop ?? (file ? initial : cameraCrop);
+  const [editing, setEditing] = useState<Quad>();
+  const [correction, setCorrection] = useState<Correction>();
+  const [notice, setNotice] = useState("");
+  const start = previous
+    ? { ...previous.crop, allowFit: true }
+    : file
+      ? initial
+      : cameraCrop;
   const [quarter, setQuarter] = useState(Math.round(start.rotation / 90) * 90);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -87,10 +105,26 @@ export function PhotoStudio({
         }
       : target;
   const ratio = frame.width / frame.height;
-  const w = Math.min(bounds.width * 0.89, bounds.height * 0.86 * ratio);
+  const viewWidth = Math.min(bounds.width * 0.89, bounds.height * 0.86 * ratio);
+  const w =
+    camera && size
+      ? Math.min(
+          viewWidth,
+          Math.min(bounds.width / size.width, bounds.height / size.height) /
+            scaleFor(size.width, size.height, ratio, quarter),
+        )
+      : viewWidth;
   const ready = !!size && w > 0;
-  const controls = usePhotoCrop(start, size, w, ratio, quarter);
-  const { crop, adjust, video, photo, still } = controls;
+  const controls = usePhotoCrop(
+    start,
+    size,
+    w,
+    ratio,
+    quarter,
+    !!correction,
+    !!editing,
+  );
+  const { crop, adjust, video, photo, still, flat } = controls;
   // Zoom, straighten and pan only transform this fixed box.
   const mediaStyle = {
     width: w,
@@ -181,7 +215,115 @@ export function PhotoStudio({
     setQuarter(next.rotation);
     adjust(next);
   }
+  const raw = useRef<Original | null>(null);
+  function rawSize(pixels: Original) {
+    return "naturalWidth" in pixels
+      ? { width: pixels.naturalWidth, height: pixels.naturalHeight }
+      : { width: pixels.width, height: pixels.height };
+  }
+  function applyCorners(next: Correction, selection: Crop) {
+    if (!flat.current || !raw.current) return;
+    rectify(raw.current, flat.current, next, 1000);
+    setSize(rawSize(flat.current));
+    setCorrection(next);
+    setEditing(undefined);
+    setKeepRatio(false);
+    setError("");
+    setNotice("");
+    crop.current = selection;
+  }
+  function prepare(pixels: Original, restoring?: FramedPhoto) {
+    raw.current = pixels;
+    const selection = restoring
+      ? { ...restoring.crop, allowFit: true }
+      : camera
+        ? { ...crop.current, allowFit: true }
+        : initial;
+    const turn = Math.round(selection.rotation / 90) * 90;
+    setQuarter(turn);
+    crop.current = selection;
+    setSize(rawSize(pixels));
+    try {
+      if (restoring) {
+        if (restoring.correction) applyCorners(restoring.correction, selection);
+        return;
+      }
+      if (target.shape !== "rectangle" || (archive && source === file)) return;
+      const aspect =
+        Math.abs(turn % 180) === 90
+          ? target.height / target.width
+          : target.width / target.height;
+      const corners = detect(pixels, aspect);
+      if (corners)
+        applyCorners(
+          { corners, ratio: aspect },
+          { ...initial, rotation: turn },
+        );
+    } catch {
+      setError(
+        "Couldn’t straighten this photo. Adjust the corners or use the original.",
+      );
+    }
+  }
+  function undoCorrection() {
+    if (!raw.current) return;
+    setSize(rawSize(raw.current));
+    setCorrection(undefined);
+    setEditing(undefined);
+    setKeepRatio(false);
+    setNotice("");
+    crop.current = { ...initial, rotation: quarter };
+  }
+  function editCorners(find = false) {
+    const pixels = raw.current;
+    if (!pixels) return;
+    setNotice("");
+    setError("");
+    if (find) {
+      try {
+        const detected = detect(
+          pixels,
+          swap ? target.height / target.width : target.width / target.height,
+          true,
+        );
+        if (detected) {
+          setEditing(detected);
+          return;
+        }
+      } catch {}
+      setNotice("No clear outline. Drag each dot onto a corner.");
+      return;
+    }
+    setEditing(
+      correction?.corners ?? [
+        { x: 0.08, y: 0.08 },
+        { x: 0.92, y: 0.08 },
+        { x: 0.92, y: 0.92 },
+        { x: 0.08, y: 0.92 },
+      ],
+    );
+  }
+  function confirmCorners() {
+    if (!editing) return;
+    try {
+      applyCorners(
+        {
+          corners: editing,
+          ratio: swap
+            ? target.height / target.width
+            : target.width / target.height,
+        },
+        { ...initial, rotation: quarter },
+      );
+    } catch {
+      setNotice("Couldn’t correct this selection. Try moving the corners.");
+    }
+  }
   function load(next?: File) {
+    raw.current = null;
+    setEditing(undefined);
+    setCorrection(undefined);
+    setNotice("");
     // Release the previous camera frame before opening another stream.
     if (still.current) still.current.width = 0;
     setDeviceCapture(false);
@@ -210,16 +352,33 @@ export function PhotoStudio({
       if (camera && video.current && still.current) {
         const canvas = still.current;
         setCapture(snapshot(video.current, canvas));
-        setSize({ width: canvas.width, height: canvas.height });
+        prepare(canvas);
         return;
       }
-      const pixels = photo.current ?? still.current;
+      const pixels = raw.current;
       const selection = crop.current;
       const original = source ?? (await capture);
       if (!pixels || !original)
         throw new Error("Couldn’t capture the photo. Try again.");
-      const result = await cropPhoto(pixels, frame, selection);
-      onUse({ source: original, file: result, crop: selection, keepRatio });
+      let output = pixels;
+      if (correction) {
+        const canvas = document.createElement("canvas");
+        rectify(pixels, canvas, correction, 2400);
+        output = canvas;
+      }
+      try {
+        const result = await cropPhoto(output, frame, selection);
+        onUse({
+          source: original,
+          file: result,
+          crop: selection,
+          keepRatio,
+          correction,
+        });
+      } finally {
+        if (output !== pixels && output instanceof HTMLCanvasElement)
+          output.width = 0;
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t prepare this image.");
     } finally {
@@ -232,7 +391,7 @@ export function PhotoStudio({
       className={styles.dialog}
       aria-label={`Frame ${role} photo`}
       onKeyDown={(e) => {
-        if (!ready || busy) return;
+        if (!ready || busy || editing) return;
         if (e.target instanceof HTMLInputElement) {
           if (e.key === "Enter") e.preventDefault();
           return;
@@ -249,7 +408,8 @@ export function PhotoStudio({
       }}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) onCancel();
+        if (editing) setEditing(undefined);
+        else if (!busy) onCancel();
       }}
     >
       <header className="flex justify-between items-center gap-3 px-5 pt-4 pb-2">
@@ -260,16 +420,28 @@ export function PhotoStudio({
           </p>
           <h2 className="font-display leading-none text-3xl">{role}</h2>
         </div>
-        <Button variant="text" onClick={onCancel} disabled={busy}>
+        <Button
+          variant="text"
+          onClick={editing ? () => setEditing(undefined) : onCancel}
+          disabled={busy}
+        >
           Cancel
         </Button>
       </header>
-      <p className="px-5 pb-4 text-sm">{frame.guide}</p>
+      <p className="px-5 pb-4 text-sm">
+        {editing
+          ? "Drag each dot to a corner of the print. Check the magnifier for fine adjustments."
+          : correction
+            ? "Perspective corrected. Check the edges and adjust the corners if needed."
+            : camera && frame.shape === "rectangle"
+              ? "Keep all four corners visible, with a little space around the edges."
+              : frame.guide}
+      </p>
       <div
         className={styles.stage}
         ref={stage}
-        onPointerDown={ready && !busy ? controls.begin : undefined}
-        onPointerMove={ready && !busy ? controls.drag : undefined}
+        onPointerDown={ready && !busy && !editing ? controls.begin : undefined}
+        onPointerMove={ready && !busy && !editing ? controls.drag : undefined}
         onPointerUp={controls.end}
         onPointerCancel={controls.end}
         onLostPointerCapture={controls.end}
@@ -277,7 +449,7 @@ export function PhotoStudio({
         {!source && (
           <canvas
             ref={still}
-            hidden={camera}
+            hidden={camera || !!correction}
             aria-label={role}
             style={mediaStyle}
           />
@@ -296,6 +468,7 @@ export function PhotoStudio({
           url && (
             <Image
               ref={photo}
+              hidden={!!correction}
               unoptimized
               alt={role}
               src={url}
@@ -306,7 +479,7 @@ export function PhotoStudio({
               style={mediaStyle}
               onLoad={(e) => {
                 const img = e.currentTarget;
-                setSize({ width: img.naturalWidth, height: img.naturalHeight });
+                prepare(img, source === file ? previous : undefined);
               }}
               onError={() =>
                 setError(
@@ -316,11 +489,36 @@ export function PhotoStudio({
             />
           )
         )}
-        {w > 0 && <PhotoGuide frame={frame} width={w} grid={grid} />}
-        {ready && (
+        <canvas
+          ref={flat}
+          hidden={!correction}
+          aria-label="Straightened photo"
+          style={mediaStyle}
+        />
+        {editing && raw.current && (
+          <CornerEditor
+            source={raw.current}
+            corners={editing}
+            change={setEditing}
+          />
+        )}
+        {ready && !camera && (
+          <div
+            className={styles.paper}
+            style={{
+              width: w,
+              height: w / ratio,
+              borderRadius: frame.shape === "disc" ? "50%" : 0,
+            }}
+          />
+        )}
+        {!editing && w > 0 && (
+          <PhotoGuide frame={frame} width={w} grid={grid} />
+        )}
+        {ready && !editing && (
           <span className="pointer-events-none absolute bottom-1 text-xs text-paper sm:hidden">
             {camera
-              ? "Keep the camera parallel to the artwork"
+              ? "Keep the whole print in view"
               : "Drag to position · Pinch to zoom"}
           </span>
         )}
@@ -338,147 +536,220 @@ export function PhotoStudio({
           {error}
         </p>
       )}
-      <div className="px-5 pb-4">
-        {ready && (
-          <fieldset disabled={busy} className="min-w-0">
-            <div className="flex flex-wrap gap-x-4 items-center justify-between border-b border-rule text-sm">
-              <span className="text-muted text-xs max-sm:hidden">
-                Drag to position
-              </span>
-              <button
-                type="button"
-                className="min-h-11"
-                onClick={() =>
-                  reset({ ...initial, rotation: (quarter + 90) % 360 })
-                }
-              >
-                ↻ Rotate
-              </button>
-              <button
-                type="button"
-                className="min-h-11 aria-pressed:underline"
-                aria-pressed={grid}
-                onClick={() => setGrid(!grid)}
-              >
-                Grid
-              </button>
-              {role === "Booklet" && !camera && (
+      {editing ? (
+        <div className="px-5 pb-4">
+          <p role="status" className="mt-3 text-sm text-focus">
+            {notice}
+          </p>
+          <div className="flex items-center justify-between gap-2">
+            {target.shape === "rectangle" ? (
+              <Button variant="text" onClick={() => editCorners(true)}>
+                Find edges
+              </Button>
+            ) : (
+              <Button variant="text" onClick={() => editCorners()}>
+                Reset corners
+              </Button>
+            )}
+            <Button onClick={confirmCorners}>Apply corners</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="px-5 pb-4">
+          {ready && (
+            <fieldset disabled={busy} className="min-w-0">
+              {!camera && frame.shape !== "disc" && (
+                <div className={styles.toolbar}>
+                  <button
+                    type="button"
+                    className="text-focus font-medium"
+                    onClick={() => editCorners()}
+                  >
+                    {correction ? "Adjust corners" : "Fix perspective"}
+                  </button>
+                  {correction ? (
+                    <button type="button" onClick={undoCorrection}>
+                      Undo correction
+                    </button>
+                  ) : (
+                    <span className="text-xs text-muted">
+                      Align four corners
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className={styles.toolbar}>
+                {!camera && size && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      adjust({
+                        ...crop.current,
+                        x: 0,
+                        y: 0,
+                        zoom: fitZoom(
+                          size.width,
+                          size.height,
+                          ratio,
+                          crop.current.rotation,
+                        ),
+                        allowFit: true,
+                      })
+                    }
+                  >
+                    Fit
+                  </button>
+                )}
+                {!camera && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      adjust({ ...crop.current, x: 0, y: 0, zoom: 1 })
+                    }
+                  >
+                    Fill
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="min-h-11"
+                  onClick={() =>
+                    reset({
+                      ...(camera ? cameraCrop : initial),
+                      rotation: (quarter + 90) % 360,
+                    })
+                  }
+                >
+                  ↻ Rotate
+                </button>
                 <button
                   type="button"
                   className="min-h-11 aria-pressed:underline"
-                  aria-pressed={keepRatio}
-                  onClick={() => {
-                    setKeepRatio(!keepRatio);
-                    reset({ ...initial, rotation: quarter });
-                  }}
+                  aria-pressed={grid}
+                  onClick={() => setGrid(!grid)}
                 >
-                  Original ratio
+                  Grid
                 </button>
-              )}
-              <button
-                type="button"
-                className="min-h-11"
-                onClick={() => reset(camera ? cameraCrop : initial)}
+                {role === "Booklet" && !camera && !correction && (
+                  <button
+                    type="button"
+                    className="min-h-11 aria-pressed:underline"
+                    aria-pressed={keepRatio}
+                    onClick={() => {
+                      setKeepRatio(!keepRatio);
+                      reset({ ...initial, rotation: quarter });
+                    }}
+                  >
+                    Page ratio
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="min-h-11"
+                  onClick={() => reset(camera ? cameraCrop : initial)}
+                >
+                  Reset
+                </button>
+              </div>
+              <label className={styles.slider}>
+                Zoom
+                <input
+                  type="range"
+                  min={1}
+                  max={MAX_ZOOM}
+                  step="any"
+                  ref={controls.zoom}
+                  onChange={(e) =>
+                    adjust({ ...crop.current, zoom: e.target.valueAsNumber })
+                  }
+                />
+                <span ref={controls.zoomLabel} />
+              </label>
+              <label className={styles.slider}>
+                Straighten
+                <input
+                  type="range"
+                  min={-15}
+                  max={15}
+                  step=".1"
+                  ref={controls.angle}
+                  onChange={(e) =>
+                    adjust({
+                      ...crop.current,
+                      rotation: quarter + e.target.valueAsNumber,
+                    })
+                  }
+                />
+                <span ref={controls.angleLabel} />
+              </label>
+            </fieldset>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <input
+              hidden
+              type="file"
+              accept="image/*"
+              ref={files}
+              onChange={(e) => {
+                const next = e.target.files?.[0];
+                if (next) load(next);
+                e.target.value = "";
+              }}
+            />
+            <input
+              hidden
+              type="file"
+              ref={native}
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                const next = e.target.files?.[0];
+                if (next) {
+                  load(next);
+                  setDeviceCapture(true);
+                }
+                e.target.value = "";
+              }}
+            />
+            {!file && !camera ? (
+              <Button
+                variant="text"
+                onClick={() =>
+                  deviceCapture ? native.current?.click() : load()
+                }
+                disabled={busy}
               >
-                Reset
-              </button>
-            </div>
-            <label className={styles.slider}>
-              Zoom
-              <input
-                type="range"
-                min={1}
-                max={MAX_ZOOM}
-                step=".01"
-                ref={controls.zoom}
-                onChange={(e) =>
-                  adjust({ ...crop.current, zoom: e.target.valueAsNumber })
-                }
-              />
-              <span ref={controls.zoomLabel} />
-            </label>
-            <label className={styles.slider}>
-              Straighten
-              <input
-                type="range"
-                min={-15}
-                max={15}
-                step=".1"
-                ref={controls.angle}
-                onChange={(e) =>
-                  adjust({
-                    ...crop.current,
-                    rotation: quarter + e.target.valueAsNumber,
-                  })
-                }
-              />
-              <span ref={controls.angleLabel} />
-            </label>
-          </fieldset>
-        )}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <input
-            hidden
-            type="file"
-            accept="image/*"
-            ref={files}
-            onChange={(e) => {
-              const next = e.target.files?.[0];
-              if (next) load(next);
-              e.target.value = "";
-            }}
-          />
-          <input
-            hidden
-            type="file"
-            ref={native}
-            accept="image/*"
-            capture="environment"
-            onChange={(e) => {
-              const next = e.target.files?.[0];
-              if (next) {
-                load(next);
-                setDeviceCapture(true);
-              }
-              e.target.value = "";
-            }}
-          />
-          {!file && !camera ? (
-            <Button
-              variant="text"
-              onClick={() => (deviceCapture ? native.current?.click() : load())}
-              disabled={busy}
-            >
-              Retake
-            </Button>
-          ) : (
-            <Button
-              variant="text"
-              onClick={() => files.current?.click()}
-              disabled={busy}
-            >
-              Choose file
-            </Button>
-          )}
-          {ready ? (
-            <Button disabled={busy} onClick={confirm}>
-              {busy
-                ? "Preparing…"
-                : camera
-                  ? "Capture"
-                  : more
-                    ? "Use & next"
-                    : "Use photo"}
-            </Button>
-          ) : (
-            camera && (
-              <Button onClick={() => native.current?.click()}>
-                Use device camera
+                Retake
               </Button>
-            )
-          )}
+            ) : (
+              <Button
+                variant="text"
+                onClick={() => files.current?.click()}
+                disabled={busy}
+              >
+                Choose file
+              </Button>
+            )}
+            {ready ? (
+              <Button disabled={busy} onClick={confirm}>
+                {busy
+                  ? "Preparing…"
+                  : camera
+                    ? "Capture"
+                    : more
+                      ? "Use & next"
+                      : "Use photo"}
+              </Button>
+            ) : (
+              camera && (
+                <Button onClick={() => native.current?.click()}>
+                  Use device camera
+                </Button>
+              )
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </dialog>
   );
 }

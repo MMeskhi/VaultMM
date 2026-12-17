@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { Button } from "@/components/ui/button";
 import styles from "./editor.module.css";
-import type { usePhotos } from "./photos";
+import type { Source, usePhotos } from "./photos";
 import { scan } from "./scan";
 
 type Art = { id: string; types: string[]; comment: string };
@@ -61,10 +61,12 @@ export function BackLookup({
 
 export function Archive({
   release,
+  saved,
   roles,
   photos,
 }: {
   release: string;
+  saved?: Record<string, Source>;
   roles: string[];
   photos: Photos;
 }) {
@@ -100,7 +102,6 @@ export function Archive({
           undefined,
           { release, image: image.id },
         );
-        setOpen(false);
         setChosen(undefined);
       }
     } catch {
@@ -111,6 +112,17 @@ export function Archive({
     }
   }
   const choices = [...roles, "Booklet"];
+  const used = new Map<string, string[]>();
+  for (const key of choices) {
+    for (const photo of photos.views(key)) {
+      const provenance = "id" in photo ? saved?.[photo.id] : photo.archive;
+      if (provenance?.release === release)
+        used.set(provenance.image, [
+          ...(used.get(provenance.image) ?? []),
+          key,
+        ]);
+    }
+  }
   return (
     <div className="mb-4 border-y border-rule">
       <Button
@@ -144,7 +156,7 @@ export function Archive({
                 <button
                   type="button"
                   disabled={loading}
-                  className="border border-transparent p-1 text-xs hover:border-ink aria-pressed:border-focus"
+                  className="relative border border-transparent p-1 text-xs hover:border-ink aria-pressed:border-focus"
                   aria-pressed={item === chosen}
                   key={item.id}
                   onClick={() => {
@@ -166,6 +178,17 @@ export function Archive({
                     className="mb-1 aspect-square w-full object-contain"
                   />
                   {item.types.join(", ") || "Other"}
+                  {used.has(item.id) && (
+                    <span
+                      className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ink text-paper"
+                      title={used.get(item.id)?.join(", ")}
+                    >
+                      ✓
+                      <span className="sr-only">
+                        Used for {used.get(item.id)?.join(", ")}
+                      </span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

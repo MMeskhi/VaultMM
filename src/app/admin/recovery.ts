@@ -212,13 +212,22 @@ export function useRecovery(key: string, snapshot: Snapshot, dirty: boolean) {
             files.put(
               {
                 pictures: pictures.map(
-                  ({ key, file, source, crop, archive, keepRatio }) => ({
+                  ({
                     key,
                     file,
                     source,
                     crop,
                     archive,
                     keepRatio,
+                    correction,
+                  }) => ({
+                    key,
+                    file,
+                    source,
+                    crop,
+                    archive,
+                    keepRatio,
+                    correction,
                   }),
                 ),
                 scanFile,

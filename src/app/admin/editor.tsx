@@ -435,6 +435,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                     {album.releaseId && (
                       <Archive
                         release={album.releaseId}
+                        saved={entry?.artworkSources}
                         roles={roles}
                         photos={photos}
                       />

@@ -1,5 +1,5 @@
 import { type PointerEvent, useCallback, useLayoutEffect, useRef } from "react";
-import { type Crop, constrain, MAX_ZOOM, scaleFor } from "./crop";
+import { type Crop, constrain, fitZoom, MAX_ZOOM, scaleFor } from "./crop";
 
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
@@ -25,10 +25,13 @@ export function usePhotoCrop(
   width: number,
   ratio: number,
   quarter: number,
+  corrected: boolean,
+  editingCorners: boolean,
 ) {
   const photo = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const still = useRef<HTMLCanvasElement>(null);
+  const flat = useRef<HTMLCanvasElement>(null);
   const zoom = useRef<HTMLInputElement>(null);
   const angle = useRef<HTMLInputElement>(null);
   const zoomLabel = useRef<HTMLSpanElement>(null);
@@ -41,12 +44,20 @@ export function usePhotoCrop(
 
   const paint = useCallback(() => {
     frame.current = null;
-    const media = photo.current ?? video.current ?? still.current;
+    const media = corrected
+      ? flat.current
+      : (photo.current ?? video.current ?? still.current);
     if (!media || !size || !width) return;
     const { x, y, zoom: factor, rotation } = crop.current;
     const scale =
       size.width * scaleFor(size.width, size.height, ratio, rotation) * factor;
     media.style.transform = `translate3d(${x * width}px, ${y * height}px, 0) translate(-50%, -50%) rotate(${rotation}deg) scale(${scale})`;
+    if (zoom.current)
+      zoom.current.min = String(
+        crop.current.allowFit
+          ? fitZoom(size.width, size.height, ratio, rotation)
+          : 1,
+      );
     syncSlider(zoom.current, zoomLabel.current, factor.toFixed(2), "×");
     syncSlider(
       angle.current,
@@ -54,18 +65,22 @@ export function usePhotoCrop(
       (rotation - quarter).toFixed(1),
       "°",
     );
-  }, [size, width, height, ratio, quarter]);
+  }, [size, width, height, ratio, quarter, corrected]);
 
   useLayoutEffect(() => {
     // Source, orientation or frame changes can invalidate both crop and touch coordinates.
     pointers.current.clear();
+    // The sliders are unmounted in corner mode. Repaint them on both Apply
+    // and Cancel, even when the image and stage dimensions have not changed.
+    if (editingCorners) return;
     if (size)
       crop.current = constrain(size.width, size.height, ratio, crop.current);
     paint();
     return () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
     };
-  }, [size, ratio, paint]);
+  }, [size, ratio, paint, editingCorners]);
 
   function adjust(next: Crop) {
     const previous = crop.current;
@@ -76,7 +91,8 @@ export function usePhotoCrop(
       previous.x === result.x &&
       previous.y === result.y &&
       previous.zoom === result.zoom &&
-      previous.rotation === result.rotation
+      previous.rotation === result.rotation &&
+      previous.allowFit === result.allowFit
     )
       return;
     crop.current = result;
@@ -117,7 +133,14 @@ export function usePhotoCrop(
     const c = crop.current;
     const distance = Math.hypot(point.x - other.x, point.y - other.y);
     const before = Math.max(1, Math.hypot(oldX - other.x, oldY - other.y));
-    const zoom = Math.max(1, Math.min(MAX_ZOOM, (c.zoom * distance) / before));
+    const minimum =
+      size && c.allowFit
+        ? fitZoom(size.width, size.height, ratio, c.rotation)
+        : 1;
+    const zoom = Math.max(
+      minimum,
+      Math.min(MAX_ZOOM, (c.zoom * distance) / before),
+    );
     const k = zoom / c.zoom;
     const x = (other.x - center.current.x) / width;
     const y = (other.y - center.current.y) / height;
@@ -138,6 +161,7 @@ export function usePhotoCrop(
     video,
     photo,
     still,
+    flat,
     zoom,
     angle,
     zoomLabel,

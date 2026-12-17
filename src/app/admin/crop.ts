@@ -7,6 +7,9 @@ export type Crop = {
   y: number;
   zoom: number;
   rotation: number;
+  // The studio can show the entire image with margins. Older crops and
+  // the standalone scanner retain the edge-to-edge constraint by default.
+  allowFit?: boolean;
 };
 
 // Work in frame widths. Project the full frame onto the image's rotated axes.
@@ -32,6 +35,23 @@ export function scaleFor(
   return Math.max(across / width, down / height);
 }
 
+export function fitZoom(
+  width: number,
+  height: number,
+  ratio: number,
+  rotation: number,
+) {
+  const { c, s } = projection(ratio, rotation);
+  const across = Math.abs(c) * width + Math.abs(s) * height;
+  const down = Math.abs(s) * width + Math.abs(c) * height;
+  return Math.min(
+    1,
+    1 /
+      (Math.max(across, down * ratio) *
+        scaleFor(width, height, ratio, rotation)),
+  );
+}
+
 export function constrain(
   width: number,
   height: number,
@@ -39,7 +59,8 @@ export function constrain(
   crop: Crop,
 ): Crop {
   const { rotation, x, y } = crop;
-  const zoom = Math.max(1, Math.min(crop.zoom, MAX_ZOOM));
+  const minimum = crop.allowFit ? fitZoom(width, height, ratio, rotation) : 1;
+  const zoom = Math.max(minimum, Math.min(crop.zoom, MAX_ZOOM));
   const { across, down, c, s } = projection(ratio, rotation);
   const scale = Math.max(across / width, down / height) * zoom;
   function bound(value: number, spare: number) {
@@ -50,7 +71,13 @@ export function constrain(
   // corners inside the photo even when straightening a very narrow spine.
   const u = bound(c * x + (s * y) / ratio, width * scale - across);
   const v = bound(-s * x + (c * y) / ratio, height * scale - down);
-  return { x: c * u - s * v, y: (s * u + c * v) * ratio, zoom, rotation };
+  return {
+    ...crop,
+    x: c * u - s * v,
+    y: (s * u + c * v) * ratio,
+    zoom,
+    rotation,
+  };
 }
 
 // Both the SVG guide and the exported canvas use these millimetre coordinates.
@@ -119,7 +146,7 @@ export async function cropPhoto(
   const alpha =
     frame.shape === "disc" || frame.shape === "pocket" || Boolean(frame.notch);
   if (alpha) ctx.clip(new Path2D(framePath(frame)), "evenodd");
-  else {
+  if (!alpha || zoom < 1) {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, frame.width, frame.height);
   }

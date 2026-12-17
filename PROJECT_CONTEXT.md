@@ -4,7 +4,9 @@ VaultMM is Mikheil Meskhi’s personal archive of physical media. Music is the f
 
 ## Where we left off
 
-The [album editor](src/app/admin/editor.tsx) combines the owner’s chosen overview (B) and quick cataloging (C). Add album starts with barcode, text search or manual entry. Review a result, then open the overview or save privately and scan the next CD. The owner verified the earlier [phone prototype](BARCODE_AUTOFILL.md) on more than ten barcoded releases and one CD without a barcode. The integrated flow has been checked in a local desktop browser at desktop and mobile widths with a separate PGlite catalog. Physical iPhone and hosted verification remain.
+Follow the [next priorities and five-album checklist](ROADMAP.md#next-priorities). Finish the phone cropping follow-up, then tackle the dashboard, backup and restore, physical album improvements and statistics, in that order. Defer front-cover AI recognition.
+
+The [album editor](src/app/admin/editor.tsx) combines the owner’s chosen overview (B) and quick cataloging (C). Add album starts with barcode, text search or manual entry. Review a result, then open the overview or save privately and scan the next CD. The owner verified the earlier [phone prototype](BARCODE_AUTOFILL.md) on more than ten barcoded releases and one CD without a barcode. The integrated flow has been checked in a local desktop browser at desktop and mobile widths with a separate PGlite catalog. The owner completed the integrated phone trial and flagged repeated artwork browsing and angled photos. The revised cropper still needs a physical phone check.
 
 [Browser recovery](src/app/admin/recovery.ts) uses IndexedDB for unsaved fields, tracks, scan photo, staged files, crops and removals. The catalog shows resume links. Server drafts use the existing save route. Publishing is explicit. The optional MusicBrainz release ID in details and archive source IDs in private JSON use the existing columns. No migration is required. Save and scan next records recent album IDs in session storage. The standalone barcode labs remain separate from the catalog.
 
@@ -48,7 +50,7 @@ Open [the local site](http://127.0.0.1:3000) or [the editor](http://127.0.0.1:30
 
 ## From a photograph to a physical surface
 
-The selected packaging and disc count determine available photo slots. [Frame definitions](src/catalog/photo-frame.ts) describe each surface. [Photo Studio](src/app/admin/photo-studio.tsx) accepts camera or file input. The [guide](src/app/admin/photo-guide.tsx) and [exporter](src/app/admin/crop.ts) share the same outline, including spindle holes and sleeve notches. The user can reframe a staged original. Saving sends the crop, so keep the originals separately.
+The selected packaging and disc count determine available photo slots. [Frame definitions](src/catalog/photo-frame.ts) describe each surface. [Photo Studio](src/app/admin/photo-studio.tsx) accepts camera or file input. The [guide](src/app/admin/photo-guide.tsx) and [exporter](src/app/admin/crop.ts) share the same outline, including spindle holes and sleeve notches. The [perspective tool](src/app/admin/perspective.ts) looks for rectangular artwork on the device and maps its corners to the selected print dimensions. Archive scans skip automatic correction. **Fit** preserves the full image with margins. **Fill** covers the slot. Staged originals retain normalized corner positions during recovery. The archive stays open and marks the scans in use. Saving sends the crop, so keep the originals separately.
 
 When changing a package, check its slots, frame dimensions, printed mesh and opening motion together. The [frame tests](tests/photo-frame.test.mjs) cover the guide definitions and the [packaging tests](tests/packaging.test.mjs) compare them with the meshes. Geometry uses millimetres. [Structure](src/components/player/structure.ts) defines the shared contract.
 

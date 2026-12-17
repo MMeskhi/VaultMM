@@ -35,9 +35,11 @@ Without hosted credentials, editing is available only on the local development s
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
 
-In **Artwork**, select a surface and use **Take photo** or **Choose file**. Keep the camera parallel to the print. Match the outline, including the disc rim and centre hole or the sleeve notch. Hold spines horizontally with the text reading left to right. Live camera guides require camera access on HTTPS or localhost. If that’s unavailable, use your device camera and frame the result afterwards.
+In **Artwork**, select a surface and use **Take photo** or **Choose file**. For a cover or booklet page, leave all four corners visible against a contrasting surface. The editor looks for straight edges locally and corrects clear perspective distortion after capture. **Adjust corners** lets you refine the result, and **Undo correction** brings back the original. If the outline is missed, select **Fix perspective**, drag the dots onto the print or try **Find edges**, then **Apply corners**. Arrow keys move a focused dot.
 
-Drag to position the image, pinch or use the zoom slider, and straighten the edges against the grid. Arrow keys nudge the image when a slider is not focused. **Use photo** keeps only the framed area. Booklet pages can use their original aspect ratio. **Adjust crop** reopens the original while the photo is staged. **Preview in 3D** shows the result before upload. Saving sends only the cropped files, so keep your originals.
+**Fit** includes the whole image and may leave white margins. **Fill** covers the frame and can trim edges. Drag to position, pinch to zoom, or straighten against the grid. Align discs with the rim and center hole. Hold thin spines horizontally. Booklet pages can use their original aspect ratio. Live camera guides require camera access on HTTPS or localhost.
+
+**Browse release artwork** stays open between crops and marks images in use. Archive scans skip automatic perspective correction. **Use photo** stages a crop, **Adjust crop** reopens the original while staged, and **Preview** shows the result before upload. Saving sends only the cropped files, so keep the originals separately.
 
 | Packaging         | How it opens                                                                     |
 | ----------------- | -------------------------------------------------------------------------------- |

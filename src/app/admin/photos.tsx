@@ -103,7 +103,12 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
     const { key, files, index, previous } = session;
     const url = URL.createObjectURL(photo.file);
     urls.current.add(url);
-    const picture = { ...photo, key, url, archive: session.archive };
+    const picture = {
+      ...photo,
+      key,
+      url,
+      archive: photo.source === files[index] ? session.archive : undefined,
+    };
     setPictures((old) =>
       previous
         ? old.map((p) => (p === previous ? picture : p))
@@ -177,6 +182,7 @@ export function Photos({
           frame={photoFrame(packaging, session.key, count)}
           file={session.files[session.index]}
           previous={session.previous}
+          archive={Boolean(session.archive)}
           more={session.index + 1 < session.files.length}
           page={
             session.files.length > 1

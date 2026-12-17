@@ -2,6 +2,23 @@
 
 A personal archive curated by hand. The owner provides the artwork and reviews edition details and tracklists. Barcode suggestions are optional. Every album should work without third-party catalog accounts or automated imports.
 
+## Next priorities
+
+Follow this order across the feature areas below.
+
+1. **Finish the photo workflow on the owner’s iPhone.** The first five-album trial went well overall. Recheck the persistent artwork browser, whole-image fit and perspective correction with several tilted covers and a low-contrast background.
+   - [x] Save a straightforward barcode match and scan the next CD.
+   - [x] Compare multiple editions and select the one in hand.
+   - [x] Catalog a CD without a barcode.
+   - [x] Combine downloaded artwork with personal photographs on one album.
+   - [x] Interrupt an edit, reopen the same browser and verify that automatic recovery restores unsaved details and staged photos.
+2. **Redesign the collection dashboard.** Show cover thumbnails, drafts and published albums, “Continue cataloging” and recently added albums. Support search, sorting, filtering, duplicate management and deletion with recovery. Make it easy to find copies missing photographs, tracklists or other details.
+3. **Back up and restore the collection.** Export all metadata and photographs together. Verify a full restore into an empty catalog before investing hours in bulk cataloging.
+4. **Improve the physical album experience.** Model packaging more accurately with custom digipak panel counts, different tray and pocket arrangements, reorderable booklet pages and more realistic disc and case interactions.
+5. **Add collection statistics.** Count owned albums, discs and tracks. Show total listening time, most collected artists, breakdowns by release year and genre, and collection growth over time. Keep spending totals visible only to the owner.
+
+Defer AI recognition of front covers. Barcode testing was successful enough to prioritize the rest of the cataloging experience.
+
 ## 1. Foundation
 
 - [x] Next.js App Router, strict TypeScript, Tailwind CSS, pnpm and Biome.
@@ -27,10 +44,12 @@ A personal archive curated by hand. The owner provides the artwork and reviews e
 - [x] Add private draft and scan next, recent session entries, separate publishing, optional sections and artwork progress.
 - [x] Recover unsaved edits and staged photos in the same browser. Protect navigation and stale versions.
 - [x] Record imported image sources privately and ask the owner to confirm permission before publishing.
-- [ ] Check the integrated editor on iPhone and hosted storage, including mixing personal photos with archive scans and restoring an interrupted session.
+- [x] Run the first integrated iPhone cataloging trial, including personal photos, archive scans and recovery.
+- [x] Keep release artwork open between crops, mark used images and support whole-image fit and four-corner correction.
+- [ ] Verify the updated cropper on iPhone and check hosted storage separately.
 - [ ] Add album deletion with recovery and photo reordering.
 - [ ] Support custom panel counts, tray positions, pockets and additional photography.
-- [ ] Add portable export and restore for metadata and original artwork references.
+- [ ] Add portable export and restore for metadata, photographs and original artwork references.
 
 ## 3. Hosted administration
 
