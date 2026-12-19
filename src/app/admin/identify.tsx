@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type AlbumInput, packages } from "@/catalog/album";
+import type { Art } from "@/catalog/artwork-match";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { commonRelease } from "@/catalog/compare-releases.mjs";
 import {
@@ -60,6 +61,123 @@ function description(r: Release) {
     .join(" · ");
 }
 
+type ArtworkCount = { total: number; booklet: number };
+
+function Edition({
+  release,
+  counts,
+  choose,
+}: {
+  release: Release;
+  counts: Map<string, ArtworkCount>;
+  choose: () => void;
+}) {
+  const { id } = release;
+  const row = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState<ArtworkCount | null | undefined>(() =>
+    id ? counts.get(id) : undefined,
+  );
+  useEffect(() => {
+    const element = row.current;
+    if (!element || !id || count !== undefined) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    // A broad text search can return 100 CDs. Only read the archive index
+    // for nearby rows, and keep completed counts when returning to the list.
+    async function load(key: string) {
+      try {
+        const response = await fetch(`/admin/archive?release=${key}`, {
+          signal,
+        });
+        if (!response.ok) throw Error("Artwork unavailable");
+        const images: Art[] = await response.json();
+        const result = {
+          total: images.length,
+          booklet: images.filter((a) => a.types?.includes("Booklet")).length,
+        };
+        if (signal.aborted) return;
+        counts.set(key, result);
+        setCount(result);
+      } catch {
+        if (!signal.aborted) setCount(null);
+      }
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void load(id);
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [id, count, counts]);
+  return (
+    <div ref={row} className="border-t border-rule">
+      <button
+        type="button"
+        className="block w-full py-4 text-left hover:text-focus"
+        onClick={choose}
+      >
+        <strong>
+          {release.title} — {release.artist} →
+        </strong>
+        <p className="my-1 text-sm">{release.labels.join(" / ")}</p>
+        <p className="text-sm text-muted">{description(release)}</p>
+        {id && (
+          <span className="mt-2 flex items-center gap-1.5 text-sm tabular-nums">
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            >
+              <rect x="2" y="3" width="16" height="14" rx="2" />
+              <circle cx="7" cy="7.5" r="1.25" />
+              <path d="m2 15 4-4 3 3 5-6 4 5" />
+            </svg>
+            {count ? (
+              <>
+                <span className="font-medium">
+                  {count.total} {count.total === 1 ? "image" : "images"}
+                </span>
+                {count.booklet > 0 && (
+                  <span className="text-muted">
+                    · {count.booklet} in booklet
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-muted">
+                {count === null
+                  ? "Image count unavailable"
+                  : "Checking artwork…"}
+              </span>
+            )}
+          </span>
+        )}
+      </button>
+      {count === null && (
+        <button
+          type="button"
+          className="-mt-3 mb-1 min-h-11 text-sm text-focus underline"
+          onClick={() => setCount(undefined)}
+        >
+          Retry image count
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Identify({
   album,
   copies,
@@ -76,6 +194,7 @@ export function Identify({
   const [packaging, setPackaging] = useState(album.packaging);
   const [digits, setDigits] = useState(code ?? album.barcode);
   const [query, setQuery] = useState<Query>("");
+  const [counts] = useState(() => new Map<string, ArtworkCount>());
   const [search, setSearch] = useState<Search>();
   const [release, setRelease] = useState<Release>();
   const [codes, setCodes] = useState<string[]>([]);
@@ -427,18 +546,12 @@ export function Identify({
                 </Button>
               )}
             {search.releases.map((r) => (
-              <button
+              <Edition
                 key={r.id}
-                type="button"
-                className="block w-full border-t border-rule py-4 text-left hover:text-focus"
-                onClick={() => choose(query, r)}
-              >
-                <strong>
-                  {r.title} — {r.artist} →
-                </strong>
-                <p className="my-1 text-sm">{r.labels.join(" / ")}</p>
-                <p className="text-sm text-muted">{description(r)}</p>
-              </button>
+                release={r}
+                counts={counts}
+                choose={() => choose(query, r)}
+              />
             ))}
           </>
         )}
