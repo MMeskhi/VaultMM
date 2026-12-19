@@ -36,6 +36,7 @@ export const albums = pgTable("albums", {
         AlbumInput,
         "price" | "shop" | "notes" | "acquired" | "condition"
       > & {
+        dismissedArtwork?: string[];
         artworkSources?: Record<string, { release: string; image: string }>;
       }
     >()

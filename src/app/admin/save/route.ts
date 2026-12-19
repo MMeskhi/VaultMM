@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { albumInput, slots } from "@/catalog/album";
@@ -41,11 +41,23 @@ export async function POST(request: Request) {
     condition,
     ...details
   } = input;
+  const ignored = z
+    .array(z.string().max(64))
+    .max(500)
+    .safeParse(form.getAll("dismissed"));
+  if (!ignored.success) return fail("Invalid artwork preferences.");
   const values = {
     artist,
     title,
     published,
-    personal: { price, shop, notes, acquired, condition },
+    personal: {
+      price,
+      shop,
+      notes,
+      acquired,
+      condition,
+      dismissedArtwork: ignored.data,
+    },
     details,
     updated: new Date(),
   };
@@ -166,6 +178,21 @@ export async function POST(request: Request) {
         : await tx.insert(albums).values(values).returning({ id: albums.id });
     if (!result[0]) return;
     const albumId = result[0].id;
+    // Exchange the role names atomically before applying any replacements.
+    // Artwork source IDs, permissions and the original files stay intact.
+    if (form.get("swapSides") === "yes" && id) {
+      await tx
+        .update(photos)
+        .set({
+          role: sql`case when ${photos.role} = 'Inside left' then 'Inside right' else 'Inside left' end`,
+        })
+        .where(
+          and(
+            eq(photos.albumId, albumId),
+            inArray(photos.role, ["Inside left", "Inside right"]),
+          ),
+        );
+    }
     const removed = await tx
       .delete(photos)
       .where(

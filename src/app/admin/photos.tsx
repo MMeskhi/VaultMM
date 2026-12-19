@@ -7,7 +7,17 @@ import { PhotoGuide } from "./photo-guide";
 import { type FramedPhoto, PhotoStudio } from "./photo-studio";
 
 export type Source = { release: string; image: string };
-export type Staged = FramedPhoto & { key: string; archive?: Source };
+// A single-surface removal protects the whole slot. Booklet pages are
+// independent, so removing one scan should not block the rest of the book.
+export function artworkKey(role: string, source?: Source) {
+  return role === "Booklet" && source ? `Booklet/${source.image}` : role;
+}
+export type Staged = FramedPhoto & {
+  key: string;
+  archive?: Source;
+  automatic?: boolean;
+  review?: string;
+};
 type Picture = Staged & { url: string };
 type Session = {
   key: string;
@@ -18,9 +28,13 @@ type Session = {
 };
 const noPhotos: Entry["artwork"] = [];
 
-export function usePhotos(existing: Entry["artwork"] = noPhotos) {
+export function usePhotos(
+  existing: Entry["artwork"] = noPhotos,
+  ignored: string[] = [],
+) {
   const [selected, select] = useState("Front");
   const [pictures, setPictures] = useState<Picture[]>([]);
+  const [dismissed, setDismissed] = useState<string[]>(ignored);
   const [removed, setRemoved] = useState<string[]>([]);
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState("");
@@ -88,7 +102,12 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
       archive: previous?.archive ?? archive,
     });
   }
-  function restore(staged: Staged[], deleted: string[]) {
+  function restore(
+    staged: Staged[],
+    deleted: string[],
+    ignored: string[] = [],
+  ) {
+    setDismissed(ignored);
     setRemoved(deleted);
     setPictures(
       staged.map((p) => {
@@ -97,6 +116,24 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
         return { ...p, url };
       }),
     );
+  }
+  function stage(photo: Staged) {
+    const url = URL.createObjectURL(photo.file);
+    urls.current.add(url);
+    setPictures((old) =>
+      old.length >= 40 ||
+      old.some((p) => photo.key !== "Booklet" && p.key === photo.key)
+        ? old
+        : [...old, { ...photo, url }],
+    );
+  }
+  function movePage(page: Picture, step: number) {
+    setPictures((old) => {
+      const pages = old.filter((p) => p.key === "Booklet");
+      const other = pages[pages.indexOf(page) + step];
+      if (!other) return old;
+      return old.map((p) => (p === page ? other : p === other ? page : p));
+    });
   }
   function accept(photo: FramedPhoto) {
     if (!session) return;
@@ -130,6 +167,10 @@ export function usePhotos(existing: Entry["artwork"] = noPhotos) {
     start,
     accept,
     restore,
+    stage,
+    dismissed,
+    setDismissed,
+    movePage,
     error,
     setError,
     setRemoved,
@@ -241,15 +282,47 @@ export function Photos({
                       Adjust crop
                     </button>
                   )}
+                  {role === "Booklet" && (
+                    <p className="text-xs">Page {i + 1}</p>
+                  )}
+                  {role === "Booklet" && !("id" in p) && (
+                    <div className="flex justify-center gap-3 text-sm">
+                      {i > 0 && !("id" in current[i - 1]) && (
+                        <button
+                          type="button"
+                          className="min-h-11 underline"
+                          aria-label={`Move page ${i + 1} earlier`}
+                          onClick={() => photos.movePage(p, -1)}
+                        >
+                          Earlier
+                        </button>
+                      )}
+                      {i + 1 < current.length && (
+                        <button
+                          type="button"
+                          className="min-h-11 underline"
+                          aria-label={`Move page ${i + 1} later`}
+                          onClick={() => photos.movePage(p, 1)}
+                        >
+                          Later
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="min-h-11 text-sm underline"
                     onClick={() => {
                       if ("id" in p) photos.setRemoved([...removed, p.id]);
-                      else
+                      else {
+                        photos.setDismissed((old) => [
+                          ...old,
+                          artworkKey(p.key, p.archive),
+                        ]);
                         photos.setPictures((old) =>
                           old.filter((item) => item.url !== p.url),
                         );
+                      }
                     }}
                   >
                     {"id" in p ? "Remove" : "Discard new photo"}
@@ -370,8 +443,7 @@ export function Photos({
           })}
         </div>
         <p className="mt-4 text-sm text-muted">
-          Photos upload when you save. Booklet pages follow the order you add
-          them.
+          Photos upload when you save. Reorder new booklet pages before saving.
         </p>
       </fieldset>
     </>

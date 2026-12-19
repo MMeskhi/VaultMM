@@ -21,6 +21,10 @@ Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. 
 
 Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Scan a barcode, choose a photo, type the digits, or use **Search without a barcode**. **Enter manually** works without a lookup. Review the match and choose **Use these details** to fill empty fields. An artist and title are enough to save a copy. A duplicate warning lets you compare another entry without preventing a second copy.
 
+For a specific edition, check **Case or sleeve** before applying the details. Leave **Fill empty views with release artwork** checked to prepare matching artwork in the background. Tap any thumbnail to crop, replace or discard it. Check the inside panels together and use **Swap sides** if needed. **Preview** shows the result on the 3D package. Saved photos and photos you added yourself take priority. You can still browse alternatives manually.
+
+**Add booklet** imports the available pages in one batch. Check their order in **Booklet** and move new pages earlier or later before saving. Pages keep their original proportions. **Save draft & scan next** waits for pending artwork, or choose **Skip remaining & save** to keep what has loaded. If a download fails, use **Retry artwork** or save without it. Review imported scans and confirm permission before publishing.
+
 The overview lets you edit sections in any order. Check **Packaging** before choosing artwork. Select **Tracklist** to edit individual tracks, press Enter to advance, or paste one track per line into an empty title. A trailing duration such as `4:22` is optional. **Review & notes** keeps private details separate from the public review.
 
 **Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.
@@ -43,15 +47,15 @@ VaultMM generates the **spine** from the front cover’s colors and the album de
 
 **Browse release artwork** stays open between crops and marks images in use. Archive scans skip automatic perspective correction. **Use photo** stages a crop, **Adjust crop** reopens the original while staged, and **Preview** shows the result before upload. Saving sends only the cropped files, so keep the originals separately.
 
-| Packaging         | How it opens                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| Jewel case        | Swing the clear lid to the left.                                                 |
-| Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray.      |
-| Digipak           | Unfold both wings to expose the centre panel and moulded trays.                  |
-| Digisleeve        | Open the gatefold and slide the CD out to the right. Two discs slide out on opposite sides.                   |
-| Cardboard sleeve  | Slide the disc sideways through the notched edge. Two discs exit opposite edges. |
-| Box set           | Lift off the lid and set it beside the box.                                      |
-| Other             | Open a cloth-bound folio with an elastic strap.                                  |
+| Packaging         | How it opens                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| Jewel case        | Swing the clear lid to the left.                                                            |
+| Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray.                 |
+| Digipak           | Unfold both wings to expose the centre panel and moulded trays.                             |
+| Digisleeve        | Open the gatefold and slide the CD out to the right. Two discs slide out on opposite sides. |
+| Cardboard sleeve  | Slide the disc sideways through the notched edge. Two discs exit opposite edges.            |
+| Box set           | Lift off the lid and set it beside the box.                                                 |
+| Other             | Open a cloth-bound folio with an elastic strap.                                             |
 
 These are representative layouts. Two-disc copies have two physical positions. Releases with three or more discs use a selector to load each disc into a single position.
 

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { AlbumInput } from "@/catalog/album";
+import { type AlbumInput, packages } from "@/catalog/album";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { commonRelease } from "@/catalog/compare-releases.mjs";
 import {
@@ -38,7 +38,8 @@ type Props = {
   copies: OwnedCopy[];
   file?: File;
   setFile: (file: File) => void;
-  apply: (album: AlbumInput, quick: boolean) => void;
+  apply: (album: AlbumInput, quick: boolean, auto: boolean) => void;
+  canChoosePackage: boolean;
   manual: (patch: Partial<AlbumInput>) => void;
   quick: boolean;
   another: boolean;
@@ -68,8 +69,11 @@ export function Identify({
   manual,
   quick,
   another,
+  canChoosePackage,
   code,
 }: Props) {
+  const [auto, setAuto] = useState(true);
+  const [packaging, setPackaging] = useState(album.packaging);
   const [digits, setDigits] = useState(code ?? album.barcode);
   const [query, setQuery] = useState<Query>("");
   const [search, setSearch] = useState<Search>();
@@ -522,22 +526,66 @@ export function Identify({
                   </p>
                 )}
                 <p className="my-4 text-sm text-muted">
-                  Fills empty fields and empty tracklists. Keeps your packaging
-                  and edits.{" "}
+                  Fills empty fields and tracklists. Keeps your edits.{" "}
                   {proposal.album.discs.length !== album.discs.length &&
                     "Updates the layout to " +
                       proposal.album.discs.length +
                       " discs."}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <Button onClick={() => apply(proposal.album, false)}>
+                  {release.id && (
+                    <div className="basis-full space-y-3 pb-2 text-sm">
+                      {canChoosePackage && (
+                        <label className="block">
+                          Case or sleeve
+                          <select
+                            value={packaging}
+                            className={styles.input}
+                            onChange={(e) =>
+                              setPackaging(
+                                e.target.value as AlbumInput["packaging"],
+                              )
+                            }
+                          >
+                            {packages.map((name) => (
+                              <option key={name}>{name}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="size-5"
+                          checked={auto}
+                          onChange={(e) => setAuto(e.target.checked)}
+                        />
+                        Fill empty views with release artwork
+                      </label>
+                    </div>
+                  )}
+                  <Button
+                    onClick={() =>
+                      apply(
+                        { ...proposal.album, packaging },
+                        false,
+                        Boolean(release.id && auto),
+                      )
+                    }
+                  >
                     Use {release.id ? "these" : "shared"} details →
                   </Button>
                   {quick && proposal.album.artist && proposal.album.title && (
                     <Button
                       variant="text"
                       className="underline"
-                      onClick={() => apply(proposal.album, true)}
+                      onClick={() =>
+                        apply(
+                          { ...proposal.album, packaging },
+                          true,
+                          Boolean(release.id && auto),
+                        )
+                      }
                     >
                       Save draft & scan next
                     </Button>

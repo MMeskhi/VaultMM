@@ -4,6 +4,7 @@ import { trackCount } from "@/catalog/editor";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";
 import { Button } from "@/components/ui/button";
+import { AutoArtwork, type useAutoArtwork } from "./auto-artwork";
 import styles from "./editor.module.css";
 import type { usePhotos } from "./photos";
 import { type Section, sections } from "./sections";
@@ -12,6 +13,7 @@ type Props = {
   album: AlbumInput;
   photos: ReturnType<typeof usePhotos>;
   go: (name: Section | "Artwork" | "Visibility" | "Identify") => void;
+  auto: ReturnType<typeof useAutoArtwork>;
   addNext: () => void;
 };
 
@@ -80,7 +82,7 @@ export function Cover({
   );
 }
 
-export function Overview({ album, photos, go, addNext }: Props) {
+export function Overview({ album, photos, go, addNext, auto }: Props) {
   const roles = [...slots(album.packaging, album.discs.length), "Booklet"];
   const filled = roles.filter((r) => photos.views(r).length);
   const count = trackCount(album.discs);
@@ -119,6 +121,14 @@ export function Overview({ album, photos, go, addNext }: Props) {
     photos.select(role);
     go("Artwork");
   }
+  const primary = ["Front", "Back", "Disc 1"];
+  const shown = [
+    ...primary,
+    ...roles.filter((r) => !primary.includes(r) && photos.views(r).length),
+  ];
+  const remaining = roles.filter((r) => !shown.includes(r));
+  if (remaining.length)
+    shown.push(remaining.length === 1 ? remaining[0] : "More");
   return (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -133,27 +143,23 @@ export function Overview({ album, photos, go, addNext }: Props) {
       </div>
       <p className="mb-3 text-xs text-muted" role="status">
         {filled.length} of {roles.length} views ·{" "}
-        {filled.length ? filled.join(", ") : "All optional"}
+        {filled.length ? "Tap an image to edit" : "All optional"}
       </p>
-      <div className="mb-4 grid grid-cols-4 items-start gap-2">
-        {["Front", "Back", "Disc 1", "More"].map((role) => {
+      <div
+        className={
+          shown.length > 4
+            ? "mb-4 grid grid-cols-3 items-start gap-2"
+            : "mb-4 grid grid-cols-4 items-start gap-2"
+        }
+      >
+        {shown.map((role) => {
           const picture = photos.views(role)[0];
           return (
             <button
               key={role}
               type="button"
               className="text-xs hover:text-focus"
-              onClick={() =>
-                art(
-                  role === "More"
-                    ? (roles.find(
-                        (r) =>
-                          !filled.includes(r) &&
-                          !["Front", "Back", "Disc 1"].includes(r),
-                      ) ?? "Booklet")
-                    : role,
-                )
-              }
+              onClick={() => art(role === "More" ? remaining[0] : role)}
             >
               {picture ? (
                 <Image
@@ -162,7 +168,7 @@ export function Overview({ album, photos, go, addNext }: Props) {
                   height={180}
                   className={
                     "mb-1.5 aspect-square w-full object-contain " +
-                    (role === "Disc 1" ? "rounded-full" : "")
+                    (role.startsWith("Disc ") ? "rounded-full" : "")
                   }
                   src={picture.url}
                   alt=""
@@ -172,17 +178,24 @@ export function Overview({ album, photos, go, addNext }: Props) {
                   aria-hidden="true"
                   className={
                     "mb-1.5 grid aspect-square place-items-center border border-dashed border-rule bg-black/3 text-2xl font-light " +
-                    (role === "Disc 1" ? "rounded-full" : "")
+                    (role.startsWith("Disc ") ? "rounded-full" : "")
                   }
                 >
                   +
                 </span>
               )}
               {role}
+              {role === "Booklet" && picture
+                ? ` (${photos.views(role).length})`
+                : ""}
+              {picture && "review" in picture && picture.review && (
+                <span className="block text-focus">{picture.review}</span>
+              )}
             </button>
           );
         })}
       </div>
+      <AutoArtwork album={album} photos={photos} auto={auto} />
       <SpinePreview
         editor
         details={spineDetails(album)}

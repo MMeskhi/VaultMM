@@ -1,12 +1,12 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import type { Art } from "@/catalog/artwork-match";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { Button } from "@/components/ui/button";
 import styles from "./editor.module.css";
 import type { Source, usePhotos } from "./photos";
 import { scan } from "./scan";
 
-type Art = { id: string; types: string[]; comment: string };
 type Photos = ReturnType<typeof usePhotos>;
 
 export function BackLookup({
@@ -61,16 +61,19 @@ export function BackLookup({
 
 export function Archive({
   release,
+  initialItems,
   saved,
   roles,
   photos,
 }: {
   release: string;
+  initialItems?: Art[];
   saved?: Record<string, Source>;
   roles: string[];
   photos: Photos;
 }) {
-  const [items, setItems] = useState<Art[]>();
+  const [loaded, setItems] = useState<Art[]>();
+  const items = loaded ?? initialItems;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

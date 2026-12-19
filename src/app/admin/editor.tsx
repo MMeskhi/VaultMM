@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { type AlbumInput, albumInput, slots } from "@/catalog/album";
 import { initialAlbum } from "@/catalog/editor";
 import type { Copy } from "@/components/player/model";
@@ -9,11 +9,12 @@ import { Viewer } from "@/components/player/viewer";
 import { Button } from "@/components/ui/button";
 import type { Entry, OwnedCopy } from "@/db/catalog";
 import { Archive, BackLookup } from "./artwork";
+import { AutoArtwork, useAutoArtwork } from "./auto-artwork";
 import { Duplicates } from "./duplicates";
 import styles from "./editor.module.css";
 import { Identify } from "./identify";
 import { Cover, Overview } from "./overview";
-import { Photos, usePhotos } from "./photos";
+import { artworkKey, Photos, usePhotos } from "./photos";
 import { useRecovery, useSession } from "./recovery";
 import { type Section, Sections } from "./sections";
 import { uploadPhoto } from "./upload-photo";
@@ -36,18 +37,42 @@ export function Editor({ entry, hosted, copies }: Props) {
   const [preview, setPreview] = useState<Copy>();
   const dialog = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
-  const photos = usePhotos(entry?.artwork);
-  const { pictures, removed } = photos;
+  const [swapped, setSwapped] = useState(false);
+  const artwork = useMemo(
+    () =>
+      swapped
+        ? entry?.artwork.map((p) => {
+            if (p.role === "Inside left") return { ...p, role: "Inside right" };
+            if (p.role === "Inside right") return { ...p, role: "Inside left" };
+            return p;
+          })
+        : entry?.artwork,
+    [entry, swapped],
+  );
+  const photos = usePhotos(artwork, entry?.dismissedArtwork);
+  const { pictures, removed, dismissed } = photos;
+  const auto = useAutoArtwork(album, photos, entry?.artworkSources, () =>
+    setSwapped((v) => !v),
+  );
+  const [queued, setQueued] = useState<Action>();
+  const resumeSave = useEffectEvent((action: Action) => {
+    setQueued(undefined);
+    void save(action);
+  });
+  useEffect(() => {
+    if (queued && !auto.loading) resumeSave(queued);
+  }, [queued, auto.loading]);
   const updated = entry?.updated.toISOString();
   const dirty = Boolean(
-    pictures.length ||
+    swapped ||
+      pictures.length ||
       removed.length ||
       scanFile ||
       JSON.stringify(initial) !== JSON.stringify(album),
   );
   const snapshot = useMemo(
-    () => ({ album, pictures, removed, updated, scanFile }),
-    [album, pictures, removed, updated, scanFile],
+    () => ({ album, pictures, removed, dismissed, swapped, updated, scanFile }),
+    [album, pictures, removed, dismissed, swapped, updated, scanFile],
   );
   const recovery = useRecovery(
     (hosted ? "owner:" : "local:") + (entry?.id ?? "new"),
@@ -66,9 +91,9 @@ export function Editor({ entry, hosted, copies }: Props) {
   const stagedArchive = pictures.some((p) => p.archive);
   const imported =
     stagedArchive ||
-    entry?.artwork.some(
+    artwork?.some(
       ({ id, role }) =>
-        entry.artworkSources?.[id] &&
+        entry?.artworkSources?.[id] &&
         photos.views(role).some((p) => "id" in p && p.id === id),
     );
   const overview = screen === "Overview";
@@ -88,6 +113,26 @@ export function Editor({ entry, hosted, copies }: Props) {
     });
   }
   function change(patch: Partial<AlbumInput>) {
+    const next = { ...album, ...patch };
+    if (
+      next.releaseId !== album.releaseId ||
+      next.packaging !== album.packaging ||
+      next.discs.length !== album.discs.length
+    ) {
+      auto.stop();
+      if (next.releaseId !== album.releaseId)
+        photos.setPictures((old) => old.filter((p) => !p.automatic));
+      else if (
+        auto.loading ||
+        auto.items ||
+        pictures.some((p) => p.automatic)
+      ) {
+        photos.setPictures((old) =>
+          old.filter((p) => !p.automatic || p.key === "Booklet"),
+        );
+        auto.start(next);
+      }
+    }
     setAlbum((old) => ({ ...old, ...patch }));
     setError("");
     setInvalid("");
@@ -121,6 +166,10 @@ export function Editor({ entry, hosted, copies }: Props) {
 
   async function save(action: Action, candidate = album) {
     if (busy || photos.processing) return;
+    if (auto.loading) {
+      setQueued(action);
+      return;
+    }
     const published =
       action === "publish" || (action === "save" && Boolean(entry?.published));
     if (
@@ -190,6 +239,14 @@ export function Editor({ entry, hosted, copies }: Props) {
     const payload = new FormData();
     payload.set("album", JSON.stringify(parsed.data));
     payload.set("intent", action);
+    if (swapped) payload.set("swapSides", "yes");
+    const ignored = new Set(dismissed);
+    for (const p of photos.existing) {
+      if (removed.includes(p.id))
+        ignored.add(artworkKey(p.role, entry?.artworkSources?.[p.id]));
+    }
+    for (const p of pictures) ignored.delete(artworkKey(p.key, p.archive));
+    for (const key of ignored) payload.append("dismissed", key);
     if (permission) payload.set("artworkPermission", "yes");
     if (entry) {
       payload.set("id", entry.id);
@@ -298,6 +355,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                     );
                   return;
                 }
+                setSwapped(Boolean(entry && backup.swapped));
                 setAlbum(backup.album);
                 setFile(backup.scanFile);
                 photos.restore(
@@ -305,6 +363,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                     (p) => p.key !== "Spine" && p.key !== "Pocket",
                   ),
                   backup.removed,
+                  backup.dismissed,
                 );
                 recovery.resume();
                 go(
@@ -348,7 +407,22 @@ export function Editor({ entry, hosted, copies }: Props) {
           : "New album";
   return (
     <main ref={main} tabIndex={-1} className={styles.shell}>
-      <fieldset disabled={busy} className="min-w-0">
+      {queued && (
+        <div className="my-4 border border-rule p-4 text-sm">
+          <p role="status">
+            {auto.message || "Preparing artwork…"} Saving when ready.
+          </p>
+          <div className="flex flex-wrap gap-x-5">
+            <Button variant="text" onClick={auto.stop}>
+              Skip remaining & save
+            </Button>
+            <Button variant="text" onClick={() => setQueued(undefined)}>
+              Keep editing
+            </Button>
+          </div>
+        </div>
+      )}
+      <fieldset disabled={busy || Boolean(queued)} className="min-w-0">
         <header className={styles.header}>
           <Button
             variant="text"
@@ -419,10 +493,22 @@ export function Editor({ entry, hosted, copies }: Props) {
               code={code}
               quick={!entry}
               another={!entry && recent.length > 0}
-              apply={(next, quick) => {
+              canChoosePackage={!entry && !pictures.length}
+              apply={(next, quick, fill) => {
+                auto.stop();
+                if (
+                  next.releaseId !== album.releaseId ||
+                  next.discs.length !== album.discs.length ||
+                  next.packaging !== album.packaging
+                ) {
+                  photos.setPictures((old) => old.filter((p) => !p.automatic));
+                  if (next.releaseId !== album.releaseId && album.releaseId)
+                    photos.setDismissed([]);
+                }
                 setAlbum(next);
                 go("Overview");
-                if (quick) void save("next", next);
+                if (fill) auto.start(next);
+                if (quick) setQueued("next");
               }}
               manual={(patch) => {
                 change(patch);
@@ -454,12 +540,18 @@ export function Editor({ entry, hosted, copies }: Props) {
                     album={album}
                     photos={photos}
                     go={go}
+                    auto={auto}
                     addNext={() => save("next")}
                   />
                 ) : screen === "Artwork" ? (
                   <>
+                    {!photos.processing && (
+                      <AutoArtwork album={album} photos={photos} auto={auto} />
+                    )}
                     {album.releaseId && (
                       <Archive
+                        key={album.releaseId}
+                        initialItems={auto.items}
                         release={album.releaseId}
                         saved={entry?.artworkSources}
                         roles={roles}
@@ -498,6 +590,9 @@ export function Editor({ entry, hosted, copies }: Props) {
                   </>
                 ) : visibility ? (
                   <div>
+                    {auto.loading && (
+                      <AutoArtwork album={album} photos={photos} auto={auto} />
+                    )}
                     {(!album.published || stagedArchive) && (
                       <>
                         <p>
@@ -518,7 +613,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                         )}
                         <Button
                           className="mt-5"
-                          disabled={imported && !permission}
+                          disabled={auto.loading || (imported && !permission)}
                           onClick={() =>
                             save(album.published ? "save" : "publish")
                           }
@@ -553,7 +648,9 @@ export function Editor({ entry, hosted, copies }: Props) {
                     find={() => go("Identify")}
                     photos={[
                       ...new Set([
-                        ...pictures.map((p) => p.key),
+                        ...pictures
+                          .filter((p) => !p.automatic)
+                          .map((p) => p.key),
                         ...photos.existing
                           .filter((p) => !removed.includes(p.id))
                           .map((p) => p.role),

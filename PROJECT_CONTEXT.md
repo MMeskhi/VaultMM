@@ -8,6 +8,8 @@ Follow the [next priorities and five-album checklist](ROADMAP.md#next-priorities
 
 The [album editor](src/app/admin/editor.tsx) combines the owner’s chosen overview (B) and quick cataloging (C). Add album starts with barcode, text search or manual entry. Review a result, then open the overview or save privately and scan the next CD. The owner verified the earlier [phone prototype](BARCODE_AUTOFILL.md) on more than ten barcoded releases and one CD without a barcode. The integrated flow has been checked in a local desktop browser at desktop and mobile widths with a separate PGlite catalog. The owner completed the integrated phone trial and flagged repeated artwork browsing and angled photos. The revised cropper still needs a physical phone check.
 
+Automatic release artwork is on by default when applying a specific edition. The [matcher](src/catalog/artwork-match.ts) ranks tagged images and checks disc numbering, panel labels and adjoining edges. The [editor](src/app/admin/auto-artwork.tsx) stages editable crops, offers panel swaps and fetches booklet pages on request. A gatefold label alone cannot distinguish a Digipak from a Digisleeve, so the owner controls packaging. Quick save waits for imports unless skipped. Explicit removals are remembered in private album JSON. Swapping a saved pair updates the roles without replacing the files. No database migration or paid service is required. Check placement and memory use with a large booklet on the owner’s iPhone.
+
 The [spine renderer](src/components/player/spine.ts) draws a package-sized strip in the browser for the 3D case and the flat, expandable previews in the editor and public album page. Colors come from the front cover, then the back, then a neutral fallback. The strip uses artist, title, format, disc count, label, catalog number and edition year or original year. Spine is no longer a photo slot. Existing spine files stay in storage and are excluded from the gallery and progress counts. No migration is needed.
 
 [Browser recovery](src/app/admin/recovery.ts) uses IndexedDB for unsaved fields, tracks, scan photo, staged files, crops and removals. The catalog shows resume links. Server drafts use the existing save route. Publishing is explicit. The optional MusicBrainz release ID in details and archive source IDs in private JSON use the existing columns. No migration is required. Save and scan next records recent album IDs in session storage. The standalone barcode labs remain separate from the catalog.
@@ -56,15 +58,15 @@ The selected packaging and disc count determine available photo slots. [Frame de
 
 When changing a package, check its slots, frame dimensions, printed mesh and opening motion together. The [frame tests](tests/photo-frame.test.mjs) cover the guide definitions and the [packaging tests](tests/packaging.test.mjs) compare them with the meshes. Geometry uses millimetres. [Structure](src/components/player/structure.ts) defines the shared contract.
 
-| Packaging         | Model                                          | Physical interaction                              |
-| ----------------- | ---------------------------------------------- | ------------------------------------------------- |
-| Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                         |
-| Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.    |
-| Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two wings with moulded trays.              |
+| Packaging         | Model                                          | Physical interaction                                                                                       |
+| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                                                                                  |
+| Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.                                                             |
+| Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two wings with moulded trays.                                                                       |
 | Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Full inside panels. One CD slides right, two slide out on opposite sides. Legacy Pocket scans stay stored. |
-| Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.    |
-| Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                       |
-| Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.             |
+| Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.                                                             |
+| Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                                                                                |
+| Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.                                                                      |
 
 Two-disc copies have separate seats. Larger sets use a selector and one seat. [Disc geometry](src/components/player/disc.ts) shares the reflective underside while each label stays independent. Visitors can lift, tilt, flip, spin, zoom and return the disc.
 

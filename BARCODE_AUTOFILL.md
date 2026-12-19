@@ -2,6 +2,14 @@
 
 **Status — Integrated in the owner editor.** See [Manage your collection](README.md#manage-your-collection). The earlier standalone phone prototype identified more than ten barcoded albums and one CD without a barcode on the owner’s iPhone 17. Some scans needed a close-up and rare MusicBrainz failures required a retry. The lab commands below run separate experiments with temporary data.
 
+## Automatic artwork in the owner editor
+
+After selecting one edition, confirm packaging and leave **Fill empty views with release artwork** enabled. The editor uses approved images from that release. It ranks plain covers ahead of versions with stickers or spines. Combined back and spine scans get a suggested crop. A single CD can use a unique Medium image. Multi-disc releases need unambiguous numbers. Matrix and standalone spine scans stay out of automatic selection.
+
+For a two-panel interior, explicit labels take priority. With exactly two plausible unlabelled panels, the browser compares the joining edges in both directions. If the seam is inconclusive it offers archive order for review. A three-panel Digipak needs an identified center before assigning a remaining pair. **Swap sides** reverses the pair. Unmatched scans stay in **Browse release artwork**.
+
+Booklet downloads start only on request. Unique page numbers determine order when all scans have them. Otherwise the archive sequence is preserved. New pages can be moved before saving. Check each scan, especially spreads, as one archive image can contain multiple printed pages.
+
 ## Standalone phone lab
 
 - **Search without barcode** accepts a catalog number, artist, title or record label. Add a release year to narrow the search. Try the number on the spine, disc or back first. Live searches found one CD for `PTPS60CD` and two CDs for Geese and Getting Killed.
