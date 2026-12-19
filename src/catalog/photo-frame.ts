@@ -6,7 +6,7 @@ type Packaging = AlbumInput["packaging"];
 export type PhotoFrame = {
   width: number;
   height: number;
-  shape: "rectangle" | "disc" | "pocket";
+  shape: "rectangle" | "disc";
   notch?: "left" | "right";
   hubX?: number;
   guide: string;
@@ -33,7 +33,7 @@ function surface(packaging: Packaging, role: string, pair: boolean): Size {
     case "Digipak":
       return panel;
     case "Digisleeve":
-      return role === "Pocket" ? [132, 57] : sleeve;
+      return sleeve;
     case "Cardboard sleeve":
       return role === "Insert" ? [124, 124] : sleeve;
     case "Box set":
@@ -60,8 +60,6 @@ const guides: Record<string, string> = {
     "Open the package, remove any disc and frame only the right panel.",
   "Center panel":
     "Unfold both wings and line up the center panel between its two folds.",
-  Pocket:
-    "Remove the disc. Fit the pocket flap to the frame with its notch at the top.",
   Insert: "Lay the loose insert flat and line up its four corners.",
   "Box interior":
     "Remove the contents and frame the floor of the box inside the rim.",
@@ -107,7 +105,7 @@ export function photoFrame(
   const frame: PhotoFrame = {
     width,
     height,
-    shape: role === "Pocket" ? "pocket" : "rectangle",
+    shape: "rectangle",
     guide: guides[role] ?? "Line up the edges of the artwork with the frame.",
   };
   if (packaging === "Box set" && role === "Front")

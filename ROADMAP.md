@@ -49,6 +49,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Keep release artwork open between crops, mark used images and support whole-image fit and four-corner correction.
 - [ ] Verify the updated cropper on iPhone and check hosted storage separately.
 - [ ] Add album deletion with recovery and photo reordering.
+- [x] Model full-height Digisleeve panels with side-loading discs and retire the separate Pocket photo.
 - [ ] Support custom panel counts, tray positions, pockets and additional photography.
 - [ ] Add portable export and restore for metadata, photographs and original artwork references.
 

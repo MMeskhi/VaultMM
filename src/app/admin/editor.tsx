@@ -236,7 +236,9 @@ export function Editor({ entry, hosted, copies }: Props) {
     );
   if (recovery.pending) {
     const backup = recovery.pending;
-    const oldSpine = backup.pictures.find((p) => p.key === "Spine");
+    const retired = backup.pictures.filter(
+      (p) => p.key === "Spine" || p.key === "Pocket",
+    );
     const conflict = backup.updated !== updated;
     return (
       <main className={styles.shell}>
@@ -250,17 +252,17 @@ export function Editor({ entry, hosted, copies }: Props) {
             {backup.album.artist || "Artist"} · {backup.pictures.length} new
             photos
           </p>
-          {oldSpine && (
-            <p className="mb-5">
-              Spines are generated automatically now. This older scan will be
+          {retired.map((photo) => (
+            <p key={photo.key} className="mb-5">
+              The {photo.key} slot has been retired. This older scan will be
               left out when you resume.{" "}
               <button
                 type="button"
                 className="underline"
                 onClick={() => {
                   const link = document.createElement("a");
-                  link.href = URL.createObjectURL(oldSpine.source);
-                  link.download = oldSpine.source.name;
+                  link.href = URL.createObjectURL(photo.source);
+                  link.download = photo.source.name;
                   link.click();
                   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
                 }}
@@ -268,7 +270,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                 Download original
               </button>
             </p>
-          )}
+          ))}
           {conflict && (
             <p className="mb-5">
               This album was updated elsewhere. Recover your changes as a
@@ -299,7 +301,9 @@ export function Editor({ entry, hosted, copies }: Props) {
                 setAlbum(backup.album);
                 setFile(backup.scanFile);
                 photos.restore(
-                  backup.pictures.filter((p) => p.key !== "Spine"),
+                  backup.pictures.filter(
+                    (p) => p.key !== "Spine" && p.key !== "Pocket",
+                  ),
                   backup.removed,
                 );
                 recovery.resume();

@@ -91,10 +91,9 @@ export function framePath(frame: PhotoFrame): string {
     return `${ring(w / 2, 1)} ${ring(7.5, 0)}`;
   }
   const arc = "a 13 13 0 0 0";
-  const top = shape === "pocket" ? `H ${w / 2 - 13} ${arc} 26 0` : "";
   const right = notch === "right" ? `V ${h / 2 - 13} ${arc} 0 26` : "";
   const left = notch === "left" ? `V ${h / 2 + 13} ${arc} 0 -26` : "";
-  return `M 0 0 ${top} H ${w} ${right} V ${h} H 0 ${left} Z`;
+  return `M 0 0 H ${w} ${right} V ${h} H 0 ${left} Z`;
 }
 
 function encode(canvas: HTMLCanvasElement, type: string, quality: number) {
@@ -143,8 +142,7 @@ export async function cropPhoto(
   if (!ctx) throw new Error("Couldn’t prepare the photo.");
   ctx.imageSmoothingQuality = "high";
   ctx.scale(output.width / frame.width, output.height / frame.height);
-  const alpha =
-    frame.shape === "disc" || frame.shape === "pocket" || Boolean(frame.notch);
+  const alpha = frame.shape === "disc" || Boolean(frame.notch);
   if (alpha) ctx.clip(new Path2D(framePath(frame)), "evenodd");
   if (!alpha || zoom < 1) {
     ctx.fillStyle = "white";

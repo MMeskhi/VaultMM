@@ -48,7 +48,7 @@ VaultMM generates the **spine** from the front cover’s colors and the album de
 | Jewel case        | Swing the clear lid to the left.                                                 |
 | Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray.      |
 | Digipak           | Unfold both wings to expose the centre panel and moulded trays.                  |
-| Digisleeve        | Open the gatefold and slide discs up from their paper pockets.                   |
+| Digisleeve        | Open the gatefold and slide the CD out to the right. Two discs slide out on opposite sides.                   |
 | Cardboard sleeve  | Slide the disc sideways through the notched edge. Two discs exit opposite edges. |
 | Box set           | Lift off the lid and set it beside the box.                                      |
 | Other             | Open a cloth-bound folio with an elastic strap.                                  |

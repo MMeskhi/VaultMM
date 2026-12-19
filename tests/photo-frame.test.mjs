@@ -34,12 +34,9 @@ test("larger sets use the single-tray layout and booklet pages default to square
   }
 });
 
-test("thumb notches match the pocket and the two sleeve openings", () => {
-  const pocket = photoFrame("Digisleeve", "Pocket", 1);
-  assert.deepEqual(
-    [pocket.shape, pocket.width, pocket.height],
-    ["pocket", 132, 57],
-  );
+test("only cardboard sleeves have thumb notches", () => {
+  assert.ok(!slots("Digisleeve", 1).includes("Pocket"));
+  assert.equal(photoFrame("Digisleeve", "Inside right", 1).shape, "rectangle");
   assert.equal(photoFrame("Cardboard sleeve", "Front", 1).notch, "right");
   assert.equal(photoFrame("Cardboard sleeve", "Back", 1).notch, "left");
   assert.equal(photoFrame("Cardboard sleeve", "Back", 2).notch, "right");

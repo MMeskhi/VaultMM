@@ -73,7 +73,7 @@ export function slots(packaging: AlbumInput["packaging"], discCount: number) {
     "Jewel case": ["Tray", "Inside cover"],
     "Double jewel case": ["Front tray", "Back tray", "Inside cover"],
     Digipak: ["Inside left", "Inside right", "Center panel"],
-    Digisleeve: ["Inside left", "Inside right", "Pocket"],
+    Digisleeve: ["Inside left", "Inside right"],
     "Cardboard sleeve": ["Insert"],
     "Box set": ["Box interior", "Insert"],
     Other: ["Interior"],

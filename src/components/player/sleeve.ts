@@ -13,8 +13,7 @@ const kraft = 0xb2a18c;
 function cutSheet(
   face: THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
   h: number,
-  notch: "left" | "right" | "top",
-  fullBleed = false,
+  notch: "left" | "right",
 ) {
   const x = width / 2;
   const y = h / 2;
@@ -24,7 +23,6 @@ function cutSheet(
   outline.lineTo(x, -y);
   if (notch === "right") outline.absarc(x, 0, r, -PI / 2, -1.5 * PI, true);
   outline.lineTo(x, y);
-  if (notch === "top") outline.absarc(0, y, r, 0, -PI, true);
   outline.lineTo(-x, y);
   if (notch === "left") outline.absarc(-x, 0, r, PI / 2, -PI / 2, true);
   outline.closePath();
@@ -36,16 +34,12 @@ function cutSheet(
   }).translate(0, 0, -board);
   const { position, uv } = sheet.attributes;
   for (let i = 0; i < position.count; i++) {
-    uv.setXY(
-      i,
-      (position.getX(i) + x) / width,
-      (position.getY(i) + y) / (fullBleed ? height : h),
-    );
+    uv.setXY(i, (position.getX(i) + x) / width, (position.getY(i) + y) / h);
   }
   const rim = new THREE.MeshStandardMaterial({ color: kraft });
   const cut = new THREE.Mesh(sheet, [face.material, rim]);
   cut.userData.role = face.userData.role;
-  if (!fullBleed) face.geometry.dispose();
+  face.geometry.dispose();
   return cut;
 }
 
@@ -83,50 +77,41 @@ function gatefold(options: Parts): Structure {
         ? "Booklet"
         : inside;
     const lining = print(options, role, width, height);
-    lining.position.z = -2.48;
+    const pocket = panel === right || options.pair;
+    lining.position.z = pocket ? -0.13 : -2.48;
     panel.add(cover, lining);
-    if (panel === left && !options.pair) {
-      stock.assemble();
-      continue;
+    if (pocket) {
+      // The full interior print forms the pocket. Glue three edges and
+      // leave the outer edge open for the 1.2 mm disc.
+      stock.block(kraft, 0, 0, -0.475, width, height, board);
+      for (const side of [-1, 1])
+        stock.block(kraft, 0, side * (height / 2 - 1.5), -1.65, width, 3, 1.7);
+      const inner = (panel === right ? -1 : 1) * (width / 2 - 1.5);
+      stock.block(kraft, inner, 0, -1.65, 3, height - 6, 1.7);
     }
-
-    // Use the lower strip of the interior print when the flap has no scan.
-    const h = 57;
-    const y = (h - height) / 2;
-    const scanned = options.maps.has("Pocket");
-    const paper = scanned ? print(options, "Pocket", width, h) : lining.clone();
-    if (!scanned && !options.maps.has(role)) {
-      paper.material = new THREE.MeshPhongMaterial({
-        color: 0x332f2b,
-        specular: 0x151515,
-      });
-    }
-    const flap = cutSheet(paper, h, "top", !scanned);
-    flap.position.set(0, y, -0.13);
-    panel.add(flap);
-    for (const side of [-1, 1]) {
-      stock.block(kraft, side * (width / 2 - 1.4), y, -1.63, 2.8, h, 1.72);
-    }
-    stock.block(kraft, 0, -height / 2 + 1, -1.63, width, 2, 1.72);
     stock.assemble();
   }
 
-  const seats = (options.pair ? [left, right] : [right]).map((panel) =>
-    seat(panel, 0, 0, -1.63),
-  );
+  const sides = options.pair ? [-1, 1] : [1];
+  const seats = sides.map((side) => seat(side < 0 ? left : right, 0, 0, -1.65));
+  const revealDistance = width / 2 + 2;
   return {
     root,
     seats,
-    width: 330,
-    slide: seats.map(() => new THREE.Vector3(0, 52, 0)),
+    width: options.pair ? 460 : 396,
+    slide: sides.map((side) => new THREE.Vector3(side * 64, 0, 0)),
     pose(open, hover) {
       // Two real folds share the angle, keeping the printed spine rigid.
       spine.rotation.y = hinge.rotation.y =
         ((1 - open) * (PI - 0.035 * hover)) / 2;
-      spread.position.x = THREE.MathUtils.lerp(-width / 2, binding / 2, open);
-      const reveal = THREE.MathUtils.smoothstep(open, 0.53, 1);
-      spread.position.y = -4 * reveal;
-      for (const disc of seats) disc.position.y = 13 * reveal;
+      const distance =
+        revealDistance * THREE.MathUtils.smoothstep(open, 0.53, 1);
+      spread.position.x =
+        THREE.MathUtils.lerp(-width / 2, binding / 2, open) -
+        (options.pair ? 0 : distance / 2);
+      seats.forEach((disc, i) => {
+        disc.position.x = sides[i] * distance;
+      });
     },
   };
 }

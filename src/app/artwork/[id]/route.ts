@@ -25,7 +25,9 @@ export async function GET(
     .innerJoin(albums, eq(photos.albumId, albums.id))
     .where(eq(photos.id, id));
   if (!row) notFound();
-  if (!row.published || row.role === "Spine") {
+  const visible =
+    row.published && row.role !== "Spine" && row.role !== "Pocket";
+  if (!visible) {
     if (!new URL(request.url).searchParams.has("preview")) notFound();
     if (!(await isOwner())) notFound();
   }
@@ -49,10 +51,7 @@ export async function GET(
     return new Response(new Uint8Array(texture), {
       headers: {
         "Content-Type": "image/webp",
-        "Cache-Control":
-          row.published && row.role !== "Spine"
-            ? "private, max-age=300"
-            : "private, no-store",
+        "Cache-Control": visible ? "private, max-age=300" : "private, no-store",
       },
     });
   }

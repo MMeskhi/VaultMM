@@ -105,8 +105,24 @@ for (const packaging of packages) {
         assert.ok(position(art.get("Inside left")).x < middle - 120);
         assert.ok(position(art.get("Inside right")).x > middle + 120);
       }
-      if (packaging === "Digisleeve")
-        assert.ok(slide.every((offset) => offset.y > 40));
+      if (packaging === "Digisleeve") {
+        for (const [i, disc] of seats.entries()) {
+          const side = i === count - 1 ? 1 : -1;
+          const panel = art.get(side === 1 ? "Inside right" : "Inside left");
+          const edge = side * (position(disc).x - position(panel).x) - 66;
+          assert.ok(Math.abs(edge) < 5 && position(disc).y === 0);
+          assert.ok(slide[i].x * side + edge > 60 && slide[i].y === 0);
+          const hidden = disc.localToWorld(new Vector3(-side * 30, 0, 100));
+          const ray = new Raycaster(hidden, new Vector3(0, 0, -1), 0, 100);
+          assert.equal(ray.intersectObject(root)[0]?.object, panel);
+          const exit = disc.localToWorld(new Vector3(-side * 59, 0, 0));
+          assert.equal(
+            new Raycaster(exit, new Vector3(side, 0, 0)).intersectObject(root)
+              .length,
+            0,
+          );
+        }
+      }
       if (packaging === "Cardboard sleeve")
         assert.ok(
           slide.every((offset) => Math.abs(offset.x) > 35) &&
@@ -117,7 +133,13 @@ for (const packaging of packages) {
         assert.ok(direction(seat).z > 0.99);
         // A ray through the label, away from the hub, must reach the disc
         // before hitting a cover, pocket or swinging tray.
-        const target = seat.localToWorld(new Vector3(0, 30, 0.6));
+        const target = seat.localToWorld(
+          new Vector3(
+            packaging === "Digisleeve" ? Math.sign(slide[i].x) * 30 : 0,
+            30,
+            0.6,
+          ),
+        );
         target.z += 200;
         const ray = new Raycaster(target, new Vector3(0, 0, -1), 0, 200);
         assert.equal(

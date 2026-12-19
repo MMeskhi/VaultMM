@@ -74,13 +74,13 @@ export async function getAlbum(id: string, includeDrafts = false) {
     .where(eq(photos.albumId, id))
     .orderBy(photos.position);
   const { personal, details, ...base } = row;
-  // Older copies may still have a saved spine. Preserve those records while
+  // Older copies may still have a saved spine or pocket flap. Preserve those records while
   // keeping the generated print separate from the list of photographs.
   return {
     ...base,
     ...details,
     ...(includeDrafts ? personal : {}),
-    artwork: artwork.filter((p) => p.role !== "Spine"),
+    artwork: artwork.filter((p) => p.role !== "Spine" && p.role !== "Pocket"),
   };
 }
 export type Entry = NonNullable<Awaited<ReturnType<typeof getAlbum>>>;

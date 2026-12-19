@@ -61,7 +61,7 @@ When changing a package, check its slots, frame dimensions, printed mesh and ope
 | Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                         |
 | Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.    |
 | Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two wings with moulded trays.              |
-| Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Open the gatefold and slide discs out of pockets. |
+| Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Full inside panels. One CD slides right, two slide out on opposite sides. Legacy Pocket scans stay stored. |
 | Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.    |
 | Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                       |
 | Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.             |
