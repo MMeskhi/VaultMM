@@ -16,6 +16,8 @@ Automatic release artwork is on by default when applying a specific edition. The
 
 The [spine renderer](src/components/player/spine.ts) draws a package-sized strip in the browser for the 3D case and the flat, expandable previews in the editor and public album page. Colors come from the front cover, then the back, then a neutral fallback. The strip uses artist, title, format, disc count, label, catalog number and edition year or original year. Spine is no longer a photo slot. Existing spine files stay in storage and are excluded from the gallery and progress counts. No migration is needed.
 
+**Permanent deletion** is available from [My albums](src/app/admin/catalog-list.tsx). The owner can select up to 50 drafts or published copies and confirm the list. The [delete route](src/app/admin/delete/route.ts) checks origin and owner. A [single transaction](src/db/delete-albums.ts) checks every edit timestamp, cascades local photo bytes and detaches hosted keys with role `deleting`. The app clears matching recovery data in the current browser and removes R2 files in batches. **Retry cleanup** handles interrupted file removal. Only `pending` uploads can be attached during save. No migration is needed.
+
 [Browser recovery](src/app/admin/recovery.ts) uses IndexedDB for unsaved fields, tracks, scan photo, staged files, crops and removals. The catalog shows resume links. Server drafts use the existing save route. Publishing is explicit. The optional MusicBrainz release ID in details and archive source IDs in private JSON use the existing columns. No migration is required. Save and scan next records recent album IDs in session storage. The standalone barcode labs remain separate from the catalog.
 
 The homepage and About dialog share a manually set count of **27 physical CDs** in `src/app/(public)/page.tsx`. The gallery counts **published album entries**. An entry represents one owned edition and may contain several discs. A partially cataloged shelf, drafts and multi-disc sets all affect these numbers differently.
@@ -86,6 +88,6 @@ Use the [verification commands](README.md#verification) after changes. For inter
 
 ## Open possibilities
 
-See [ROADMAP.md](ROADMAP.md) for the backlog. Candidates include album recovery, photo reordering, custom tray stacks, a spine shelf, search, collection statistics and movies. Page transitions were an exploratory idea. Direct Three.js and canvas color sampling already handle the viewer and tint.
+See [ROADMAP.md](ROADMAP.md) for the backlog. Candidates include optional trash and restore, photo reordering, custom tray stacks, a spine shelf, search, collection statistics and movies. Page transitions were an exploratory idea. Direct Three.js and canvas color sampling already handle the viewer and tint.
 
 When a milestone changes the architecture, workflow or open questions, refresh the relevant sections here and the roadmap in the same change. Keep this file short enough to read at the start of a new chat.

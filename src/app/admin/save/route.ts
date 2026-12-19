@@ -214,7 +214,13 @@ export async function POST(request: Request) {
         const attached = await tx
           .update(photos)
           .set({ albumId, role: upload.role, position: last + index + 1 })
-          .where(and(eq(photos.id, upload.pending), isNull(photos.albumId)))
+          .where(
+            and(
+              eq(photos.id, upload.pending),
+              eq(photos.role, "pending"),
+              isNull(photos.albumId),
+            ),
+          )
           .returning({ id: photos.id });
         if (!attached.length)
           throw new Error("Photo has already been used or expired.");

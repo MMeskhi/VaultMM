@@ -285,6 +285,32 @@ export function useRecovery(key: string, snapshot: Snapshot, dirty: boolean) {
 }
 
 const sessionKey = "vaultmm-session";
+export async function forgetCopies(hosted: boolean, ids: string[]) {
+  try {
+    const recent: string[] = JSON.parse(
+      sessionStorage.getItem(sessionKey) ?? "[]",
+    );
+    sessionStorage.setItem(
+      sessionKey,
+      JSON.stringify(recent.filter((id) => !ids.includes(id))),
+    );
+  } catch {
+    // Session storage can be disabled independently of IndexedDB.
+  }
+  const db = await open();
+  try {
+    await transaction(db, "readwrite", (draft, media) => {
+      for (const id of ids) {
+        const key = (hosted ? "owner:" : "local:") + id;
+        draft.delete(key);
+        media.delete(key);
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export function useSession() {
   const [ids, setIds] = useState<string[]>([]);
   useEffect(() => {

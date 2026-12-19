@@ -95,6 +95,7 @@ export async function ownedCopies() {
       artist: albums.artist,
       title: albums.title,
       published: albums.published,
+      updated: albums.updated,
       barcode: sql<string | null>`${albums.details}->>'barcode'`,
       catalogNumber: sql<string | null>`${albums.details}->>'catalogNumber'`,
       country: sql<string | null>`${albums.details}->>'country'`,

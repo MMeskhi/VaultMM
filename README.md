@@ -29,6 +29,8 @@ For a specific edition, check **Case or sleeve** before applying the details. Le
 
 The overview lets you edit sections in any order. Check **Packaging** before choosing artwork. Select **Tracklist** to edit individual tracks, press Enter to advance, or paste one track per line into an empty title. A trailing duration such as `4:22` is optional. **Review & notes** keeps private details separate from the public review.
 
+To remove test entries, open **My albums**, tap **Select**, choose up to 50 copies and tap **Delete…**. Check the edition, last edit and publication status before choosing **Delete permanently**. This removes each selected copy, its stored photos and notes, and its unfinished edits in this browser. You can’t undo it. If file removal is interrupted, choose **Retry cleanup** in **My albums**. Your original camera photos are unaffected.
+
 **Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.
 
 Unsaved edits and accepted photo crops are backed up in this browser when storage is available. Open the catalog on the same device and browser to resume. Saving or discarding clears the backup. Use a private draft for durable storage across devices. Keep your original photos separately. Changing packaging preserves saved photos until you remove them. Uploads are oriented and converted to WebP up to 2400 pixels.
