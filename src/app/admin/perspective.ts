@@ -77,7 +77,7 @@ export function resample(source: Pixels, output: Pixels, corners: Quad) {
 }
 
 export type Original = HTMLImageElement | HTMLCanvasElement;
-function readPixels(source: Original, maxSide: number) {
+export function readPixels(source: Original, maxSide: number) {
   const w = "naturalWidth" in source ? source.naturalWidth : source.width;
   const h = "naturalHeight" in source ? source.naturalHeight : source.height;
   const scale = Math.min(1, maxSide / Math.max(w, h));

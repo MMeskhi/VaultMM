@@ -1,7 +1,8 @@
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { PhotoFrame } from "@/catalog/photo-frame";
 import { Button } from "@/components/ui/button";
+import { framingHint, qualityHints } from "./capture";
 import { CornerEditor } from "./corners";
 import { type Crop, cropPhoto, fitZoom, MAX_ZOOM, scaleFor } from "./crop";
 import {
@@ -9,6 +10,7 @@ import {
   detect,
   type Original,
   type Quad,
+  readPixels,
   rectify,
 } from "./perspective";
 import { PhotoGuide } from "./photo-guide";
@@ -29,6 +31,8 @@ type Props = {
   file?: File;
   previous?: FramedPhoto;
   archive?: boolean;
+  sharedCamera?: RefObject<MediaStream | null>;
+  onSkip?: () => void;
   page?: string;
   more: boolean;
   onUse: (photo: FramedPhoto) => void;
@@ -66,6 +70,8 @@ export function PhotoStudio({
   previous,
   archive,
   page,
+  sharedCamera,
+  onSkip,
   more,
   onUse,
   onCancel,
@@ -84,6 +90,7 @@ export function PhotoStudio({
   const [keepRatio, setKeepRatio] = useState(previous?.keepRatio ?? false);
   const [editing, setEditing] = useState<Quad>();
   const [correction, setCorrection] = useState<Correction>();
+  const [hints, setHints] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const start = previous
     ? { ...previous.crop, allowFit: true }
@@ -160,16 +167,18 @@ export function PhotoStudio({
     if (!element) return;
     let disposed = false;
     let stream: MediaStream | undefined;
-    function stop() {
+    function stop(keep = false) {
       if (!stream) return;
       for (const track of stream.getTracks()) {
         track.removeEventListener("ended", unavailable);
-        track.stop();
+        if (!keep) track.stop();
       }
       if (element?.srcObject === stream) {
         element.pause();
         element.srcObject = null;
       }
+      if (!keep && sharedCamera?.current === stream)
+        sharedCamera.current = null;
       stream = undefined;
     }
     function unavailable() {
@@ -184,15 +193,18 @@ export function PhotoStudio({
       if (!navigator.mediaDevices?.getUserMedia || !element)
         return unavailable();
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 3840 },
-            height: { ideal: 2160 },
-          },
-        });
+        stream = sharedCamera?.current?.active
+          ? sharedCamera.current
+          : await navigator.mediaDevices.getUserMedia({
+              audio: false,
+              video: {
+                facingMode: { ideal: "environment" },
+                width: { ideal: 3840 },
+                height: { ideal: 2160 },
+              },
+            });
         if (disposed) return stop();
+        if (sharedCamera) sharedCamera.current = stream;
         element.srcObject = stream;
         stream
           .getVideoTracks()[0]
@@ -207,9 +219,9 @@ export function PhotoStudio({
     });
     return () => {
       disposed = true;
-      stop();
+      stop(!!sharedCamera && sharedCamera.current === stream);
     };
-  }, [camera, source, video]);
+  }, [camera, source, video, sharedCamera]);
 
   function reset(next: Crop) {
     setQuarter(next.rotation);
@@ -243,6 +255,13 @@ export function PhotoStudio({
     setQuarter(turn);
     crop.current = selection;
     setSize(rawSize(pixels));
+    if (onSkip) {
+      try {
+        setHints(qualityHints(readPixels(pixels, 320)));
+      } catch {
+        setHints([]);
+      }
+    }
     try {
       if (restoring) {
         if (restoring.correction) applyCorners(restoring.correction, selection);
@@ -321,6 +340,7 @@ export function PhotoStudio({
   }
   function load(next?: File) {
     raw.current = null;
+    setHints([]);
     setEditing(undefined);
     setCorrection(undefined);
     setNotice("");
@@ -344,6 +364,10 @@ export function PhotoStudio({
           : { width, height },
       );
   }
+  const framing =
+    onSkip && !editing && !camera && ready && frame.shape === "rectangle"
+      ? framingHint(correction?.corners)
+      : "";
   async function confirm() {
     if (!ready || busy) return;
     setBusy(true);
@@ -425,10 +449,14 @@ export function PhotoStudio({
           onClick={editing ? () => setEditing(undefined) : onCancel}
           disabled={busy}
         >
-          Cancel
+          {editing || !onSkip
+            ? "Cancel"
+            : camera
+              ? "Finish"
+              : "Discard & finish"}
         </Button>
       </header>
-      <p className="px-5 pb-4 text-sm">
+      <p className="px-5 pb-3 text-sm">
         {editing
           ? "Drag each dot to a corner of the print. Check the magnifier for fine adjustments."
           : correction
@@ -437,6 +465,15 @@ export function PhotoStudio({
               ? "Keep all four corners visible, with a little space around the edges."
               : frame.guide}
       </p>
+      {onSkip &&
+        !editing &&
+        !camera &&
+        ready &&
+        (hints.length > 0 || framing) && (
+          <p role="status" className="px-5 pb-2 text-xs text-focus">
+            {hints.join(" ")} {framing}
+          </p>
+        )}
       <div
         className={styles.stage}
         ref={stage}
@@ -711,6 +748,11 @@ export function PhotoStudio({
                 e.target.value = "";
               }}
             />
+            {onSkip && (
+              <Button variant="text" disabled={busy} onClick={onSkip}>
+                {camera ? "Skip" : "Skip view"}
+              </Button>
+            )}
             {!file && !camera ? (
               <Button
                 variant="text"
@@ -738,7 +780,9 @@ export function PhotoStudio({
                     ? "Capture"
                     : more
                       ? "Use & next"
-                      : "Use photo"}
+                      : onSkip
+                        ? "Use & review"
+                        : "Use photo"}
               </Button>
             ) : (
               camera && (

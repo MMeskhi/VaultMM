@@ -2,6 +2,10 @@
 
 **Status — Integrated in the owner editor.** See [Manage your collection](README.md#manage-your-collection). The earlier standalone phone prototype identified more than ten barcoded albums and one CD without a barcode on the owner’s iPhone 17. Some scans needed a close-up and rare MusicBrainz failures required a retry. The lab commands below run separate experiments with temporary data.
 
+## Choosing an edition
+
+**Match my copy** compares normalized barcodes, catalog numbers from all imprints, and known packaging. Ties remain unranked. The editor selects a matching label and catalog number when available. A generic gatefold designation cannot establish the exact packaging. Image counts include booklet scans. Coverage uses the archive labels and the model’s actual slots, with an estimate for unknown packages. An image may still be unsuitable after inspection. Only the selected edition supplies automatic images. Other editions are available for manual selection with a warning and separate provenance.
+
 ## Automatic artwork in the owner editor
 
 After selecting one edition, confirm packaging and leave **Fill empty views with release artwork** enabled. The editor uses approved images from that release. It ranks plain covers ahead of versions with stickers or spines. Combined back and spine scans get a suggested crop. A single CD can use a unique Medium image. Multi-disc releases need unambiguous numbers. Matrix and standalone spine scans stay out of automatic selection.

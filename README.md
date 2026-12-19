@@ -21,6 +21,8 @@ Open [localhost:3000](http://localhost:3000) or the address printed by Next.js. 
 
 Open [Admin](http://127.0.0.1:3000/admin) and select **Add album**. Scan a barcode, choose a photo, type the digits, or use **Search without a barcode**. **Enter manually** works without a lookup. Review the match and choose **Use these details** to fill empty fields. An artist and title are enough to save a copy. A duplicate warning lets you compare another entry without preventing a second copy.
 
+When there are several editions, compare the thumbnails and scan coverage. **Match my copy** accepts the number printed on the spine or disc and your packaging. A unique closest match appears first. A tick indicates likely coverage based on the image labels. Open **Browse release artwork** and use **Artwork from** or **Find other editions** to borrow an individual scan. Verify that it matches your copy before framing it. Borrowing keeps your chosen edition and tracklist.
+
 For a specific edition, check **Case or sleeve** before applying the details. Leave **Fill empty views with release artwork** checked to prepare matching artwork in the background. Tap any thumbnail to crop, replace or discard it. Check the inside panels together and use **Swap sides** if needed. **Preview** shows the result on the 3D package. Saved photos and photos you added yourself take priority. You can still browse alternatives manually.
 
 **Add booklet** imports the available pages in one batch. Check their order in **Booklet** and move new pages earlier or later before saving. Pages keep their original proportions. **Save draft & scan next** waits for pending artwork, or choose **Skip remaining & save** to keep what has loaded. If a download fails, use **Retry artwork** or save without it. Review imported scans and confirm permission before publishing.
@@ -38,6 +40,8 @@ Without hosted credentials, editing is available only on the local development s
 ## Handling an album
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
+
+**Guided capture** on the overview or in Artwork walks through empty views. Keep the corners visible, tap **Capture**, then check the crop and any blur, glare or framing hints. Use **Retake**, **Skip** or **Use & next**. The camera stays available between views. **Finish** keeps accepted shots and closes the camera. Review thumbnails together and tap one to replace it. Add booklet pages separately. If live camera access is unavailable, use **Choose file** or **Use device camera**.
 
 In **Artwork**, select a surface and use **Take photo** or **Choose file**. For a cover or booklet page, leave all four corners visible against a contrasting surface. The editor looks for straight edges locally and corrects clear perspective distortion after capture. **Adjust corners** lets you refine the result, and **Undo correction** brings back the original. If the outline is missed, select **Fix perspective**, drag the dots onto the print or try **Find edges**, then **Apply corners**. Arrow keys move a focused dot.
 

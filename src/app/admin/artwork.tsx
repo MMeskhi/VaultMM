@@ -2,6 +2,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { Art } from "@/catalog/artwork-match";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
+import { sameAlbum } from "@/catalog/edition";
+import type { Release } from "@/catalog/editor";
 import { Button } from "@/components/ui/button";
 import styles from "./editor.module.css";
 import type { Source, usePhotos } from "./photos";
@@ -60,20 +62,62 @@ export function BackLookup({
 }
 
 export function Archive({
-  release,
+  release: primary,
+  album,
+  alternatives,
   initialItems,
   saved,
   roles,
   photos,
 }: {
   release: string;
+  album: Pick<Release, "artist" | "title">;
+  alternatives: Release[];
   initialItems?: Art[];
   saved?: Record<string, Source>;
   roles: string[];
   photos: Photos;
 }) {
+  const [release, setRelease] = useState(primary);
+  const [others, setOthers] = useState(alternatives);
+  const [searching, setSearching] = useState(false);
+  const [searchNote, setSearchNote] = useState("");
+  const search = useRef<AbortController | null>(null);
+  useEffect(() => () => search.current?.abort(), []);
+  async function findOthers() {
+    const active = new AbortController();
+    search.current = active;
+    setSearching(true);
+    setSearchNote("");
+    try {
+      const response = await fetch("/admin/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: { artist: album.artist, title: album.title },
+        }),
+        signal: active.signal,
+      });
+      if (!response.ok) throw Error();
+      const data: { releases: Release[] } = await response.json();
+      const options = data.releases.filter(
+        (r) => r.id && r.id !== primary && sameAlbum(album, r),
+      );
+      if (active.signal.aborted) return;
+      const combined = new Map([...others, ...options].map((r) => [r.id, r]));
+      setOthers([...combined.values()]);
+      setSearchNote(
+        combined.size === others.length ? "No additional editions found." : "",
+      );
+    } catch {
+      if (!active.signal.aborted)
+        setSearchNote("Couldn’t check other editions. Try again.");
+    } finally {
+      if (!active.signal.aborted) setSearching(false);
+    }
+  }
   const [loaded, setItems] = useState<Art[]>();
-  const items = loaded ?? initialItems;
+  const items = loaded ?? (release === primary ? initialItems : undefined);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +126,7 @@ export function Archive({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const base = `/admin/archive?release=${release}`;
-  async function load(image?: Art) {
+  async function load(image?: Art, from = release) {
     controller.current?.abort();
     const active = new AbortController();
     controller.current = active;
@@ -90,12 +134,17 @@ export function Archive({
     setLoading(true);
     setOpen(true);
     try {
-      const response = await fetch(base + (image ? `&image=${image.id}` : ""), {
-        signal: active.signal,
-      });
+      const response = await fetch(
+        `/admin/archive?release=${from}${image ? `&image=${image.id}` : ""}`,
+        {
+          signal: active.signal,
+        },
+      );
       if (!response.ok) throw new Error();
-      if (!image) setItems(await response.json());
-      else {
+      if (!image) {
+        const list = await response.json();
+        if (!active.signal.aborted) setItems(list);
+      } else {
         const blob = await response.blob();
         if (active.signal.aborted) return;
         photos.select(role);
@@ -146,6 +195,62 @@ export function Archive({
       </Button>
       {open && (
         <div className="pb-5">
+          {others.length > 0 && (
+            <label className="block text-sm">
+              Artwork from
+              <select
+                className={styles.input}
+                value={release}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  controller.current?.abort();
+                  setRelease(next);
+                  setChosen(undefined);
+                  setItems(undefined);
+                  setError("");
+                  setLoading(false);
+                  if (next !== primary || !initialItems)
+                    void load(undefined, next);
+                }}
+              >
+                <option value={primary}>My edition</option>
+                {others.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {[
+                      r.date,
+                      r.markets.join(", "),
+                      r.packaging,
+                      r.labels.join(" / "),
+                      r.note,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || r.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Button
+            variant="text"
+            disabled={searching || !album.artist || !album.title}
+            onClick={findOthers}
+          >
+            {searching ? "Looking for editions…" : "Find other editions"}
+          </Button>
+          {searchNote && (
+            <p role="status" className="mb-2 text-xs text-muted">
+              {searchNote}
+            </p>
+          )}
+          {release !== primary && (
+            <p
+              className="mb-3 border-l-2 border-signal bg-signal/10 p-3 text-sm"
+              role="status"
+            >
+              Different edition. Check the artwork, barcode and tracklist
+              against your copy. Only the image will be added.
+            </p>
+          )}
           <p className="mb-3 text-xs text-muted">
             Cover Art Archive · Check each image against your copy. Only publish
             artwork you have permission to share.
@@ -222,7 +327,9 @@ export function Archive({
                 disabled={loading || !choices.includes(role)}
                 onClick={() => load(chosen)}
               >
-                Frame image →
+                {release === primary
+                  ? "Frame image →"
+                  : "Frame from other edition →"}
               </Button>
             </div>
           )}

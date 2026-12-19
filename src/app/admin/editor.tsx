@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { type AlbumInput, albumInput, slots } from "@/catalog/album";
-import { initialAlbum } from "@/catalog/editor";
+import { initialAlbum, type Release } from "@/catalog/editor";
 import type { Copy } from "@/components/player/model";
 import { spineDetails } from "@/components/player/spine";
 import { Viewer } from "@/components/player/viewer";
@@ -25,6 +25,7 @@ type Props = { entry?: Entry; hosted: boolean; copies: OwnedCopy[] };
 
 export function Editor({ entry, hosted, copies }: Props) {
   const [initial] = useState(() => initialAlbum(entry));
+  const [alternatives, setAlternatives] = useState<Release[]>([]);
   const [album, setAlbum] = useState(initial);
   const [screen, setScreen] = useState<Screen>(entry ? "Overview" : "Identify");
   const [scanFile, setFile] = useState<File>();
@@ -494,7 +495,8 @@ export function Editor({ entry, hosted, copies }: Props) {
               quick={!entry}
               another={!entry && recent.length > 0}
               canChoosePackage={!entry && !pictures.length}
-              apply={(next, quick, fill) => {
+              apply={(next, quick, fill, otherEditions) => {
+                setAlternatives(otherEditions);
                 auto.stop();
                 if (
                   next.releaseId !== album.releaseId ||
@@ -548,9 +550,11 @@ export function Editor({ entry, hosted, copies }: Props) {
                     {!photos.processing && (
                       <AutoArtwork album={album} photos={photos} auto={auto} />
                     )}
-                    {album.releaseId && (
+                    {album.releaseId && !photos.session?.guide && (
                       <Archive
                         key={album.releaseId}
+                        album={album}
+                        alternatives={alternatives}
                         initialItems={auto.items}
                         release={album.releaseId}
                         saved={entry?.artworkSources}
@@ -582,6 +586,10 @@ export function Editor({ entry, hosted, copies }: Props) {
                       />
                     )}
                     <Photos
+                      onReview={() => go("Overview")}
+                      allowGuide={!auto.loading}
+                      release={album.releaseId}
+                      saved={entry?.artworkSources}
                       roles={roles}
                       packaging={album.packaging}
                       count={album.discs.length}

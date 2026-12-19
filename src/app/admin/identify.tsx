@@ -1,8 +1,15 @@
+import Image from "next/image";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type AlbumInput, packages } from "@/catalog/album";
-import type { Art } from "@/catalog/artwork-match";
+import { type AlbumInput, packages, slots } from "@/catalog/album";
+import { type Art, artworkCoverage } from "@/catalog/artwork-match";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { commonRelease } from "@/catalog/compare-releases.mjs";
+import {
+  closestEdition,
+  knownPackage,
+  matchingImprint,
+  sameAlbum,
+} from "@/catalog/edition";
 import {
   duration,
   type Query,
@@ -39,7 +46,12 @@ type Props = {
   copies: OwnedCopy[];
   file?: File;
   setFile: (file: File) => void;
-  apply: (album: AlbumInput, quick: boolean, auto: boolean) => void;
+  apply: (
+    album: AlbumInput,
+    quick: boolean,
+    auto: boolean,
+    alternatives: Release[],
+  ) => void;
   canChoosePackage: boolean;
   manual: (patch: Partial<AlbumInput>) => void;
   quick: boolean;
@@ -61,15 +73,19 @@ function description(r: Release) {
     .join(" · ");
 }
 
-type ArtworkCount = { total: number; booklet: number };
+type ArtworkCount = Art[];
 
 function Edition({
   release,
   counts,
+  match,
+  layout,
   choose,
 }: {
   release: Release;
   counts: Map<string, ArtworkCount>;
+  match?: string[];
+  layout: AlbumInput["packaging"] | "";
   choose: () => void;
 }) {
   const { id } = release;
@@ -91,13 +107,10 @@ function Edition({
         });
         if (!response.ok) throw Error("Artwork unavailable");
         const images: Art[] = await response.json();
-        const result = {
-          total: images.length,
-          booklet: images.filter((a) => a.types?.includes("Booklet")).length,
-        };
+        if (!Array.isArray(images)) throw Error("Invalid artwork list");
         if (signal.aborted) return;
-        counts.set(key, result);
-        setCount(result);
+        counts.set(key, images);
+        setCount(images);
       } catch {
         if (!signal.aborted) setCount(null);
       }
@@ -117,6 +130,19 @@ function Edition({
       controller.abort();
     };
   }, [id, count, counts]);
+  const gatefold = release.packaging.toLowerCase() === "gatefold cover";
+  const pack =
+    knownPackage(release.packaging) ||
+    (!gatefold || layout === "Digipak" || layout === "Digisleeve"
+      ? layout
+      : "");
+  const info =
+    count &&
+    artworkCoverage(
+      count,
+      slots(pack || "Digisleeve", release.discs.length || 1),
+    );
+  const [failedCover, setFailedCover] = useState(false);
   return (
     <div ref={row} className="border-t border-rule">
       <button
@@ -124,36 +150,68 @@ function Edition({
         className="block w-full py-4 text-left hover:text-focus"
         onClick={choose}
       >
-        <strong>
-          {release.title} — {release.artist} →
-        </strong>
-        <p className="my-1 text-sm">{release.labels.join(" / ")}</p>
-        <p className="text-sm text-muted">{description(release)}</p>
+        {match && (
+          <span className="mb-2 block text-sm font-medium text-focus">
+            Closest match · {match.join(", ")}
+          </span>
+        )}
+        <span className="flex items-start gap-3">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-rule bg-black/5 text-xs text-muted">
+            {info?.cover && !failedCover ? (
+              <Image
+                unoptimized
+                width={64}
+                height={64}
+                alt=""
+                className="size-full object-contain"
+                onError={() => setFailedCover(true)}
+                src={`/admin/archive?release=${id}&image=${info.cover}&thumb`}
+              />
+            ) : (
+              <span aria-hidden="true">CD</span>
+            )}
+          </span>
+          <span className="min-w-0 wrap-anywhere">
+            <strong>
+              {release.title} — {release.artist} →
+            </strong>
+            <span className="my-1 block text-sm">
+              {release.labels.join(" / ")}
+            </span>
+            <span className="block text-sm text-muted">
+              {description(release)}
+            </span>
+          </span>
+        </span>
         {id && (
-          <span className="mt-2 flex items-center gap-1.5 text-sm tabular-nums">
-            <svg
-              aria-hidden="true"
-              width="16"
-              height="16"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-            >
-              <rect x="2" y="3" width="16" height="14" rx="2" />
-              <circle cx="7" cy="7.5" r="1.25" />
-              <path d="m2 15 4-4 3 3 5-6 4 5" />
-            </svg>
-            {count ? (
+          <span className="mt-3 block text-sm tabular-nums">
+            {info && count ? (
               <>
                 <span className="font-medium">
-                  {count.total} {count.total === 1 ? "image" : "images"}
+                  {count.length} {count.length === 1 ? "image" : "images"}
                 </span>
-                {count.booklet > 0 && (
+                {info.booklet > 0 && (
                   <span className="text-muted">
-                    · {count.booklet} in booklet
+                    {" "}
+                    · {info.booklet} in booklet
                   </span>
                 )}
+                {info.complete && pack && (
+                  <span className="ml-2 text-xs font-medium text-emerald-800">
+                    All views listed
+                  </span>
+                )}
+                <span className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                  {info.groups.map(({ label, total, count: n }) => (
+                    <span
+                      key={label}
+                      className={`rounded px-2 py-1 ${n === total ? "bg-emerald-900/10 text-emerald-900" : "bg-black/5 text-muted"}`}
+                    >
+                      {n === total ? "✓" : "–"} {label}
+                      {total > 1 && pack ? ` ${n}/${total}` : ""}
+                    </span>
+                  ))}
+                </span>
               </>
             ) : (
               <span className="text-muted">
@@ -192,6 +250,10 @@ export function Identify({
 }: Props) {
   const [auto, setAuto] = useState(true);
   const [packaging, setPackaging] = useState(album.packaging);
+  const [matchPack, setMatchPack] = useState<AlbumInput["packaging"] | "">(
+    canChoosePackage ? "" : album.packaging,
+  );
+  const [matchNumber, setMatchNumber] = useState(album.catalogNumber);
   const [digits, setDigits] = useState(code ?? album.barcode);
   const [query, setQuery] = useState<Query>("");
   const [counts] = useState(() => new Map<string, ArtworkCount>());
@@ -257,11 +319,15 @@ export function Identify({
       results.current?.scrollIntoView({ block: "start" }),
     );
   }
-  function choose(input: Query, summary: Release) {
+  function choose(input: Query, summary: Release, number = matchNumber) {
     setRelease(summary);
     void run("Loading tracklist…", async (signal) => {
+      setImprint(Math.max(0, matchingImprint(summary, number)));
       const detail = await lookup<Release>(signal, input, summary.id);
-      if (!signal.aborted) show(detail);
+      if (!signal.aborted) {
+        setImprint(Math.max(0, matchingImprint(detail, number)));
+        show(detail);
+      }
     });
   }
   function find(input: Query) {
@@ -282,13 +348,18 @@ export function Identify({
       setFailure("Enter a catalog number, artist, title or label.");
       return;
     }
+    const number =
+      typeof input === "string"
+        ? album.catalogNumber
+        : input.catalog || album.catalogNumber;
+    setMatchNumber(number);
     setQuery(input);
     void run("Looking for CDs…", async (signal) => {
       const data = await lookup<Search>(signal, input);
       if (signal.aborted) return;
       setSearch(data);
       if (data.releases.length === 1 && !data.truncated)
-        choose(input, data.releases[0]);
+        choose(input, data.releases[0], number);
       else
         requestAnimationFrame(() =>
           results.current?.scrollIntoView({ block: "start" }),
@@ -328,6 +399,25 @@ export function Identify({
       if (common) show(common);
     });
   }
+  const best =
+    search &&
+    closestEdition(
+      search.releases,
+      typeof query === "string" ? query : album.barcode,
+      matchNumber,
+      matchPack,
+    );
+  const editions = search?.releases ?? [];
+  const ranked = best
+    ? [...editions].sort(
+        (a, b) => Number(b.id === best.id) - Number(a.id === best.id),
+      )
+    : editions;
+  const alternatives =
+    search?.releases.filter(
+      (r) =>
+        release?.id && r.id && r.id !== release.id && sameAlbum(release, r),
+    ) ?? [];
   const proposal = release && suggestion(album, release, imprint);
   const busy = Boolean(status);
   const selected = release
@@ -537,6 +627,57 @@ export function Identify({
                 Partial results. Narrow your search with a label or year.
               </p>
             )}
+            {search.releases.length > 1 && (
+              <details className="mt-4 border-y border-rule py-3">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Match my copy
+                  {matchPack || matchNumber
+                    ? " · " +
+                      [matchNumber, matchPack].filter(Boolean).join(" · ")
+                    : ""}
+                </summary>
+                <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                  <label>
+                    Catalog number
+                    <input
+                      className={styles.input}
+                      value={matchNumber}
+                      maxLength={120}
+                      onChange={(e) => setMatchNumber(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Packaging
+                    <select
+                      className={styles.input}
+                      value={matchPack}
+                      onChange={(e) => {
+                        const next = e.target.value as typeof matchPack;
+                        setMatchPack(next);
+                        if (canChoosePackage)
+                          setPackaging(next || album.packaging);
+                      }}
+                    >
+                      <option value="">Not sure</option>
+                      {packages.map((p) => (
+                        <option key={p}>{p}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <p role="status" className="mt-2 text-xs text-muted">
+                  {best
+                    ? "Closest match listed first."
+                    : "No single match yet. Check the catalog number on the spine or disc."}
+                </p>
+              </details>
+            )}
+            {search.releases.length > 0 && (
+              <p className="mt-3 text-xs text-muted">
+                ✓ Available · – Missing or uncertain. Check the artwork against
+                your copy.
+              </p>
+            )}
             {!search.truncated &&
               typeof query === "string" &&
               search.releases.length > 1 &&
@@ -545,11 +686,13 @@ export function Identify({
                   Compare shared details
                 </Button>
               )}
-            {search.releases.map((r) => (
+            {ranked.map((r) => (
               <Edition
                 key={r.id}
                 release={r}
                 counts={counts}
+                match={best?.id === r.id ? best?.reasons : undefined}
+                layout={matchPack}
                 choose={() => choose(query, r)}
               />
             ))}
@@ -683,6 +826,7 @@ export function Identify({
                         { ...proposal.album, packaging },
                         false,
                         Boolean(release.id && auto),
+                        alternatives,
                       )
                     }
                   >
@@ -697,6 +841,7 @@ export function Identify({
                           { ...proposal.album, packaging },
                           true,
                           Boolean(release.id && auto),
+                          alternatives,
                         )
                       }
                     >

@@ -2,7 +2,9 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AlbumInput } from "@/catalog/album";
 import { photoFrame } from "@/catalog/photo-frame";
+import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
+import { captureQueue } from "./capture";
 import { PhotoGuide } from "./photo-guide";
 import { type FramedPhoto, PhotoStudio } from "./photo-studio";
 
@@ -23,6 +25,7 @@ type Session = {
   key: string;
   files: File[];
   index: number;
+  guide?: string[];
   previous?: Picture;
   archive?: Source;
 };
@@ -36,6 +39,7 @@ export function usePhotos(
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [dismissed, setDismissed] = useState<string[]>(ignored);
   const [removed, setRemoved] = useState<string[]>([]);
+  const [reviewing, setReviewing] = useState(false);
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState("");
   const urls = useRef(new Set<string>());
@@ -74,6 +78,31 @@ export function usePhotos(
   }, [existing, removed, pictures]);
   function views(key: string) {
     return byRole.get(key) ?? [];
+  }
+  function missing(roles: string[]) {
+    return captureQueue(
+      roles,
+      (role) => views(role).length > 0,
+      pictures.length,
+    );
+  }
+  function guide(roles: string[]) {
+    const queue = missing(roles);
+    if (session || !queue.length) return;
+    setError("");
+    setReviewing(false);
+    select(queue[0]);
+    setSession({ key: queue[0], files: [], index: 0, guide: queue });
+  }
+  function advance() {
+    if (!session) return;
+    const index = session.index + 1;
+    const key = session.guide?.[index];
+    if (key) {
+      select(key);
+      setSession({ ...session, key, index });
+    } else if (index < session.files.length) setSession({ ...session, index });
+    else setSession(undefined);
   }
   function start(
     key: string,
@@ -151,12 +180,15 @@ export function usePhotos(
         ? old.map((p) => (p === previous ? picture : p))
         : [...old.filter((p) => key === "Booklet" || p.key !== key), picture],
     );
-    setSession(
-      index + 1 < files.length ? { ...session, index: index + 1 } : undefined,
-    );
+    advance();
   }
   return {
     selected,
+    guide,
+    missing,
+    advance,
+    reviewing,
+    setReviewing,
     select,
     pictures,
     removed,
@@ -180,11 +212,19 @@ export function usePhotos(
 }
 
 export function Photos({
+  release,
+  saved,
+  onReview,
+  allowGuide,
   roles,
   packaging,
   count,
   photos,
 }: {
+  release?: string;
+  saved?: Record<string, Source>;
+  onReview: () => void;
+  allowGuide: boolean;
   roles: string[];
   packaging: AlbumInput["packaging"];
   count: number;
@@ -193,6 +233,25 @@ export function Photos({
   const { selected, select } = photos;
   const [over, setOver] = useState(false);
   const { session } = photos;
+  const stream = useRef<MediaStream | null>(null);
+  const guided = session?.guide;
+  const more =
+    !!session && session.index + 1 < (guided ?? session.files).length;
+  useEffect(
+    () => () => {
+      if (guided) {
+        for (const track of stream.current?.getTracks() ?? []) track.stop();
+        stream.current = null;
+      }
+    },
+    [guided],
+  );
+  function review() {
+    photos.cancel();
+    photos.setReviewing(true);
+    onReview();
+  }
+  const remaining = photos.missing(roles).length;
   const library = useRef<HTMLInputElement>(null);
   const { existing, removed, views, processing } = photos;
   const choices = [
@@ -224,17 +283,36 @@ export function Photos({
           file={session.files[session.index]}
           previous={session.previous}
           archive={Boolean(session.archive)}
-          more={session.index + 1 < session.files.length}
-          page={
-            session.files.length > 1
-              ? `Page ${session.index + 1} of ${session.files.length}`
-              : undefined
+          more={more}
+          sharedCamera={guided ? stream : undefined}
+          onSkip={
+            guided ? () => (more ? photos.advance() : review()) : undefined
           }
-          onUse={photos.accept}
-          onCancel={photos.cancel}
+          page={
+            guided
+              ? `View ${session.index + 1} of ${guided.length}`
+              : session.files.length > 1
+                ? `Page ${session.index + 1} of ${session.files.length}`
+                : undefined
+          }
+          onUse={(photo) => {
+            photos.accept(photo);
+            if (guided && !more) review();
+          }}
+          onCancel={guided ? review : photos.cancel}
         />
       )}
       <fieldset disabled={processing} className="min-w-0">
+        {remaining > 0 && allowGuide && (
+          <Button
+            variant="text"
+            className="mb-3 text-focus"
+            onClick={() => photos.guide(roles)}
+          >
+            Guided capture · {remaining} missing{" "}
+            {remaining === 1 ? "view" : "views"} →
+          </Button>
+        )}
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-3xl">{role}</h2>
           <span className="label" aria-live="polite">
@@ -273,6 +351,19 @@ export function Photos({
                       className="mx-auto max-h-52 object-contain"
                     />
                   </a>
+                  {(() => {
+                    const source = "id" in p ? saved?.[p.id] : p.archive;
+                    return source && source.release !== release ? (
+                      <a
+                        href={`https://musicbrainz.org/release/${source.release}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block text-xs text-focus underline"
+                      >
+                        From another edition ↗
+                      </a>
+                    ) : null;
+                  })()}
                   {!("id" in p) && canAdd && (
                     <button
                       type="button"

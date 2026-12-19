@@ -127,12 +127,16 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
     ...roles.filter((r) => !primary.includes(r) && photos.views(r).length),
   ];
   const remaining = roles.filter((r) => !shown.includes(r));
-  if (remaining.length)
+  const missing = photos.missing(roles);
+  if (photos.reviewing) shown.push(...remaining);
+  else if (remaining.length)
     shown.push(remaining.length === 1 ? remaining[0] : "More");
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-3xl tracking-tight">Artwork</h2>
+        <h2 className="font-display text-3xl tracking-tight">
+          {photos.reviewing ? "Review photos" : "Artwork"}
+        </h2>
         <Button
           variant="text"
           className="text-focus"
@@ -195,6 +199,28 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
           );
         })}
       </div>
+      {missing.length > 0 && !auto.loading && (
+        <Button
+          className="mb-3 w-full border border-rule px-3 rounded-full"
+          variant="text"
+          onClick={() => {
+            photos.guide(roles);
+            go("Artwork");
+          }}
+        >
+          Guided capture · {missing.length} missing{" "}
+          {missing.length === 1 ? "view" : "views"} →
+        </Button>
+      )}
+      {photos.reviewing && (
+        <Button
+          variant="text"
+          className="mb-2 text-focus"
+          onClick={() => photos.setReviewing(false)}
+        >
+          Finish review
+        </Button>
+      )}
       <AutoArtwork album={album} photos={photos} auto={auto} />
       <SpinePreview
         editor

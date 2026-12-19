@@ -188,3 +188,34 @@ export function rimZoom({ data, width: n }: Sample) {
   if (radii.filter((r) => Math.abs(r - radius) <= 1).length < 22) return 1;
   return Math.min(1.1, n / (2 * radius));
 }
+
+// Estimate the useful views before downloading any pixels. A tagged scan
+// still needs a crop check. Booklets never count towards model coverage.
+export function artworkCoverage(items: Art[], roles: string[]) {
+  const { matches, pair } = matchArtwork(items, roles);
+  const found = new Set(matches.map((m) => m.role));
+  if (pair.length === 2) {
+    found.add("Inside left");
+    found.add("Inside right");
+  }
+  const discs = roles.filter((r) => r.startsWith("Disc "));
+  const inside = roles.filter(
+    (r) => !discs.includes(r) && r !== "Front" && r !== "Back",
+  );
+  const groups = [
+    { label: "Front", roles: ["Front"] },
+    { label: "Back", roles: ["Back"] },
+    { label: "Disc", roles: discs },
+    { label: "Inside", roles: inside },
+  ].map((group) => ({
+    label: group.label,
+    total: group.roles.length,
+    count: group.roles.filter((r) => found.has(r)).length,
+  }));
+  return {
+    groups,
+    complete: roles.every((r) => found.has(r)),
+    cover: matches.find((m) => m.role === "Front")?.art.id,
+    booklet: items.filter((a) => a.types?.includes("Booklet")).length,
+  };
+}
