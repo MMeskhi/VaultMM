@@ -79,6 +79,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 
 - [x] Build the public Three.js viewer with a hinged cover, removable discs, reflective undersides, spin, tilt and zoom.
 - [x] Use the uploaded case and disc photos. Add a separate reader for artwork and booklet pages.
+- [x] Open album thumbnails in the photo reader with in-place zoom, panning and numbered booklet pages.
 - [x] Provide keyboard and touch controls, reduced motion, generated labels and a static photo fallback.
 - [x] Give all seven packaging choices their own models and motions, including lift-off lids, sleeve pockets, folding wings and a swing tray.
 - [x] Preview the public 3D model in the editor using staged photos.

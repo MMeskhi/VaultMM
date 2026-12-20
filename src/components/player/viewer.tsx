@@ -156,11 +156,11 @@ export function Viewer({
       <div className={styles.stage}>
         {!ready &&
           (cover ? (
-            <a
-              href={cover.preview ?? `/artwork/${cover.id}`}
+            <button
+              type="button"
+              aria-haspopup="dialog"
               className={styles.preview}
-              target="_blank"
-              rel="noreferrer"
+              onClick={() => reader.current?.open(cover.role)}
             >
               <Image
                 unoptimized
@@ -172,7 +172,7 @@ export function Viewer({
                 src={textureUrl(cover)}
                 alt={`${title} · ${cover.role}`}
               />
-            </a>
+            </button>
           ) : (
             <div className={styles.placeholder}>
               <Icon name="disc" />
@@ -365,7 +365,7 @@ export function Viewer({
           )}
         </div>
       </div>
-      <Reader ref={reader} title={title} artwork={artwork} />
+      <Reader artist={artist} ref={reader} title={title} artwork={artwork} />
     </section>
   );
 }

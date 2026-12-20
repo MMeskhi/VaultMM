@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { notFound } from "next/navigation";
+import { ArtworkGrid } from "@/components/player/reader";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";
 import { Viewer } from "@/components/player/viewer";
@@ -8,7 +8,6 @@ import { getAlbum } from "@/db/catalog";
 export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
   const album = await getAlbum((await params).id);
   if (!album) notFound();
-  const cover = album.artwork.find((photo) => photo.role === "Front");
   return (
     <main className="wrap-anywhere">
       <Viewer
@@ -27,27 +26,11 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
             count={album.discs.length}
             artwork={album.artwork}
           />
-          <div className="mt-5 grid grid-cols-3 gap-4 sm:grid-cols-4">
-            {[...album.artwork]
-              .sort((a, b) => Number(b === cover) - Number(a === cover))
-              .map((photo) => (
-                <a
-                  key={photo.id}
-                  className="hover:text-focus"
-                  href={`/artwork/${photo.id}`}
-                >
-                  <Image
-                    unoptimized
-                    src={`/artwork/${photo.id}?texture`}
-                    width={180}
-                    height={180}
-                    className="mb-1 aspect-square w-full object-contain bg-ink/5"
-                    alt={`${album.title} · ${photo.role}`}
-                  />
-                  <span className="label text-muted">{photo.role}</span>
-                </a>
-              ))}
-          </div>
+          <ArtworkGrid
+            title={album.title}
+            artist={album.artist}
+            artwork={album.artwork}
+          />
           <dl className="mt-6">
             {Object.entries({
               Packaging: album.packaging,
