@@ -77,25 +77,26 @@ type Identity = {
 function normalize(value?: string | null) {
   return value?.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
+export function identityKeys(copy: Identity) {
+  const artist = normalize(copy.artist);
+  const title = normalize(copy.title);
+  const catalog = normalize(copy.catalogNumber)?.replace(/[\s-]/g, "");
+  const barcode = canonicalBarcode(copy.barcode ?? "");
+  return {
+    "Same release": copy.releaseId || undefined,
+    "Same barcode": barcode || undefined,
+    "Same catalog number":
+      artist && catalog ? JSON.stringify([artist, catalog]) : undefined,
+    "Same artist and title":
+      artist && title ? JSON.stringify([artist, title]) : undefined,
+  };
+}
+
 export function matchReason(album: Identity, copy: Identity) {
-  if (album.releaseId && copy.releaseId === album.releaseId)
-    return "Same release";
-  const barcode = canonicalBarcode(album.barcode ?? "");
-  if (barcode && barcode === canonicalBarcode(copy.barcode ?? ""))
-    return "Same barcode";
-  const artist = normalize(album.artist);
-  if (!artist || artist !== normalize(copy.artist)) return;
-  const catalog = normalize(album.catalogNumber)?.replace(/[\s-]/g, "");
-  if (
-    catalog &&
-    catalog === normalize(copy.catalogNumber)?.replace(/[\s-]/g, "")
-  )
-    return "Same catalog number";
-  if (
-    normalize(album.title) &&
-    normalize(album.title) === normalize(copy.title)
-  )
-    return "Same artist and title";
+  const other = identityKeys(copy);
+  for (const [reason, key] of Object.entries(identityKeys(album))) {
+    if (key && key === other[reason as keyof typeof other]) return reason;
+  }
 }
 
 export function duration(seconds: number | null) {

@@ -4,9 +4,11 @@ VaultMM is Mikheil Meskhi’s personal archive of physical media. Music is the f
 
 ## Where we left off
 
+The owner’s [My albums dashboard](src/app/admin/catalog-list.tsx) has cover thumbnails, a draft shortcut, recent copies, publication tabs, search, sorting, completeness checks and possible duplicate flags. [Bulk editing](src/app/admin/bulk/route.ts) replaces one field (genres, label or country) across up to 50 reviewed copies with transactional version checks. Creation dates are server-generated in private JSON on first save. Older copies stay undated. The [dashboard query](src/db/catalog.ts) returns counts and missing surfaces without sending private notes or tracklists. No migration required.
+
 Album thumbnails, the static cover and the 3D viewer use the same [photo reader](src/components/player/reader.tsx). Open a specific scan by ID or a model surface by role. Swipe or use the arrows to change photos. Tap to zoom and drag to inspect details without leaving the album.
 
-Follow the [next priorities and five-album checklist](ROADMAP.md#next-priorities). Finish the phone cropping follow-up, then tackle the dashboard, backup and restore, physical album improvements and statistics, in that order. Defer front-cover AI recognition.
+Follow the [next priorities and five-album checklist](ROADMAP.md#next-priorities). Finish the phone cropping follow-up, then tackle backup and restore, physical album improvements and statistics, in that order. Defer front-cover AI recognition.
 
 The [album editor](src/app/admin/editor.tsx) combines the owner’s chosen overview (B) and quick cataloging (C). Add album starts with barcode, text search or manual entry. Review a result, then open the overview or save privately and scan the next CD. The owner verified the earlier [phone prototype](BARCODE_AUTOFILL.md) on more than ten barcoded releases and one CD without a barcode. The integrated flow has been checked in a local desktop browser at desktop and mobile widths with a separate PGlite catalog. The owner completed the integrated phone trial and flagged repeated artwork browsing and angled photos. The revised cropper still needs a physical phone check.
 

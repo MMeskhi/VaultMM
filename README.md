@@ -29,6 +29,10 @@ For a specific edition, check **Case or sleeve** before applying the details. Le
 
 The overview lets you edit sections in any order. Check **Packaging** before choosing artwork. Select **Tracklist** to edit individual tracks, press Enter to advance, or paste one track per line into an empty title. A trailing duration such as `4:22` is optional. **Review & notes** keeps private details separate from the public review.
 
+In **My albums**, resume the latest draft or swipe through recent copies. Search by title, artist, barcode, catalog number, label or genre. Combine **Drafts** or **Published** with a filter to find missing photos, empty disc tracklists, missing details or possible duplicates. Photo counts cover package and disc surfaces, excluding optional booklet pages. Older albums without a known creation date sort last under **Recently added**.
+
+To change multiple copies, filter the list, tap **Select**, check the copies and choose **Edit…**. Review their existing genres, record label or country before replacing one field. Changes to published copies are public immediately.
+
 To remove test entries, open **My albums**, tap **Select**, choose up to 50 copies and tap **Delete…**. Check the edition, last edit and publication status before choosing **Delete permanently**. This removes each selected copy, its stored photos and notes, and its unfinished edits in this browser. You can’t undo it. If file removal is interrupted, choose **Retry cleanup** in **My albums**. Your original camera photos are unaffected.
 
 **Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.

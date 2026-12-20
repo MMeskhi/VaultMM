@@ -1,30 +1,90 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import type { OwnedCopy } from "@/db/catalog";
+import type { DashboardCopy } from "@/db/catalog";
+import { BulkEdit } from "./bulk-edit";
+import { defaults, duplicates, results } from "./dashboard";
+import { Cover, Recent, Tools } from "./dashboard-controls";
 import { editionLine } from "./duplicates";
 import { forgetCopies } from "./recovery";
 import { RecoveryLinks } from "./recovery-links";
 
-function Copy({ album, selecting }: { album: OwnedCopy; selecting: boolean }) {
+function Copy({
+  album,
+  selecting,
+  reason,
+  filter,
+  compact = false,
+}: {
+  album: DashboardCopy;
+  selecting: boolean;
+  reason?: string;
+  filter?: typeof defaults.filter;
+  compact?: boolean;
+}) {
+  const gaps =
+    filter === "missing"
+      ? album.missing
+      : filter === "details"
+        ? [
+            !album.year && "year",
+            !album.genres && "genres",
+            !album.label && "label",
+          ].filter(Boolean)
+        : [];
+  const photos = album.total - album.missing.length;
   return (
     <>
+      {!compact && <Cover album={album} />}
       <span className="min-w-0 flex-1 wrap-anywhere">
-        <strong>{album.title}</strong>
-        <br />
-        {album.artist}
-        <span className="block text-xs text-muted">{editionLine(album)}</span>
+        <strong className="block font-medium leading-tight sm:text-lg">
+          {album.title}
+        </strong>
+        <span className="text-sm">{album.artist}</span>
+        <span className="block text-xs text-muted">
+          {editionLine(album) ||
+            [album.year, album.packaging].filter(Boolean).join(" · ")}
+        </span>
+        {gaps.length > 0 && (
+          <span className="mt-1 block text-xs text-focus">
+            Missing {gaps.join(", ")}
+          </span>
+        )}
+        {reason && <span className="block text-xs text-focus">{reason}</span>}
         {selecting && (
           <span className="block text-xs text-muted">
             Edited {album.updated.toLocaleString()} · #{album.id.slice(0, 6)}
           </span>
         )}
       </span>
-      <span className="label">
-        {album.published ? "Published" : "Draft"}
-        {!selecting && " ↗"}
+      {!compact && (
+        <span className="hidden w-1/4 text-sm lg:block">
+          {album.packaging}
+          <span className="block truncate text-xs text-muted">
+            {[album.label, album.year].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+      )}
+      <span className="flex shrink-0 flex-col-reverse items-end gap-1 text-right sm:flex-row sm:items-center sm:gap-8">
+        {!compact && (
+          <span className="text-xs text-muted sm:w-32">
+            <span className="block" title={album.missing.join(", ")}>
+              {photos}/{album.total} photos
+            </span>
+            <span className={album.missingTracks ? "text-focus" : ""}>
+              {album.missingTracks
+                ? "Missing tracks"
+                : `${album.tracks} ${album.tracks === 1 ? "track" : "tracks"}`}
+            </span>
+          </span>
+        )}
+        <span
+          className={`label sm:w-24 ${album.published ? "" : "text-focus"}`}
+        >
+          {album.published ? "Published" : "Draft"}
+        </span>
       </span>
     </>
   );
@@ -44,19 +104,25 @@ export function CatalogList({
   hosted,
   pending,
 }: {
-  items: OwnedCopy[];
+  items: DashboardCopy[];
   hosted: boolean;
   pending: number;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selection, setSelection] = useState<OwnedCopy[] | null>(null);
+  const [selection, setSelection] = useState<DashboardCopy[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cleaning, setCleaning] = useState(false);
   const [retry, setRetry] = useState(false);
+  const [options, setOptions] = useState(defaults);
+  const matches = useMemo(() => duplicates(items), [items]);
+  const visible = useMemo(
+    () => results(items, matches, options),
+    [items, matches, options],
+  );
   const count = selection?.length ?? 0;
   const description = count === 1 ? "1 album" : `${count} albums`;
 
@@ -119,35 +185,23 @@ export function CatalogList({
 
   return (
     <>
-      <p className="label mt-14 mb-5">
-        {hosted ? "Catalog" : "Local catalog"} · {items.length}{" "}
-        {items.length === 1 ? "entry" : "entries"}
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-8">
-        <h1 className="title">
-          My <em>albums</em>
-        </h1>
+      <div className="mt-9 mb-7 flex items-end justify-between gap-2 sm:mt-14">
+        <div>
+          <p className="label mb-3 text-muted">
+            {hosted ? "Catalog" : "Local catalog"} · {items.length}{" "}
+            {items.length === 1 ? "copy" : "copies"}
+          </p>
+          <h1 className="title">
+            My <em>albums</em>
+          </h1>
+        </div>
         {!selection && (
-          <div className="flex items-center gap-5">
-            {items.length > 0 && (
-              <Button
-                variant="text"
-                disabled={refreshing || cleaning}
-                onClick={() => {
-                  setSelection([]);
-                  setNotice("");
-                }}
-              >
-                Select
-              </Button>
-            )}
-            <a
-              className="rounded-full bg-ink px-6 py-3 text-paper"
-              href="/admin?edit=new"
-            >
-              + Add album
-            </a>
-          </div>
+          <a
+            href="/admin?edit=new"
+            className="shrink-0 rounded-full bg-ink px-4 py-3 text-sm text-paper hover:bg-focus sm:px-6 sm:text-base"
+          >
+            + Add album
+          </a>
         )}
       </div>
       {notice && (
@@ -173,16 +227,24 @@ export function CatalogList({
         </aside>
       )}
       {selection ? (
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-paper py-3">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 bg-paper py-3">
           <Button variant="text" onClick={() => setSelection(null)}>
             Cancel
           </Button>
           <span className="text-sm text-muted" role="status">
             {count === 50 ? "50 selected (limit)" : `${count} selected`}
           </span>
+          <BulkEdit
+            selection={selection}
+            onSaved={() => {
+              setNotice(`Updated ${description}.`);
+              setSelection(null);
+              startTransition(() => router.refresh());
+            }}
+          />
           <Button
             variant="text"
-            className="rounded-full border border-focus px-5 text-focus"
+            className="rounded-full border border-focus px-3 text-focus"
             disabled={!count}
             onClick={() => {
               setError("");
@@ -193,7 +255,25 @@ export function CatalogList({
           </Button>
         </div>
       ) : (
-        <RecoveryLinks hosted={hosted} />
+        <>
+          <RecoveryLinks hosted={hosted} />
+          {items.length > 0 && (
+            <>
+              <Recent items={items} />
+              <Tools
+                items={items}
+                change={setOptions}
+                options={options}
+                total={visible.length}
+                disabled={refreshing || cleaning || !visible.length}
+                select={() => {
+                  setSelection([]);
+                  setNotice("");
+                }}
+              />
+            </>
+          )}
+        </>
       )}
       {items.length === 0 && (
         <p className="border-t border-rule py-8 text-muted">
@@ -201,12 +281,17 @@ export function CatalogList({
           title.
         </p>
       )}
-      {items.map((album) => {
+      {items.length > 0 && visible.length === 0 && (
+        <p className="border-t border-rule py-10 text-center text-muted">
+          No albums match this view.
+        </p>
+      )}
+      {visible.map((album) => {
         const checked = selection?.some((copy) => copy.id === album.id);
         return selection ? (
           <label
             key={album.id}
-            className="flex cursor-pointer items-center gap-4 border-t border-rule py-5 has-checked:bg-signal/8"
+            className="flex cursor-pointer items-center gap-2 sm:gap-4 border-t border-rule py-5 has-checked:bg-signal/8"
           >
             <input
               type="checkbox"
@@ -229,7 +314,12 @@ export function CatalogList({
             key={album.id}
             className="flex items-center gap-4 border-t border-rule py-5 hover:text-focus"
           >
-            <Copy album={album} selecting={false} />
+            <Copy
+              album={album}
+              selecting={false}
+              filter={options.filter}
+              reason={matches.get(album.id)}
+            />
           </a>
         );
       })}
@@ -253,7 +343,7 @@ export function CatalogList({
         <ul className="my-5 max-h-[35dvh] overflow-y-auto border-y border-rule text-sm divide-y divide-rule">
           {selection?.map((album) => (
             <li key={album.id} className="flex items-center gap-3 py-3">
-              <Copy album={album} selecting />
+              <Copy album={album} selecting compact />
             </li>
           ))}
         </ul>

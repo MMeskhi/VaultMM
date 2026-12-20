@@ -46,21 +46,6 @@ export async function POST(request: Request) {
     .max(500)
     .safeParse(form.getAll("dismissed"));
   if (!ignored.success) return fail("Invalid artwork preferences.");
-  const values = {
-    artist,
-    title,
-    published,
-    personal: {
-      price,
-      shop,
-      notes,
-      acquired,
-      condition,
-      dismissedArtwork: ignored.data,
-    },
-    details,
-    updated: new Date(),
-  };
   const allowed = slots(details.packaging, details.discs.length);
   const uploads: (
     | { role: string; image: Uint8Array }
@@ -141,6 +126,22 @@ export async function POST(request: Request) {
   if (published && !prior?.published && form.get("intent") !== "publish")
     return fail("Confirm publishing this album.");
   const artworkSources = { ...prior?.personal.artworkSources };
+  const values = {
+    artist,
+    title,
+    published,
+    personal: {
+      addedAt: id ? prior?.personal.addedAt : new Date().toISOString(),
+      price,
+      shop,
+      notes,
+      acquired,
+      condition,
+      dismissedArtwork: ignored.data,
+    },
+    details,
+    updated: new Date(),
+  };
   const savePersonal = { ...values.personal, artworkSources };
   const replacing = uploads
     .map((u) => u.role)

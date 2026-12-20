@@ -1,12 +1,16 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { database } from "./catalog";
 import { albums, photos } from "./schema";
 
 type Database = Awaited<ReturnType<typeof database>>;
 
-export async function deleteAlbums(
+type Copies = { id: string; updated: string }[];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+async function withSelection(
   db: Database,
-  copies: { id: string; updated: string }[],
+  copies: Copies,
+  apply: (tx: Transaction, ids: string[]) => Promise<void>,
 ) {
   const versions = new Map(copies.map(({ id, updated }) => [id, updated]));
   const ids = [...versions.keys()];
@@ -25,13 +29,36 @@ export async function deleteAlbums(
     )
       return false;
 
+    await apply(tx, ids);
+    return true;
+  });
+}
+
+export function editAlbums(
+  db: Database,
+  copies: Copies,
+  field: "genres" | "country" | "label",
+  value: string,
+) {
+  return withSelection(db, copies, async (tx, ids) => {
+    await tx
+      .update(albums)
+      .set({
+        details: sql`${albums.details} || ${JSON.stringify({ [field]: value })}::jsonb`,
+        updated: new Date(),
+      })
+      .where(inArray(albums.id, ids));
+  });
+}
+
+export function deleteAlbums(db: Database, copies: Copies) {
+  return withSelection(db, copies, async (tx, ids) => {
     // Keep remote keys until R2 confirms removal. Local bytes cascade with the album.
     await tx
       .update(photos)
       .set({ albumId: null, role: "deleting", image: null })
       .where(and(inArray(photos.albumId, ids), isNotNull(photos.objectKey)));
     await tx.delete(albums).where(inArray(albums.id, ids));
-    return true;
   });
 }
 

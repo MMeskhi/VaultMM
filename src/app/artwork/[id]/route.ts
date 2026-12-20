@@ -32,7 +32,9 @@ export async function GET(
     if (!(await isOwner())) notFound();
   }
   // WebGL needs same-origin pixels. Keep signed redirects for the originals.
-  if (new URL(request.url).searchParams.has("texture")) {
+  const options = new URL(request.url).searchParams;
+  if (options.has("texture") || options.has("thumb")) {
+    const size = options.has("thumb") ? 192 : 1280;
     let bytes = row.image;
     if (row.objectKey) {
       const photo = await fetch(await readPhoto(row.objectKey), {
@@ -45,7 +47,7 @@ export async function GET(
     }
     if (!bytes) notFound();
     const texture = await sharp(bytes)
-      .resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
+      .resize(size, size, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 88 })
       .toBuffer();
     return new Response(new Uint8Array(texture), {

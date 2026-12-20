@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { database, getAlbum, ownedCopies } from "@/db/catalog";
+import { dashboardCopies, database, getAlbum, ownedCopies } from "@/db/catalog";
 import { pendingCleanup } from "@/db/delete-albums";
 import { authClient, hosted, isOwner } from "./access";
 import { CatalogList } from "./catalog-list";
@@ -32,14 +32,14 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
         copies={await ownedCopies()}
       />
     );
-  const items = await ownedCopies();
+  const items = await dashboardCopies();
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-20 sm:px-10">
+    <main className="mx-auto max-w-[76rem] px-5 pb-20 sm:px-10">
       <header className="flex flex-wrap gap-4 items-center justify-between border-b border-rule py-6">
         <Link href="/admin" className="text-xl font-semibold tracking-tight">
           VaultMM / Admin
         </Link>
-        <Link href="/music" className="text-sm underline">
+        <Link href="/music" className="ml-auto text-sm underline">
           View collection ↗
         </Link>
         {hosted && (
