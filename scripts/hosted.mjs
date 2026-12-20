@@ -70,7 +70,7 @@ async function copyLocal() {
 
 async function cleanPending() {
   const expired =
-    await sql`select id,object_key from photos where album_id is null and role='pending' and created < now()-interval '24 hours'`;
+    await sql`select id,object_key from photos where album_id is null and (role='pending' or role like 'restore:%') and created < now()-interval '24 hours'`;
   for (const photo of expired) {
     await sql.begin(async (tx) => {
       const detached =

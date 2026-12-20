@@ -16,7 +16,7 @@ Follow this order across the feature areas below.
    - [x] Combine downloaded artwork with personal photographs on one album.
    - [x] Interrupt an edit, reopen the same browser and verify that automatic recovery restores unsaved details and staged photos.
 2. **Verify the redesigned dashboard on iPhone.** Try resuming a draft, checking missing views and reviewing a bulk edit. Keep optional trash and restore separate from permanent deletion.
-3. **Back up and restore the collection.** Export a portable ZIP with metadata, original artwork references, private details and photographs, plus CSV and JSON exports. Verify a full restore into an empty catalog before investing hours in bulk cataloging.
+3. **Verify hosted backup and restore.** The local round trip passed. Check a ZIP download on iPhone and restore into a separate empty hosted test catalog, including draft isolation and private photo access.
 4. **Improve the physical album experience.** Model packaging more accurately with custom digipak panel counts, different tray and pocket arrangements, reorderable booklet pages and more realistic disc and case interactions.
 5. **Build a virtual CD shelf.** Offer grid, compact list and spine views. Use generated spines and realistic thickness for each package. Pull a case forward on hover or focus and transition into the 3D viewer on selection, with touch and reduced-motion alternatives.
 6. **Add collection statistics.** Count owned albums, discs and tracks. Show total listening time, most collected artists, breakdowns by release year and genre, and collection growth over time. Include labels, decades, recent acquisitions and ratings. Keep spending totals and average prices visible only to the owner. Replace the manually maintained homepage count with an agreed database count that respects draft privacy.
@@ -58,7 +58,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [ ] Reorder saved photos.
 - [x] Model full-height Digisleeve panels with side-loading discs and retire the separate Pocket photo.
 - [ ] Add a visual packaging configurator with black, white or clear trays, two to four Digipak panels, side and inner disc openings, optional sleeve notches, swing trays or separate pockets, box inserts and booklet position.
-- [ ] Add portable export and restore for metadata, photographs and original artwork references.
+- [x] Export ZIP, CSV and JSON, verify photo and metadata checksums and restore saved copies into an empty local catalog.
 
 ## 3. Hosted administration
 

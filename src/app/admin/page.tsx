@@ -42,6 +42,9 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
         <Link href="/music" className="ml-auto text-sm underline">
           View collection ↗
         </Link>
+        <Link href="/admin/backup" className="text-sm underline">
+          Backups
+        </Link>
         {hosted && (
           <form
             action={async () => {

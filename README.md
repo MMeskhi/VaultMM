@@ -43,6 +43,16 @@ Drizzle applies migrations from `drizzle/` on first access. The embedded Postgre
 
 Without hosted credentials, editing is available only on the local development server. Keep it on loopback. For phone access, follow [the hosted setup](HOSTING.md) to configure Better Auth, PostgreSQL and a private R2 bucket. Setting hosted credentials switches to a separate database. Local entries stay on disk until you explicitly copy them.
 
+## Back up and restore
+
+Open **My albums → Backups → Download ZIP**. Save the file privately. It contains unencrypted drafts, notes, purchase history, tracklists, ratings, artwork references and saved WebP files. Save unfinished browser edits first and keep your original camera files separately. Account credentials and sign-in sessions are excluded.
+
+Choose the downloaded ZIP under **Restore from ZIP** to verify its contents locally. Verify it before relying on the backup. Keep the original ZIP intact. The CSV is a spreadsheet summary and the JSON is a metadata export. Only the ZIP can restore photos.
+
+To restore, open **Backups** in an empty catalog, select a trusted ZIP, review the counts and confirm. Published copies become public immediately. Stay on the page until My albums returns. A failed restore leaves the catalog unchanged. If the connection drops, check My albums before retrying. Never clear your only copy to test a backup.
+
+The format uses standard ZIP without ZIP64. Keep archives below 4 GiB and 65,535 entries. Browser memory and hosting limits can be lower. Hosted restores send photos individually and catalog metadata in a single request. For large collections retain a separate database and object storage backup.
+
 ## Handling an album
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
