@@ -2,7 +2,7 @@ import type { AlbumInput } from "@/catalog/album";
 
 export type SpineDetails = Pick<
   AlbumInput,
-  "artist" | "title" | "packaging"
+  "artist" | "title" | "packaging" | "layout"
 > & {
   label?: string;
   catalogNumber?: string;
@@ -16,6 +16,7 @@ export function spineDetails(
     | "artist"
     | "title"
     | "packaging"
+    | "layout"
     | "label"
     | "catalogNumber"
     | "editionYear"
@@ -27,6 +28,7 @@ export function spineDetails(
     artist: album.artist.trim() || "Artist",
     title: album.title.trim() || "Untitled album",
     packaging: album.packaging,
+    ...(album.layout ? { layout: album.layout } : {}),
     label: album.label.trim(),
     catalogNumber: album.catalogNumber.trim(),
     releaseYear: album.editionYear || album.year,
@@ -39,6 +41,7 @@ export function spineDetails(
 export function spineSize(
   packaging: AlbumInput["packaging"],
   count: number,
+  layout?: AlbumInput["layout"],
 ): [number, number] {
   const pair = count === 2;
   switch (packaging) {
@@ -47,6 +50,10 @@ export function spineSize(
     case "Double jewel case":
       return [122, 15.6];
     case "Digipak":
+      if (layout?.panels === 4) return [128, 23];
+      if (layout?.panels === 2) return [128, pair ? 11 : 8];
+      if (layout?.panels === 3 && count === 3) return [128, 17];
+      if (layout?.places || layout?.booklet !== undefined) return [128, 15];
       return [128, pair ? 13 : 9];
     case "Digisleeve":
       return [130, 7];
@@ -140,7 +147,7 @@ export function drawSpine(
   count: number,
   colors: ReturnType<typeof palette>,
 ) {
-  const [length, depth] = spineSize(details.packaging, count);
+  const [length, depth] = spineSize(details.packaging, count, details.layout);
   const w = 2048,
     h = Math.round((w * depth) / length);
   canvas.width = w;

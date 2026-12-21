@@ -48,6 +48,7 @@ export function initialAlbum(entry?: Partial<AlbumInput>): AlbumInput {
     country: "",
     edition: "",
     packaging: "Jewel case",
+    layout: undefined,
     discs: [blankDisc()],
     acquired: "",
     condition: "",

@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { AlbumInput } from "@/catalog/album";
+import type { AlbumInput, LayoutPlan } from "@/catalog/album";
 
 export const actions = {
   "Jewel case": ["Open case", "Close case"],
@@ -17,6 +17,8 @@ export type Parts = {
   title: string;
   artist: string;
   pair: boolean;
+  plan?: LayoutPlan;
+  binding?: number;
   count: number;
 };
 

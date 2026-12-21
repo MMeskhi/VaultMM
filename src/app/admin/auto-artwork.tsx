@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type AlbumInput, slots } from "@/catalog/album";
+import { type AlbumInput, layoutPlan, slots } from "@/catalog/album";
 import {
   type Art,
   leftPanel,
@@ -16,6 +16,7 @@ type Photos = ReturnType<typeof usePhotos>;
 type Task = {
   release: string;
   packaging: AlbumInput["packaging"];
+  layout: AlbumInput["layout"];
   count: number;
   booklet: boolean;
 };
@@ -50,7 +51,12 @@ async function prepare(
   const { release, packaging, count } = task;
   const { role, art } = match;
   const url = `/admin/archive?release=${release}&image=${art.id}`;
-  const frame = photoFrame(packaging, role, count);
+  const frame = photoFrame(
+    packaging,
+    role,
+    count,
+    layoutPlan(packaging, count, task.layout),
+  );
   let review = match.review;
   let zoom = 1;
   if (!task.booklet) {
@@ -120,7 +126,7 @@ export function useAutoArtwork(
   const controller = useRef<AbortController | null>(null);
   const release = album.releaseId;
   const items = results?.release === release ? results?.items : undefined;
-  const roles = slots(album.packaging, album.discs.length);
+  const roles = slots(album.packaging, album.discs.length, album.layout);
   const savedPair =
     roles.includes("Inside right") &&
     ["Inside left", "Inside right"].every((role) => {
@@ -171,6 +177,7 @@ export function useAutoArtwork(
       setTask({
         release: next.releaseId,
         packaging: next.packaging,
+        layout: next.layout,
         count: next.discs.length,
         booklet,
       });
@@ -190,7 +197,10 @@ export function useAutoArtwork(
         list = (await response.json()) as Art[];
       }
       signal.throwIfAborted();
-      const plan = matchArtwork(list, slots(task.packaging, task.count));
+      const plan = matchArtwork(
+        list,
+        slots(task.packaging, task.count, task.layout),
+      );
       const queue: Match[] = task.booklet
         ? plan.pages.map((art) => ({ role: "Booklet", art }))
         : plan.matches;

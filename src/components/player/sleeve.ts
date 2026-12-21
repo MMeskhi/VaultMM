@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { block, mould, print, seat } from "./paper";
+import { pocket as addPocket, block, mould, print, seat } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 const { PI } = Math;
@@ -57,7 +57,17 @@ function gatefold(options: Parts): Structure {
   const left = seat(hinge, -width / 2, 0, binding / 2);
   const right = seat(spread, width / 2, 0, 0);
 
+  const places = options.plan?.places ?? (options.pair ? [0, 1] : [1]);
+  const inner = options.plan?.inner;
+  // An inward-opening lip lifts away from the spine as the spread flattens.
+  const lips: THREE.Group[] = [];
   for (const panel of [left, right]) {
+    const index = panel === left ? 0 : 1;
+    const side = index === 0 ? -1 : 1;
+    const inset = index === inner;
+    const lip = seat(panel, inset ? (side * width) / 2 : 0, 0, -1.65);
+    const sheet = seat(lip, -lip.position.x, 0, 1.65);
+    lips.push(lip);
     const stock = mould(panel);
     stock.block(kraft, 0, 0, -3, width, height, 1);
     const cover = print(
@@ -71,46 +81,68 @@ function gatefold(options: Parts): Structure {
     const inside = panel === left ? "Inside left" : "Inside right";
     const role =
       panel === left &&
-      !options.pair &&
+      !places.includes(index) &&
+      options.plan?.booklet === undefined &&
       !options.maps.has(inside) &&
       options.maps.has("Booklet")
         ? "Booklet"
         : inside;
-    const lining = print(options, role, width, height);
-    const pocket = panel === right || options.pair;
+    const pocket = places.includes(index);
+    const face = print(options, role, width, height);
+    const cut = pocket && options.plan?.notch;
+    const lining = cut
+      ? cutSheet(face, height, (index === 0) !== inset ? "left" : "right")
+      : face;
     lining.position.z = pocket ? -0.13 : -2.48;
-    panel.add(cover, lining);
+    panel.add(cover);
+    sheet.add(lining);
+    if (options.plan?.booklet === index) addPocket(panel, options, -2.4);
     if (pocket) {
       // The full interior print forms the pocket. Glue three edges and
       // leave the outer edge open for the 1.2 mm disc.
-      stock.block(kraft, 0, 0, -0.475, width, height, board);
+      if (!cut) block(sheet, kraft, 0, 0, -0.475, width, height, board);
       for (const side of [-1, 1])
         stock.block(kraft, 0, side * (height / 2 - 1.5), -1.65, width, 3, 1.7);
-      const inner = (panel === right ? -1 : 1) * (width / 2 - 1.5);
-      stock.block(kraft, inner, 0, -1.65, 3, height - 6, 1.7);
+      const glued = side * (inset ? 1 : -1) * (width / 2 - 1.5);
+      stock.block(kraft, glued, 0, -1.65, 3, height - 6, 1.7);
     }
     stock.assemble();
   }
 
-  const sides = options.pair ? [-1, 1] : [1];
-  const seats = sides.map((side) => seat(side < 0 ? left : right, 0, 0, -1.65));
+  const sides = places.map((i) => (i === 0 ? -1 : 1));
+  const exits = places.map((i, n) => (i === inner ? -sides[n] : sides[n]));
+  const seats = places.map((i) => seat(lips[i], -lips[i].position.x, 0, 0));
   const revealDistance = width / 2 + 2;
   return {
     root,
     seats,
     width: options.pair ? 460 : 396,
-    slide: sides.map((side) => new THREE.Vector3(side * 64, 0, 0)),
+    slide: exits.map(
+      (side, i) =>
+        new THREE.Vector3(side * 64, 0, places[i] === inner ? 3.2 : 0),
+    ),
     pose(open, hover) {
       // Two real folds share the angle, keeping the printed spine rigid.
       spine.rotation.y = hinge.rotation.y =
         ((1 - open) * (PI - 0.035 * hover)) / 2;
+      if (inner !== undefined)
+        lips[inner].rotation.y =
+          (inner === 0 ? -1 : 1) *
+          0.05 *
+          THREE.MathUtils.smoothstep(open, 0.58, 0.86);
       const distance =
-        revealDistance * THREE.MathUtils.smoothstep(open, 0.53, 1);
+        revealDistance *
+        THREE.MathUtils.smoothstep(open, inner === undefined ? 0.53 : 0.82, 1);
       spread.position.x =
         THREE.MathUtils.lerp(-width / 2, binding / 2, open) -
-        (options.pair ? 0 : distance / 2);
+        (sides.reduce(
+          (sum, side, i) => sum + (places[i] === inner ? 0 : side),
+          0,
+        ) *
+          distance) /
+          2;
       seats.forEach((disc, i) => {
-        disc.position.x = sides[i] * distance;
+        disc.position.x = -lips[places[i]].position.x + exits[i] * distance;
       });
     },
   };
@@ -120,16 +152,16 @@ function slipcase(options: Parts): Structure {
   const root = new THREE.Group();
   const envelope = seat(root, 0, 0, 0);
   const depth = options.pair ? 5.8 : 3.6;
-  const front = cutSheet(
-    print(options, "Front", width, height),
-    height,
-    "right",
-  );
-  const back = cutSheet(
-    print(options, "Back", width, height),
-    height,
-    options.pair ? "right" : "left",
-  );
+  function cover(role: string, notch: "left" | "right") {
+    const face = print(options, role, width, height);
+    if (options.plan?.notch !== false) return cutSheet(face, height, notch);
+    const layer = seat(envelope, 0, 0, 0);
+    block(layer, kraft, 0, 0, -board / 2 - 0.01, width, height, board);
+    layer.add(face);
+    return layer;
+  }
+  const front = cover("Front", "right");
+  const back = cover("Back", options.pair ? "right" : "left");
   front.position.z = depth / 2;
   back.rotation.y = PI;
   back.position.z = -depth / 2;

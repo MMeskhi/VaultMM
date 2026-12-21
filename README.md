@@ -53,6 +53,18 @@ To restore, open **Backups** in an empty catalog, select a trusted ZIP, review t
 
 The format uses standard ZIP without ZIP64. Keep archives below 4 GiB and 65,535 entries. Browser memory and hosting limits can be lower. Hosted restores send photos individually and catalog metadata in a single request. For large collections retain a separate database and object storage backup.
 
+## Customize a copy
+
+In **My albums**, add or edit an album. Open **Packaging**, choose the case and disc count, then expand **Customize packaging**. The diagram shows the open case. Moving a disc to an occupied position swaps the discs and keeps their tracklists and label photos together.
+
+- Choose black, white or clear trays for jewel cases and Digipaks. A photo of a tray keeps its original color.
+- Choose two, three or four Digipak panels. To display three discs in a standard three-panel case, select **Show all three discs together**.
+- On a Digisleeve, the orange edges mark the openings. One pocket can open toward the spine. Digisleeves and cardboard sleeves can have thumb notches.
+- Place a booklet pocket on a free Digipak or Digisleeve panel. Add the first booklet page in **Artwork** to show it in the pocket.
+- Enable **Outer slipcase** to add a jacket that slides off when the case opens. It uses the covers until you add separate slipcase photos.
+
+Use **Preview** to try the model. Return to the editor, tap **Done**, then save the album. **Reset layout** restores the standard arrangement for that case. Saved photos remain available in **Artwork**.
+
 ## Handling an album
 
 Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
@@ -67,17 +79,17 @@ VaultMM generates the **spine** from the front cover’s colors and the album de
 
 **Browse release artwork** stays open between crops and marks images in use. Archive scans skip automatic perspective correction. **Use photo** stages a crop, **Adjust crop** reopens the original while staged, and **Preview** shows the result before upload. Saving sends only the cropped files, so keep the originals separately.
 
-| Packaging         | How it opens                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| Jewel case        | Swing the clear lid to the left.                                                            |
-| Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray.                 |
-| Digipak           | Unfold both wings to expose the centre panel and moulded trays.                             |
-| Digisleeve        | Open the gatefold and slide the CD out to the right. Two discs slide out on opposite sides. |
-| Cardboard sleeve  | Slide the disc sideways through the notched edge. Two discs exit opposite edges.            |
-| Box set           | Lift off the lid and set it beside the box.                                                 |
-| Other             | Open a cloth-bound folio with an elastic strap.                                             |
+| Packaging         | How it opens                                                                |
+| ----------------- | --------------------------------------------------------------------------- |
+| Jewel case        | Swing the clear lid to the left.                                            |
+| Double jewel case | Open the lid, then choose **Turn tray** or press T to reveal the back tray. |
+| Digipak           | Unfold two to four panels to expose the trays and any booklet pocket.       |
+| Digisleeve        | Open the gatefold and slide a disc out through its outer or inner edge.     |
+| Cardboard sleeve  | Slide the disc sideways out of the sleeve. Two discs exit opposite edges.   |
+| Box set           | Lift off the lid and set it beside the box.                                 |
+| Other             | Open a cloth-bound folio with an elastic strap.                             |
 
-These are representative layouts. Two-disc copies have two physical positions. Releases with three or more discs use a selector to load each disc into a single position.
+Two-disc copies have two physical positions. A configured Digipak can show up to four discs together with one per panel. Other larger sets use a selector to load one disc at a time.
 
 The viewer loads Three.js on demand on the album page and in the editor’s 3D preview. WebGL textures use the same-origin `/artwork/[id]?texture` route, which checks photo visibility before reading and resizing the image. The originals retain their existing delivery path. No public bucket or additional browser permissions are needed.
 

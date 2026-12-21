@@ -83,7 +83,10 @@ export function Cover({
 }
 
 export function Overview({ album, photos, go, addNext, auto }: Props) {
-  const roles = [...slots(album.packaging, album.discs.length), "Booklet"];
+  const roles = [
+    ...slots(album.packaging, album.discs.length, album.layout),
+    "Booklet",
+  ];
   const filled = roles.filter((r) => photos.views(r).length);
   const count = trackCount(album.discs);
   const tracks = album.discs.flatMap((d) => d.tracks);
@@ -100,6 +103,10 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
       : "";
   const summaries = [
     album.packaging +
+      (album.layout?.panels && album.packaging === "Digipak"
+        ? ` · ${album.layout.panels} panels`
+        : "") +
+      (album.layout?.slipcase ? " · slipcase" : "") +
       " · " +
       album.discs.length +
       (album.discs.length === 1 ? " disc" : " discs"),

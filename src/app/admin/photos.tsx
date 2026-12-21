@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AlbumInput } from "@/catalog/album";
+import { type AlbumInput, layoutPlan } from "@/catalog/album";
 import { photoFrame } from "@/catalog/photo-frame";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
@@ -218,6 +218,7 @@ export function Photos({
   allowGuide,
   roles,
   packaging,
+  layout,
   count,
   photos,
 }: {
@@ -227,6 +228,7 @@ export function Photos({
   allowGuide: boolean;
   roles: string[];
   packaging: AlbumInput["packaging"];
+  layout: AlbumInput["layout"];
   count: number;
   photos: ReturnType<typeof usePhotos>;
 }) {
@@ -263,7 +265,8 @@ export function Photos({
     ]),
   ];
   const role = choices.includes(selected) ? selected : "Front";
-  const frame = photoFrame(packaging, role, count);
+  const plan = layoutPlan(packaging, count, layout);
+  const frame = photoFrame(packaging, role, count, plan);
   const current = views(role);
   const total = choices.reduce((n, k) => n + views(k).length, 0);
   const canAdd = roles.includes(role) || role === "Booklet";
@@ -279,7 +282,7 @@ export function Photos({
           key={session.index}
           role={session.key}
           packaging={packaging}
-          frame={photoFrame(packaging, session.key, count)}
+          frame={photoFrame(packaging, session.key, count, plan)}
           file={session.files[session.index]}
           previous={session.previous}
           archive={Boolean(session.archive)}
@@ -526,7 +529,10 @@ export function Photos({
                     className="mx-auto mb-1 size-10 object-contain"
                   />
                 ) : (
-                  <PhotoGuide small frame={photoFrame(packaging, k, count)} />
+                  <PhotoGuide
+                    small
+                    frame={photoFrame(packaging, k, count, plan)}
+                  />
                 )}
                 {k}
               </button>

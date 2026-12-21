@@ -140,10 +140,15 @@ export function seat(parent: THREE.Group, x: number, y: number, z: number) {
   return anchor;
 }
 
-export function hub(parent: THREE.Group, x: number, z: number) {
+export function hub(
+  parent: THREE.Group,
+  x: number,
+  z: number,
+  color = 0x262528,
+) {
   const anchor = seat(parent, x, 0, z + 1.5);
   const resin = new THREE.MeshPhongMaterial({
-    color: 0x262528,
+    color,
     specular: 0x555555,
     shininess: 33,
   });
@@ -168,4 +173,18 @@ export function hub(parent: THREE.Group, x: number, z: number) {
   }
   anchor.add(new THREE.Mesh(rings, resin), teeth);
   return anchor;
+}
+
+// A thin booklet sits behind a printed retaining flap. Its upper edge and
+// stepped page block remain visible even before a booklet scan is supplied.
+export function pocket(parent: THREE.Group, options: Parts, z: number) {
+  block(parent, 0xeae4d6, 0, 2, z + 0.42, 119, 119, 0.8);
+  const page = print(options, "Booklet", 118, 118);
+  page.position.set(0, 2, z + 0.88);
+  parent.add(page);
+  const flap = block(parent, 0xb9ab95, 0, -43, z + 1.18, 130, 41, 0.5);
+  if (options.maps.has("Booklet")) flap.userData.role = "Booklet";
+  block(parent, 0xe6decc, 0, -23, z + 1.46, 130, 0.65, 0.1);
+  for (const side of [-1, 1])
+    block(parent, 0xb9ab95, side * 63, -43, z + 0.5, 3, 41, 1);
 }

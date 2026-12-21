@@ -46,7 +46,11 @@ export async function POST(request: Request) {
     .max(500)
     .safeParse(form.getAll("dismissed"));
   if (!ignored.success) return fail("Invalid artwork preferences.");
-  const allowed = slots(details.packaging, details.discs.length);
+  const allowed = slots(
+    details.packaging,
+    details.discs.length,
+    details.layout,
+  );
   const uploads: (
     | { role: string; image: Uint8Array }
     | { role: string; pending: string }

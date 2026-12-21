@@ -1,4 +1,4 @@
-import type { AlbumInput } from "./album";
+import type { AlbumInput, LayoutPlan } from "./album";
 
 type Packaging = AlbumInput["packaging"];
 
@@ -19,8 +19,7 @@ const tray: Size = [125.7, 122.7];
 const panel: Size = [135, 128];
 const sleeve: Size = [132, 130];
 
-// Match the printed faces in components/player. Two discs share a special
-// layout. Larger sets use the standard layout with a disc selector.
+// Match the printed faces in components/player.
 function surface(packaging: Packaging, role: string, pair: boolean): Size {
   switch (packaging) {
     case "Jewel case":
@@ -58,6 +57,7 @@ const guides: Record<string, string> = {
     "Open the package, remove any disc and frame only the left panel.",
   "Inside right":
     "Open the package, remove any disc and frame only the right panel.",
+  "Inner right": "Unfold the package and frame the third panel from the left.",
   "Center panel":
     "Unfold both wings and line up the center panel between its two folds.",
   Insert: "Lay the loose insert flat and line up its four corners.",
@@ -71,6 +71,7 @@ export function photoFrame(
   packaging: Packaging,
   role: string,
   count: number,
+  plan?: LayoutPlan,
 ): PhotoFrame {
   if (/^Disc \d+$/.test(role))
     return {
@@ -80,6 +81,22 @@ export function photoFrame(
       guide:
         "Place the label face up. Match the outer rim and center hole to the circles.",
     };
+  if (role === "Slipcase front" || role === "Slipcase back") {
+    const [width, height] =
+      packaging === "Double jewel case" || packaging === "Jewel case"
+        ? [145, 128]
+        : packaging === "Digipak" || packaging === "Other"
+          ? [143, 135]
+          : packaging === "Box set"
+            ? [151, 151]
+            : [135, 133];
+    return {
+      width,
+      height,
+      shape: "rectangle",
+      guide: "Remove the outer slipcase and frame its full printed face.",
+    };
+  }
   if (role === "Booklet")
     return {
       width: 120,
@@ -91,6 +108,7 @@ export function photoFrame(
   const [width, height] = surface(packaging, role, pair);
   if (
     packaging === "Cardboard sleeve" &&
+    plan?.notch !== false &&
     (role === "Front" || role === "Back")
   ) {
     const notch = role === "Front" || pair ? "right" : "left";
@@ -101,6 +119,19 @@ export function photoFrame(
       notch,
       guide: `Line up the ${role.toLowerCase()} of the sleeve with the thumb notch on the ${notch}.`,
     };
+  }
+  if (packaging === "Digisleeve" && plan?.notch) {
+    const panel = plan.roles.indexOf(role);
+    if (plan.places.includes(panel)) {
+      const notch = (panel === 0) !== (panel === plan.inner) ? "left" : "right";
+      return {
+        width,
+        height,
+        shape: "rectangle",
+        notch,
+        guide: `Remove the disc. Frame the inside print with its thumb notch on the ${notch}.`,
+      };
+    }
   }
   const frame: PhotoFrame = {
     width,
@@ -123,7 +154,9 @@ export function photoFrame(
   if (
     role === "Box interior" ||
     (packaging === "Digipak" &&
-      (role === "Inside right" || (pair && role === "Inside left")))
+      (plan
+        ? plan.places.some((i) => plan.roles[i] === role)
+        : role === "Inside right" || (pair && role === "Inside left")))
   )
     frame.hubX = width / 2;
   return frame;

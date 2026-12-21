@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { layoutPlan } from "@/catalog/album";
 import { type Photo, textureUrl } from "./artwork";
 import { makeBox } from "./box";
 import { makeCase } from "./case";
@@ -6,7 +7,8 @@ import { makeDiscs, printedLabel } from "./disc";
 import { makeDigipak, makeFolio } from "./foldout";
 import { insert } from "./paper";
 import { makeSleeve } from "./sleeve";
-import { coverPalette, drawSpine, type SpineDetails } from "./spine";
+import { wrap } from "./slipcase";
+import { coverPalette, drawSpine, type SpineDetails, spineSize } from "./spine";
 import type { Parts, Structure } from "./structure";
 
 export type Copy = SpineDetails & {
@@ -105,6 +107,7 @@ export async function buildModel(
 ) {
   const { title, artist, packaging, artwork } = copy;
   const pair = copy.discNames.length === 2;
+  const plan = layoutPlan(packaging, copy.discNames.length, copy.layout);
   const photos = new Map<string, Photo>();
   for (const photo of artwork) {
     if (photo.role === "Spine") continue;
@@ -121,17 +124,30 @@ export async function buildModel(
   if (front) maps.set("Front", texture(front));
   for (const role of photos.keys()) {
     if (role === "Front" || role.startsWith("Disc ")) continue;
-    if (pair && role === "Booklet") continue;
+    if (pair && role === "Booklet" && plan.booklet === undefined) continue;
     maps.set(role, texture());
   }
-  const design: Structure = designs[packaging]({
+  const parts: Parts = {
+    plan,
+    binding: spineSize(packaging, copy.discNames.length, copy.layout)[1],
     title,
     artist,
     packaging,
     maps,
     pair,
     count: copy.discNames.length,
-  });
+  };
+  const bare = designs[packaging](parts);
+  const design = plan.slipcase ? wrap(bare, parts) : bare;
+  if (
+    pair &&
+    plan.places[0] === 1 &&
+    packaging !== "Digipak" &&
+    packaging !== "Digisleeve"
+  ) {
+    design.seats = [...design.seats].reverse();
+    if (design.slide) design.slide = [...design.slide].reverse();
+  }
   async function populate(
     map: THREE.Texture,
     photo: Photo,
@@ -184,7 +200,7 @@ export async function buildModel(
   }));
   let current = 1;
   function changeDisc(number: number) {
-    if (pair || number === current || signal.aborted) return;
+    if (mounts.length > 1 || number === current || signal.aborted) return;
     const print = mounts[0].disc.getObjectByName("print");
     if (!(print instanceof THREE.Mesh)) return;
     labels.abort();
@@ -194,5 +210,5 @@ export async function buildModel(
     print.material.map = label(number);
     redraw();
   }
-  return { design, mounts, changeDisc, tint: tint(front) };
+  return { design, mounts, plan, changeDisc, tint: tint(front) };
 }

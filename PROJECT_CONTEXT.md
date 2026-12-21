@@ -4,6 +4,8 @@ VaultMM is Mikheil Meskhi’s personal archive of physical media. Music is the f
 
 ## Where we left off
 
+**Packaging → Customize packaging** opens a [diagram and controls](src/app/admin/configurator.tsx) for each copy. Optional `layout` in the album JSON travels through recovery, saves and backups without a migration. [layoutPlan](src/catalog/album.ts) maps disc numbers to positions counted from zero on the left of the open case. Keep the editor, capture guides, missing-photo counts, spine and public viewer in sync. Existing albums keep the default layout. Choosing a Digipak panel count explicitly enables a separate tray for each disc that fits. A free panel can hold a booklet pocket. The [slipcase](src/components/player/slipcase.ts) falls back to the cover photos. A phone-width Chrome trial covered saving and reopening a custom Digipak, an inner Digisleeve opening and reversed swing trays. A physical iPhone check remains open.
+
 **My albums → Backups** offers owner-only [ZIP, JSON and CSV downloads](src/app/admin/backup/files/route.ts). The [browser check](src/catalog/check-backup.ts) verifies the original ZIP locally. Restore requires an empty catalog and explicit confirmation of publication status. Temporary photos use detached rows marked with a restore hash. The [transaction](src/db/backup.ts) preserves IDs, private details, positions and publication flags. Retry or hosted cleanup can remove abandoned uploads after 24 hours. No migration is needed. An isolated local browser trial restored 31 copies with 48 photos and compared the second export. Hosted storage and physical iPhone verification remain open.
 
 The owner’s [My albums dashboard](src/app/admin/catalog-list.tsx) has cover thumbnails, a draft shortcut, recent copies, publication tabs, search, sorting, completeness checks and possible duplicate flags. [Bulk editing](src/app/admin/bulk/route.ts) replaces one field (genres, label or country) across up to 50 reviewed copies with transactional version checks. Creation dates are server-generated in private JSON on first save. Older copies stay undated. The [dashboard query](src/db/catalog.ts) returns counts and missing surfaces without sending private notes or tracklists. No migration required.
@@ -70,17 +72,17 @@ The selected packaging and disc count determine available photo slots. [Frame de
 
 When changing a package, check its slots, frame dimensions, printed mesh and opening motion together. The [frame tests](tests/photo-frame.test.mjs) cover the guide definitions and the [packaging tests](tests/packaging.test.mjs) compare them with the meshes. Geometry uses millimetres. [Structure](src/components/player/structure.ts) defines the shared contract.
 
-| Packaging         | Model                                          | Physical interaction                                                                                       |
-| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                                                                                  |
-| Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.                                                             |
-| Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two wings with moulded trays.                                                                       |
-| Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Full inside panels. One CD slides right, two slide out on opposite sides. Legacy Pocket scans stay stored. |
-| Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.                                                             |
-| Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                                                                                |
-| Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.                                                                      |
+| Packaging         | Model                                          | Physical interaction                                                                                     |
+| ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Jewel case        | [case.ts](src/components/player/case.ts)       | Swing the clear lid left.                                                                                |
+| Double jewel case | [case.ts](src/components/player/case.ts)       | Turn the hinged tray to expose the lower disc.                                                           |
+| Digipak           | [foldout.ts](src/components/player/foldout.ts) | Unfold two to four panels with selectable tray colors, disc positions and a booklet pocket.              |
+| Digisleeve        | [sleeve.ts](src/components/player/sleeve.ts)   | Outer openings by default. One can face inward. Optional thumb notches. Legacy Pocket scans stay stored. |
+| Cardboard sleeve  | [sleeve.ts](src/components/player/sleeve.ts)   | Slide discs sideways through notched openings.                                                           |
+| Box set           | [box.ts](src/components/player/box.ts)         | Lift and turn over the lid.                                                                              |
+| Other             | [foldout.ts](src/components/player/foldout.ts) | Slide the elastic and open the folio.                                                                    |
 
-Two-disc copies have separate seats. Larger sets use a selector and one seat. [Disc geometry](src/components/player/disc.ts) shares the reflective underside while each label stays independent. Visitors can lift, tilt, flip, spin, zoom and return the disc.
+Two-disc copies have separate seats. Configured Digipaks can mount three or four discs on individual panels. Other larger sets use a selector and one seat. [Disc geometry](src/components/player/disc.ts) shares the reflective underside while each label stays independent. Visitors can lift, tilt, flip, spin, zoom and return the disc.
 
 ## Performance and verification
 

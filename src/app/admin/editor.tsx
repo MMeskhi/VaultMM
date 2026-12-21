@@ -88,7 +88,7 @@ export function Editor({ entry, hosted, copies }: Props) {
     () => copies.filter((c) => c.id !== entry?.id),
     [copies, entry],
   );
-  const roles = slots(album.packaging, album.discs.length);
+  const roles = slots(album.packaging, album.discs.length, album.layout);
   const stagedArchive = pictures.some((p) => p.archive);
   const imported =
     stagedArchive ||
@@ -133,6 +133,15 @@ export function Editor({ entry, hosted, copies }: Props) {
         );
         auto.start(next);
       }
+    } else if (next.layout?.panels !== album.layout?.panels) {
+      // Keep accepted crops for unchanged faces when adding a fold.
+      const valid = slots(next.packaging, next.discs.length, next.layout);
+      photos.setPictures((old) =>
+        old.filter(
+          (p) => !p.automatic || p.key === "Booklet" || valid.includes(p.key),
+        ),
+      );
+      if (auto.loading || auto.items) auto.start(next);
     }
     setAlbum((old) => ({ ...old, ...patch }));
     setError("");
@@ -216,7 +225,11 @@ export function Editor({ entry, hosted, copies }: Props) {
       );
       return;
     }
-    const available = slots(candidate.packaging, candidate.discs.length);
+    const available = slots(
+      candidate.packaging,
+      candidate.discs.length,
+      candidate.layout,
+    );
     const misplaced = pictures.find(
       (p) => p.key !== "Booklet" && !available.includes(p.key),
     );
@@ -507,6 +520,21 @@ export function Editor({ entry, hosted, copies }: Props) {
                   if (next.releaseId !== album.releaseId && album.releaseId)
                     photos.setDismissed([]);
                 }
+                if (next.packaging !== album.packaging)
+                  next = { ...next, layout: undefined };
+                else if (
+                  next.discs.length !== album.discs.length &&
+                  next.layout
+                )
+                  next = {
+                    ...next,
+                    layout: {
+                      ...next.layout,
+                      places: undefined,
+                      inner: undefined,
+                      booklet: undefined,
+                    },
+                  };
                 setAlbum(next);
                 go("Overview");
                 if (fill) auto.start(next);
@@ -591,6 +619,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                       release={album.releaseId}
                       saved={entry?.artworkSources}
                       roles={roles}
+                      layout={album.layout}
                       packaging={album.packaging}
                       count={album.discs.length}
                       photos={photos}

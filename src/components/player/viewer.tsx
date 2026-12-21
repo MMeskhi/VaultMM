@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { layoutPlan } from "@/catalog/album";
 import { Button } from "@/components/ui/button";
 import { textureUrl } from "./artwork";
 import type { Copy } from "./model";
@@ -62,6 +63,7 @@ export function Viewer({
   const held = mode === "held";
   const open = mode === "open";
   const pair = count === 2;
+  const multiple = layoutPlan(packaging, count, copy.layout).places.length > 1;
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
   const swing = packaging === "Double jewel case";
   const [unpack, pack] = actions[packaging];
@@ -71,7 +73,9 @@ export function Viewer({
       ? swing && pair
         ? `Pick up disc ${disc}`
         : "Pick up disc"
-      : unpack;
+      : copy.layout?.slipcase
+        ? "Slide out & open"
+        : unpack;
   function advance() {
     player.current?.go(open ? "held" : "open");
   }
@@ -144,7 +148,11 @@ export function Viewer({
           </Link>
         )}
         <p className="label text-right">
-          {packaging} · {count} {count === 1 ? "disc" : "discs"}
+          {packaging}
+          {packaging === "Digipak" && copy.layout?.panels
+            ? ` · ${copy.layout.panels} panels`
+            : ""}{" "}
+          · {count} {count === 1 ? "disc" : "discs"}
         </p>
       </header>
       <div className="px-margin text-center">
@@ -259,8 +267,8 @@ export function Viewer({
               : open
                 ? swing
                   ? "Turn the tray · Drag to rotate"
-                  : pair
-                    ? "Pick up either disc · Drag to turn"
+                  : multiple
+                    ? "Pick up a disc · Drag to turn"
                     : "Pick up the disc · Drag to turn"
                 : "Drag to turn · Select the cover to open"}
           </p>
@@ -278,7 +286,7 @@ export function Viewer({
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 sm:gap-x-7">
           {ready && (
             <>
-              {open && count > 2 && (
+              {open && count > 2 && !multiple && (
                 <select
                   aria-label="Choose disc"
                   value={disc}
@@ -294,8 +302,8 @@ export function Viewer({
                   ))}
                 </select>
               )}
-              {open && pair && !swing ? (
-                <div className="flex gap-2">
+              {open && multiple && !swing ? (
+                <div className="flex flex-wrap justify-center gap-2">
                   {numbers.map((n) => (
                     <Button
                       key={n}

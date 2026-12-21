@@ -1,6 +1,13 @@
-import { type AlbumInput, type Disc, packages, slots } from "@/catalog/album";
+import {
+  type AlbumInput,
+  type Disc,
+  type Layout,
+  packages,
+  slots,
+} from "@/catalog/album";
 import { blankDisc } from "@/catalog/editor";
 import { Button } from "@/components/ui/button";
+import { Configurator } from "./configurator";
 import styles from "./editor.module.css";
 import { Tracklist } from "./tracklist";
 
@@ -83,9 +90,26 @@ export function Sections({
       discs: album.discs.map((d, i) => (i === index ? { ...d, ...patch } : d)),
     });
   }
-  function layout(packaging: AlbumInput["packaging"], count: number) {
+  function layout(
+    packaging: AlbumInput["packaging"],
+    count: number,
+    custom?: Layout,
+  ) {
+    if (
+      packaging === album.packaging &&
+      count !== album.discs.length &&
+      album.layout
+    )
+      custom = {
+        ...album.layout,
+        places: undefined,
+        inner: undefined,
+        booklet: undefined,
+      };
+    const before = slots(album.packaging, album.discs.length, album.layout);
+    const after = slots(packaging, count, custom);
     const orphan = photos.filter(
-      (role) => role !== "Booklet" && !slots(packaging, count).includes(role),
+      (role) => before.includes(role) && !after.includes(role),
     );
     const loss = album.discs
       .slice(count)
@@ -108,6 +132,7 @@ export function Sections({
       return;
     change({
       packaging,
+      layout: custom,
       discs: Array.from(
         { length: count },
         (_, i) => album.discs[i] ?? blankDisc(),
@@ -148,9 +173,15 @@ export function Sections({
             </select>
           </label>
         </div>
+        <Configurator
+          album={album}
+          set={(custom) => layout(album.packaging, album.discs.length, custom)}
+        />
         <p className="mt-5 text-sm text-muted">
           Check the physical copy before cropping. This layout has spaces for{" "}
-          {slots(album.packaging, album.discs.length).join(", ").toLowerCase()}{" "}
+          {slots(album.packaging, album.discs.length, album.layout)
+            .join(", ")
+            .toLowerCase()}{" "}
           and booklet pages.
         </p>
       </>

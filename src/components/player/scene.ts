@@ -87,7 +87,10 @@ export async function createScene(
   let lift = 0;
   let speed = 0;
   let last = 0;
-  let number = 1;
+  const swingDisc = (back: boolean) =>
+    model.plan.places.indexOf(Number(back)) + 1;
+  let number = design.swing && mounts.length === 2 ? swingDisc(false) : 1;
+  if (number !== 1) callbacks.select(number);
   let overDisc = 0;
   let turnPosition = 0;
   let backTray = false;
@@ -116,7 +119,7 @@ export async function createScene(
   function turnTray(back = !backTray) {
     if (!design.swing) return;
     backTray = back;
-    if (mounts.length === 2) changeDisc(back ? 2 : 1);
+    if (mounts.length === 2) changeDisc(swingDisc(back));
     callbacks.turn(back);
     highlight();
     draw();
@@ -228,7 +231,8 @@ export async function createScene(
     const [intersection] = ray.intersectObject(body, true, hits);
     if (mode === "open") {
       for (const [index, mount] of mounts.entries()) {
-        if (design.swing && index !== Number(backTray)) continue;
+        if (design.swing && model.plan.places[index] !== Number(backTray))
+          continue;
         const contact = discHit(mount.disc);
         if (!contact) continue;
         centre.setFromMatrixPosition(mount.disc.matrixWorld);
@@ -261,7 +265,8 @@ export async function createScene(
       activate: () => callbacks.read(name),
     });
     if (mode === "closed") {
-      if (role && role !== "Front") return inspect(role);
+      if (role && role !== "Front" && role !== "Slipcase front")
+        return inspect(role);
       const cover = body.worldToLocal(point);
       if (cover.x > 42 && cover.z > 0 && x > 0)
         return {
@@ -362,7 +367,12 @@ export async function createScene(
     // Restart at a single frame after idling, without a jump on the first drag.
     const dt = last ? clamp(now - last, 1, 80) : 1000 / 60;
     const ease = reduced.matches ? 1 : 1 - Math.exp(-dt / 70);
-    const step = reduced.matches ? 2 : dt / 620;
+    const unfolding = position < 1 || target === 0;
+    const duration =
+      620 +
+      (model.plan.slipcase ? 310 : 0) +
+      (copy.packaging === "Digipak" && model.plan.panels === 4 ? 260 : 0);
+    const step = reduced.matches ? 2 : dt / (unfolding ? duration : 620);
     // The lid must be fully open while a swing tray crosses the spine.
     const waypoint = turnPosition === Number(backTray) ? target : 1;
     const moving = position !== target || turnPosition !== Number(backTray);

@@ -2,10 +2,17 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { slots } from "../src/catalog/album.ts";
+import { Vector3 } from "three";
+import { albumInput, layoutPlan, slots } from "../src/catalog/album.ts";
+import { photoFrame } from "../src/catalog/photo-frame.ts";
 
 const hooks = registerHooks({
   resolve(name, context, next) {
+    if (name.startsWith("@/catalog/"))
+      return next(
+        new URL(`../src/${name.slice(2)}.ts`, import.meta.url).href,
+        context,
+      );
     return next(/^\.\/\w+$/.test(name) ? `${name}.ts` : name, context);
   },
 });
@@ -14,7 +21,29 @@ const { buildModel, dispose } = await import(
 );
 hooks.deregister();
 
-async function setup(t) {
+test("photo guides follow the opening and optional thumb notch", () => {
+  const inner = layoutPlan("Digisleeve", 1, {
+    places: [1],
+    inner: 1,
+    notch: true,
+  });
+  assert.equal(
+    photoFrame("Digisleeve", "Inside right", 1, inner).notch,
+    "left",
+  );
+  assert.equal(
+    photoFrame("Digisleeve", "Inside left", 1, inner).notch,
+    undefined,
+  );
+  const plain = layoutPlan("Cardboard sleeve", 1, { notch: false });
+  assert.equal(
+    photoFrame("Cardboard sleeve", "Front", 1, plain).notch,
+    undefined,
+  );
+  assert.equal(photoFrame("Cardboard sleeve", "Front", 1).notch, "right");
+});
+
+async function setup(t, packaging = "Jewel case", count = 3, layout) {
   const scans = {};
   // Keep decode controllable even after cancellation to simulate a late result.
   globalThis.Image = class {
@@ -41,6 +70,7 @@ async function setup(t) {
         fillText() {},
         measureText: (value) => ({ width: value.length * 20 }),
         scale() {},
+        translate() {},
         beginPath() {},
         arc() {},
         stroke() {},
@@ -53,12 +83,13 @@ async function setup(t) {
     delete globalThis.Image;
     delete globalThis.document;
   });
-  const roles = [...slots("Jewel case", 3), "Booklet", "Spine"];
+  const roles = [...slots(packaging, count, layout), "Booklet", "Spine"];
   const copy = {
     title: "Record",
     artist: "Artist",
-    packaging: "Jewel case",
-    discNames: ["One", "Two", "Three"],
+    packaging,
+    layout,
+    discNames: Array.from({ length: count }, (_, i) => String(i + 1)),
     artwork: roles.map((role) => ({ role, id: role, preview: `blob:${role}` })),
   };
   const draw = t.mock.fn();
@@ -69,7 +100,7 @@ async function setup(t) {
   const { disc } = model.mounts[0];
   t.after(() => {
     dispose(root);
-    dispose(disc);
+    for (const mount of model.mounts) dispose(mount.disc);
   });
   const maps = {};
   root.traverse(({ userData, material }) => {
@@ -131,4 +162,83 @@ test("closing cancels pending case and label scans without redrawing", async (t)
   assert.notEqual(maps.Back.image, scans.Back);
   assert.notEqual(print.material.map.image, scans["Disc 1"]);
   assert.equal(draw.mock.callCount(), 0);
+});
+
+test("layout choices validate and adapt to a smaller format without duplicate seats", () => {
+  assert.equal(
+    albumInput.shape.layout.safeParse({ places: [0, 0] }).success,
+    false,
+  );
+  assert.equal(albumInput.shape.layout.safeParse({ panels: 5 }).success, false);
+  assert.deepEqual(
+    layoutPlan("Digipak", 2, { panels: 2, places: [3, 1] }).places,
+    [0, 1],
+  );
+  assert.equal(
+    layoutPlan("Digipak", 2, { panels: 2, booklet: 1 }).booklet,
+    undefined,
+  );
+  assert.equal(layoutPlan("Digipak", 5, { panels: 4 }).places.length, 1);
+  assert.ok(!slots("Digipak", 1, { panels: 2 }).includes("Center panel"));
+});
+
+for (const panels of [2, 3, 4]) {
+  test(`${panels}-panel Digipak seats stay aligned in reverse disc order and fold back into the slipcase`, async (t) => {
+    const places = Array.from({ length: panels }, (_, i) => panels - i - 1);
+    const { model, scans } = await setup(t, "Digipak", panels, {
+      places,
+      panels,
+      slipcase: true,
+      tray: "White",
+    });
+    const { design, mounts } = model;
+    assert.equal(mounts.length, panels);
+    assert.ok(scans["Slipcase front"] && scans["Slipcase back"]);
+    const positions = () =>
+      mounts.map((m) => m.tray.getWorldPosition(new Vector3()));
+    design.pose(0, 0, 0);
+    const closed = positions();
+    assert.ok(closed.every((v) => Math.abs(v.x) < 2));
+    assert.ok(design.root.children[1].visible);
+    design.pose(0.18, 0, 0);
+    assert.deepEqual(positions(), closed);
+    design.pose(1, 0, 0);
+    assert.equal(design.root.children[1].visible, false);
+    const opened = positions();
+    for (const [i, v] of opened.entries()) {
+      if (i) assert.ok(opened[i - 1].x - v.x > 130);
+      assert.ok(mounts[i].tray.getWorldDirection(new Vector3()).z > 0.99);
+      assert.ok(scans[`Disc ${i + 1}`]);
+    }
+    design.pose(0, 0, 0);
+    assert.deepEqual(positions(), closed);
+  });
+}
+
+for (const side of [0, 1]) {
+  test(`inward sleeve ${side} clears the opposite panel and uses the selected booklet pocket`, async (t) => {
+    const { model, scans } = await setup(t, "Digisleeve", 1, {
+      places: [side],
+      inner: side,
+      booklet: 1 - side,
+    });
+    const seat = model.mounts[0];
+    model.design.pose(1, 0, 0);
+    assert.ok(scans.Booklet);
+    assert.equal(Math.sign(seat.slide.x), side === 0 ? 1 : -1);
+    const start = seat.tray.getWorldPosition(new Vector3());
+    assert.ok(start.z > 3 && Math.abs(start.x) < 6);
+    assert.ok(Math.abs(start.x + seat.slide.x) > 61);
+  });
+}
+test("paired cardboard sleeves reverse the labels and preserve extraction directions", async (t) => {
+  const { model } = await setup(t, "Cardboard sleeve", 2, { places: [1, 0] });
+  model.design.pose(1, 0, 0);
+  for (const [index, m] of model.mounts.entries()) {
+    assert.equal(
+      Math.sign(m.tray.getWorldPosition(new Vector3()).x),
+      index === 0 ? 1 : -1,
+    );
+    assert.equal(Math.sign(m.slide.x), index === 0 ? 1 : -1);
+  }
 });

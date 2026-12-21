@@ -50,6 +50,10 @@ function ribs(
 
 export function makeCase(options: Parts): Structure {
   const { maps, pair, packaging } = options;
+  const trayColor = options.plan?.tray ?? "Black";
+  const white = trayColor === "White",
+    clear = trayColor === "Clear";
+  const plastic = white ? 0xeeeae2 : clear ? 0xcad3d5 : 0x27272a;
   const swing = packaging === "Double jewel case";
   const root = new THREE.Group();
   const base = new THREE.Group();
@@ -60,12 +64,12 @@ export function makeCase(options: Parts): Structure {
   const top = mould(lid);
 
   const resin = new THREE.MeshPhongMaterial({
-    color: 0x27272a,
+    color: plastic,
     specular: 0x404044,
     shininess: 28,
   });
   const black = new THREE.MeshPhongMaterial({
-    color: 0x101113,
+    color: white ? 0xd1cec6 : clear ? 0x9ca7ab : 0x101113,
     specular: 0x333337,
   });
   const rim = new THREE.MeshPhongMaterial({
@@ -162,16 +166,25 @@ export function makeCase(options: Parts): Structure {
   bottom.assemble();
 
   function bed(group: THREE.Group, role: string, d = 2.7) {
-    block(group, 0x27272a, 6, 0, -d / 2, 126, 123, d, 0.5);
+    const bed = block(group, plastic, 6, 0, -d / 2, 126, 123, d, 0.5);
+    if (clear) {
+      Object.assign(bed.material, {
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.2,
+        shininess: 95,
+      });
+      if (!maps.has(role)) face(group, role, 125.7, 122.7, 6, -d + 0.05);
+    }
     if (maps.has(role)) face(group, role, 125.7, 122.7, 6, 0.05);
-    return hub(group, 5, 0.06);
+    return hub(group, 5, 0.06, plastic);
   }
   const seats: THREE.Group[] = [];
   const leaf = anchor(root, -57, 0, 6);
   if (swing) {
     // A thick two-level case. The upper tray pivots over the booklet.
     tray.position.z = -depth;
-    block(tray, 0x19191b, 6, 0, -2.5, 126, 123, 2.4);
+    block(tray, plastic, 6, 0, -2.5, 126, 123, 2.4);
     const upper = anchor(leaf, 57, 0, -5);
     seats.push(bed(upper, "Front tray"));
     const back = bed(tray, "Back tray");

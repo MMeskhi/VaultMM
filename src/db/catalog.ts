@@ -124,6 +124,7 @@ export async function dashboardCopies() {
       year: sql<string>`${albums.details}->>'year'`,
       label: sql<string>`${albums.details}->>'label'`,
       genres: sql<string>`${albums.details}->>'genres'`,
+      layout: sql<AlbumInput["layout"]>`${albums.details}->'layout'`,
       packaging: sql<AlbumInput["packaging"]>`${albums.details}->>'packaging'`,
       counts: sql<
         number[]
@@ -149,7 +150,7 @@ export async function dashboardCopies() {
   }
   return rows.map(({ counts, ...row }) => {
     const views = byAlbum.get(row.id);
-    const expected = slots(row.packaging, counts.length);
+    const expected = slots(row.packaging, counts.length, row.layout);
     return {
       ...row,
       cover: views?.get("Front"),
