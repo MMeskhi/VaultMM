@@ -268,14 +268,12 @@ export function Viewer({
         {ready && (
           <p className="mb-3 text-sm text-muted">
             {held
-              ? "Drag to turn · Drag the rim to spin"
+              ? "Spin the rim · Pull the center down to return"
               : open
-                ? swing
-                  ? "Turn the tray · Drag to rotate"
-                  : multiple
-                    ? "Pick up a disc · Drag to turn"
-                    : "Pick up the disc · Drag to turn"
-                : "Drag to turn · Select the cover to open"}
+                ? packaging === "Digisleeve" || packaging === "Cardboard sleeve"
+                  ? "Slide a disc out or drag it upward"
+                  : "Lift a disc upward · Drag the case to turn"
+                : "Tap the cover or pull its right edge left"}
           </p>
         )}
         {status === "loading" && (

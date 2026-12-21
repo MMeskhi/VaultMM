@@ -1,8 +1,8 @@
 export type Hit = {
   label: string;
   activate: () => void;
-  drag?: "lift" | "spin";
-  edge?: "left" | "right";
+  drag?: "lift" | "return" | "spin" | "open" | "close";
+  slide?: -1 | 1;
   number?: number;
 };
 
@@ -13,9 +13,31 @@ type Actions = {
   rotate: (dx: number, dy: number) => void;
   spin: (angle: number) => void;
   coast: (speed: number) => void;
-  fold: (distance?: number) => void;
+  brake: () => boolean;
+  glide: (dx: number, dy: number) => void;
+  pull: (hit: Hit, progress: number) => void;
+  settle: (hit: Hit, complete: boolean) => void;
   zoom: (factor: number) => void;
 };
+
+// Lock to the intended action after the tap threshold. A sleeve can also
+// be lifted upward when there is no space for an outward swipe on a phone.
+function pullAxis(
+  hit: Hit | undefined,
+  dx: number,
+  dy: number,
+): Point | undefined {
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  if (horizontal) {
+    if (hit?.drag === "open" && dx < 0) return { x: -1, y: 0 };
+    if (hit?.drag === "close" && dx > 0) return { x: 1, y: 0 };
+    if (hit?.drag === "lift" && hit.slide && dx * hit.slide > 0)
+      return { x: hit.slide, y: 0 };
+  } else {
+    if (hit?.drag === "lift" && dy < 0) return { x: 0, y: -1 };
+    if (hit?.drag === "return" && dy > 0) return { x: 0, y: 1 };
+  }
+}
 
 // Track pointers on the canvas only. The page on either side stays scrollable.
 export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
@@ -25,9 +47,21 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
   let start: Point | undefined;
   let grabbed: Hit | undefined;
   let dragging = false;
+  let interrupted = false;
   let lastTime = 0;
   let velocity = 0;
-  let pulling = false;
+  let axis: Point | undefined;
+  let progress = 0;
+  let vx = 0;
+  let vy = 0;
+  function finishPull(released: boolean) {
+    if (!axis || !grabbed) return;
+    // A decisive flick carries the object forward. Reversing the drag
+    // before release can bring it back even after crossing halfway.
+    const momentum = Math.max(-0.32, Math.min(0.32, velocity * 85));
+    actions.settle(grabbed, released && progress + momentum >= 0.5);
+    axis = undefined;
+  }
 
   let pending: PointerEvent | undefined;
   let frame = 0;
@@ -63,7 +97,14 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
     const { x, y } = point(pending, rect);
     pending = undefined;
     const hit = actions.hit(x, y);
-    const cursor = hit?.edge ? "ew-resize" : hit ? "pointer" : "grab";
+    const cursor =
+      hit?.drag === "open" || hit?.drag === "close"
+        ? "ew-resize"
+        : hit?.drag === "lift" || hit?.drag === "return"
+          ? "grab"
+          : hit
+            ? "pointer"
+            : "grab";
     if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
     actions.hover(hit, x + rect.width / 2, y + rect.height / 2);
   }
@@ -71,10 +112,9 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
     "pointerdown",
     (e) => {
       if (e.button !== 0) return;
-      if (pulling) actions.fold();
-      pulling = false;
-      velocity = 0;
-      actions.coast(0);
+      finishPull(false);
+      progress = velocity = vx = vy = 0;
+      interrupted = actions.brake();
       canvas.setPointerCapture(e.pointerId);
       if (!fingers.size) {
         bounds = canvas.getBoundingClientRect();
@@ -112,24 +152,37 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
       if (!dragging) {
         if (Math.hypot(p.x - start.x, p.y - start.y) < 5) return;
         dragging = true;
-        const dx = p.x - start.x;
-        pulling =
-          Math.abs(dx) > Math.abs(p.y - start.y) &&
-          (grabbed?.edge === "right"
-            ? dx < 0
-            : grabbed?.edge === "left" && dx > 0);
-        if (grabbed?.drag === "lift") grabbed.activate();
+        axis = pullAxis(grabbed, p.x - start.x, p.y - start.y);
       }
-      if (pulling) {
-        actions.fold((start.x - p.x) / span);
+      const elapsed = Math.max(8, e.timeStamp - lastTime);
+      const weight = Math.min(1, elapsed / 32);
+      if (axis && grabbed) {
+        const distance = (p.x - start.x) * axis.x + (p.y - start.y) * axis.y;
+        const length =
+          span *
+          (grabbed.drag === "open" || grabbed.drag === "close"
+            ? 0.57
+            : grabbed.slide && axis.x
+              ? 0.26
+              : 0.38);
+        const next = Math.min(1, Math.max(0, distance / length));
+        const step = next - progress;
+        if (step * velocity < 0) velocity = 0;
+        velocity += (step / elapsed - velocity) * weight;
+        progress = next;
+        actions.pull(grabbed, progress);
       } else if (grabbed?.drag === "spin") {
         const delta = Math.atan2(p.y, p.x) - Math.atan2(prev.y, prev.x);
         const angle = -Math.atan2(Math.sin(delta), Math.cos(delta));
         actions.spin(angle);
-        velocity = angle / Math.max(10, e.timeStamp - lastTime);
+        velocity += (angle / elapsed - velocity) * weight;
       } else {
         const scale = (Math.PI * 1.4) / span;
-        actions.rotate((p.x - prev.x) * scale, (p.y - prev.y) * scale);
+        const dx = (p.x - prev.x) * scale;
+        const dy = (p.y - prev.y) * scale;
+        vx += (dx / elapsed - vx) * weight;
+        vy += (dy / elapsed - vy) * weight;
+        actions.rotate(dx, dy);
       }
       lastTime = e.timeStamp;
       fingers.set(e.pointerId, p);
@@ -138,13 +191,17 @@ export function gestures(canvas: HTMLCanvasElement, actions: Actions) {
   );
   function release(e: PointerEvent) {
     if (!fingers.delete(e.pointerId)) return;
-    if (pulling) actions.fold();
-    pulling = false;
-    if (start && e.type === "pointerup") {
-      if (!dragging) grabbed?.activate();
-      else if (grabbed?.drag === "spin" && e.timeStamp - lastTime < 75)
-        actions.coast(velocity);
+    const recent = e.timeStamp - lastTime < 75;
+    if (!recent) velocity = 0;
+    if (axis) finishPull(e.type === "pointerup");
+    else if (start && e.type === "pointerup") {
+      if (!dragging) {
+        if (!interrupted) grabbed?.activate();
+      } else if (recent && grabbed?.drag === "spin") actions.coast(velocity);
+      else if (recent && (vx || vy)) actions.glide(vx, vy);
     }
+    vx = vy = velocity = 0;
+    lastTime = e.timeStamp;
     start = fingers.size === 1 ? fingers.values().next().value : undefined;
     grabbed = undefined;
     dragging = Boolean(start);

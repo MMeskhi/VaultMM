@@ -30,6 +30,7 @@ export function dispose(root: THREE.Object3D) {
     for (const material of materials) {
       resources.add(material);
       if (material.map) resources.add(material.map);
+      if (material.bumpMap) resources.add(material.bumpMap);
       if (material.emissiveMap) resources.add(material.emissiveMap);
     }
   });
@@ -103,7 +104,7 @@ const designs = {
 export async function buildModel(
   copy: Copy,
   signal: AbortSignal,
-  redraw: () => void,
+  redraw: (texture: THREE.Texture) => void,
 ) {
   const { title, artist, packaging, artwork } = copy;
   const pair = copy.discNames.length === 2;
@@ -177,7 +178,7 @@ export async function buildModel(
       spine.needsUpdate = true;
     }
     map.needsUpdate = true;
-    redraw();
+    redraw(map);
   }
   // Designs choose between an insert and booklet, and can share a single
   // print across multiple pockets. Only request the scans actually used.
@@ -219,7 +220,7 @@ export async function buildModel(
     current = number;
     print.material.map?.dispose();
     print.material.map = label(number);
-    redraw();
+    redraw(print.material.map);
   }
   return { design, mounts, plan, changeDisc, tint: tint(front) };
 }

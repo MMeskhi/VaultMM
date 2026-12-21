@@ -14,6 +14,7 @@ export const actions = {
 export type Parts = {
   packaging: AlbumInput["packaging"];
   maps: Map<string, THREE.Texture>;
+  grain?: THREE.DataTexture;
   title: string;
   artist: string;
   pair: boolean;

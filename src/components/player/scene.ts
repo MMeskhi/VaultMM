@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { gestures, type Hit } from "./gestures";
 import { buildModel, type Copy, dispose } from "./model";
+import { motionBudget, uploadReady, yieldToPage } from "./render-budget";
 import { actions } from "./structure";
+import { lightStudio } from "./studio";
 
 export type Mode = "closed" | "open" | "held";
 type Callbacks = {
@@ -36,8 +38,16 @@ export async function createScene(
     { once: true },
   );
   let frame = 0;
-  const model = await buildModel(copy, signal, draw);
-  signal.throwIfAborted();
+  let prepared = false;
+  const pendingTextures = new Set<THREE.Texture>();
+  const model = await buildModel(copy, signal, (map) => {
+    if (map?.image) {
+      if (prepared) renderer.initTexture(map);
+      else pendingTextures.add(map);
+    }
+    draw();
+  });
+  await yieldToPage(signal);
   const { design, mounts } = model;
   const booklet = design.root.getObjectByName("removableBooklet");
   const exitLeft: number = booklet?.userData.exitLeft ?? 0;
@@ -64,9 +74,22 @@ export async function createScene(
   const body = new THREE.Group();
   body.add(design.root);
   pivot.add(body, ...mounts.map((m) => m.disc));
-  const key = new THREE.DirectionalLight(0xfff9f3, 2);
-  key.position.set(-3, 4, 6);
-  scene.add(pivot, key, new THREE.HemisphereLight(0xffffff, 0xfbf8f3, 1.7));
+  scene.add(pivot);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const shadowSize =
+    canvas.clientWidth < 600 ? (design.width > 450 ? 768 : 512) : 1024;
+  const shadow = lightStudio(scene, pivot, design.width, shadowSize);
+  renderer.shadowMap.autoUpdate = false;
+  const canHideDiscs =
+    copy.packaging !== "Cardboard sleeve" || !model.plan.notch;
+  const receivers: THREE.Mesh[] = [];
+  for (const { disc } of mounts)
+    disc.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.receiveShadow)
+        receivers.push(node);
+    });
+  let clearanceStep = -1;
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const aim = new THREE.Quaternion();
@@ -87,6 +110,9 @@ export async function createScene(
   let width = 0;
   let height = 0;
   let ratio = 0;
+  let drawingRatio = 0;
+  let refine = 0;
+  const budget = motionBudget();
   let poseDirty = true;
   let mode: Mode = "closed";
   let target = 0;
@@ -96,6 +122,17 @@ export async function createScene(
   let hover = 0;
   let lift = 0;
   let speed = 0;
+  let driftX = 0;
+  let driftY = 0;
+  let pulling: Hit | undefined;
+  let lowering = false;
+  const beforePull = new THREE.Quaternion();
+  let previousZoom = 1;
+  const caseAngle = new THREE.Quaternion();
+  let caseZoom = 1;
+  const looseAngle = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(-0.14, -0.045, -0.055),
+  );
   let last = 0;
   const swingDisc = (back: boolean) =>
     model.plan.places.indexOf(Number(back)) + 1;
@@ -114,6 +151,20 @@ export async function createScene(
   function selected() {
     return mounts.length === 1 ? mounts[0] : mounts[number - 1];
   }
+  function stopMotion() {
+    speed = driftX = driftY = 0;
+  }
+  function brake() {
+    const moving =
+      Math.abs(speed) > 0.0004 || Math.hypot(driftX, driftY) > 0.001;
+    stopMotion();
+    if (moving) aim.copy(pivot.quaternion);
+    return moving;
+  }
+  function rememberCase() {
+    caseAngle.copy(pivot.quaternion);
+    caseZoom = zoom;
+  }
   function rest() {
     aim.setFromEuler(
       angles.set(
@@ -122,12 +173,12 @@ export async function createScene(
         mode === "open" ? -0.018 : -0.055,
       ),
     );
-    speed = 0;
+    stopMotion();
     goalZoom = 1;
     draw();
   }
   function turnTray(back = !backTray) {
-    if (!design.swing || reading) return;
+    if (!design.swing || reading || pulling) return;
     backTray = back;
     if (mounts.length === 2) changeDisc(swingDisc(back));
     callbacks.turn(back);
@@ -139,6 +190,7 @@ export async function createScene(
     draw();
   }
   function takeBook() {
+    if (pulling) return;
     if (!booklet || mode !== "open") {
       callbacks.read("Booklet");
       return;
@@ -150,6 +202,10 @@ export async function createScene(
     rest();
   }
   function go(next: Mode) {
+    const returning = next === "open" && mode === "held";
+    if (!pulling && (returning || next === "held")) lowering = returning;
+    if (mode === "open" && next === "held" && !pulling) rememberCase();
+    pulling = undefined;
     if (reading) returnBook();
     if (next === "closed" || (next === "held" && mounts.length === 1))
       turnTray(false);
@@ -158,10 +214,14 @@ export async function createScene(
     target = next === "closed" ? 0 : next === "open" ? 1 : 2;
     highlight();
     rest();
+    if (returning) {
+      aim.copy(caseAngle);
+      goalZoom = caseZoom;
+    }
     callbacks.mode(mode);
   }
   function rotate(dx: number, dy: number) {
-    speed = 0;
+    stopMotion();
     turn.setFromEuler(angles.set(dy, dx, 0));
     aim.premultiply(turn).normalize();
     draw();
@@ -181,7 +241,16 @@ export async function createScene(
       .normalize();
     draw();
   }
+  function glide(dx: number, dy: number) {
+    if (reduced.matches) return;
+    // Limit the extra travel to about a quarter turn even on fast swipes.
+    const scale = Math.min(1, 0.008 / Math.hypot(dx, dy));
+    driftX = dx * scale;
+    driftY = dy * scale;
+    draw();
+  }
   function coast(velocity: number) {
+    stopMotion();
     speed = reduced.matches ? 0 : clamp(velocity, -0.009, 0.009);
     if (speed) draw();
   }
@@ -201,15 +270,55 @@ export async function createScene(
     changeDisc(n);
     go("held");
   }
-  function fold(distance?: number) {
-    if (reading || travel > 0 || backTray || turnPosition > 0) return;
-    if (distance === undefined) {
-      go(position >= 0.5 ? "open" : "closed");
+  function pull(hit: Hit, progress: number) {
+    if (!pulling) {
+      const from =
+        hit.drag === "return"
+          ? "held"
+          : hit.drag === "open"
+            ? "closed"
+            : "open";
+      if (mode !== from) return;
+      if (reading || travel || turnPosition !== Number(backTray)) return;
+      pulling = hit;
+      lowering = hit.drag === "return";
+      beforePull.copy(pivot.quaternion);
+      previousZoom = zoom;
+      if (hit.drag === "lift") {
+        rememberCase();
+        if (hit.number) changeDisc(hit.number);
+      }
+    }
+    if (pulling !== hit) return;
+    if (hit.drag === "lift" || hit.drag === "return") {
+      const lifting = hit.drag === "lift";
+      position = target = lifting ? 1 + progress : 2 - progress;
+      // Unwind a flipped disc before the tray comes back into view.
+      const mix = lifting
+        ? smoothstep(progress, 0.18, 1)
+        : smoothstep(progress, 0, 0.5);
+      aim.copy(beforePull).slerp(lifting ? looseAngle : caseAngle, mix);
+      goalZoom = lerp(previousZoom, lifting ? 1 : caseZoom, mix);
+    } else {
+      // Invert the hinge's smoothstep so small pulls move the cover immediately.
+      const phase = 0.5 - Math.sin(Math.asin(1 - 2 * progress) / 3);
+      position = target = hit.drag === "open" ? phase : 1 - phase;
+    }
+    poseDirty = true;
+    draw();
+  }
+  function settle(hit: Hit, complete: boolean) {
+    if (hit !== pulling) return;
+    if (complete) {
+      go(
+        hit.drag === "lift" ? "held" : hit.drag === "close" ? "closed" : "open",
+      );
       return;
     }
-    const start = mode === "open" ? 1 : 0;
-    position = target = clamp(start + distance * 1.8, 0, 1);
-    poseDirty = true;
+    pulling = undefined;
+    target = mode === "closed" ? 0 : mode === "open" ? 1 : 2;
+    aim.copy(beforePull);
+    goalZoom = previousZoom;
     draw();
   }
   function highlight(hit?: Hit, x = 0, y = 0) {
@@ -233,6 +342,9 @@ export async function createScene(
   }
   function hit(x: number, y: number): Hit | undefined {
     if (
+      reading ||
+      travel > 0 ||
+      pulling ||
       Math.abs(position - target) > 0.04 ||
       Math.abs(turnPosition - Number(backTray)) > 0.04
     )
@@ -251,6 +363,8 @@ export async function createScene(
           drag: "spin",
           activate: flick,
         };
+      if (!contact || contact.point.distanceToSquared(centre) < 21 ** 2)
+        return { label: "Pull down to return", drag: "return", activate: flip };
       return { label: "Flip disc", activate: flip };
     }
     hits.length = 0;
@@ -272,7 +386,10 @@ export async function createScene(
         ) {
           const n = mounts.length === 1 ? number : index + 1;
           return {
-            label: `Pick up disc ${n}`,
+            label: mount.slide
+              ? `Slide disc ${n} ${mount.slide.x < 0 ? "left" : "right"}`
+              : `Lift disc ${n} upward`,
+            slide: mount.slide ? (mount.slide.x < 0 ? -1 : 1) : undefined,
             drag: "lift",
             number: n,
             activate: () => pickUp(n),
@@ -297,7 +414,7 @@ export async function createScene(
       if (cover.x > 42 && cover.z > 0 && x > 0)
         return {
           label: "Pull left to open",
-          edge: "right",
+          drag: "open",
           activate: () => go("open"),
         };
       return {
@@ -305,8 +422,10 @@ export async function createScene(
         activate: () => go("open"),
       };
     }
-    if (object.userData.readBook) return inspect("Booklet");
     const inside = body.worldToLocal(point);
+    const closingEdge = !backTray && inside.x < -design.width * 0.32 && x < 0;
+    if (object.userData.readBook || role === "Booklet")
+      return { ...inspect("Booklet"), drag: closingEdge ? "close" : undefined };
     if (design.swing && (backTray || inside.x > 7 || object.userData.turn)) {
       if (role && !object.userData.turn) return inspect(role);
       return {
@@ -314,11 +433,10 @@ export async function createScene(
         activate: () => turnTray(),
       };
     }
-    if (role === "Booklet") return inspect(role);
-    if (inside.x < -design.width * 0.32 && x < 0)
+    if (closingEdge)
       return {
         label: "Pull right to close",
-        edge: "left",
+        drag: "close",
         activate: () => go("closed"),
       };
     if (role) return inspect(role);
@@ -344,6 +462,8 @@ export async function createScene(
     body.position.copy(offset).addScaledVector(extraction, -0.72);
     body.position.x += reach / 2;
     body.visible = held < 1;
+    const concealed = canHideDiscs && position === 0 && lift === 0;
+    for (const mesh of receivers) mesh.receiveShadow = body.visible;
     // Compute each spindle in the pivot's coordinate system. Only the
     // selected disc leaves its carrier as the case drops out of view.
     for (const [index, mount] of mounts.entries()) {
@@ -356,7 +476,7 @@ export async function createScene(
       mount.tray.updateWorldMatrix(true, false);
       localFrame.copy(pivot.matrixWorld).invert();
       carrier.multiplyMatrices(localFrame, mount.tray.matrixWorld);
-      disc.visible = active || body.visible;
+      disc.visible = !concealed && (active || body.visible);
       disc.quaternion.setFromRotationMatrix(carrier);
       disc.position.setFromMatrixPosition(carrier);
       if (mount.slide) disc.position.addScaledVector(mount.slide, 0.14 * peek);
@@ -364,8 +484,14 @@ export async function createScene(
       if (active) {
         disc.position.sub(offset).add(extraction);
         disc.position.lerp(origin, held);
-        disc.position.z += 35 * (raised - held);
+        const clear = raised * (1 - held);
+        disc.position.z += 35 * clear;
+        // On the way back the hand lowers the disc, then aligns the hole
+        // with the spindle. A sleeve stays level once its lip is reached.
+        disc.position.y += lowering ? -21 * Math.sin(PI * held) : 26 * clear;
         disc.quaternion.slerp(neutral, held);
+        // The near edge rises only once the disc clears the spindle or lip.
+        disc.rotateX(-0.14 * clear);
       }
     }
     // Fit the full spread on portrait screens without shrinking the loose disc.
@@ -460,15 +586,26 @@ export async function createScene(
     position += clamp(waypoint - position, -step, step);
     if (position === 1)
       turnPosition += clamp(trayGoal - turnPosition, -step, step);
-    const adjusting = zoom !== goalZoom || lift !== hover;
+    const peeking = lift !== hover;
+    const adjusting = zoom !== goalZoom || peeking;
     zoom = lerp(zoom, goalZoom, ease);
     lift = lerp(lift, hover, ease);
     if (Math.abs(zoom - goalZoom) < 0.0001) zoom = goalZoom;
     if (Math.abs(lift - hover) < 0.001) lift = hover;
+    if (reduced.matches) stopMotion();
+    if (Math.hypot(driftX, driftY) > 0.00004) {
+      const damping = Math.exp(-dt / 155);
+      const distance = 155 * (1 - damping);
+      turn.setFromEuler(angles.set(driftY * distance, driftX * distance, 0));
+      aim.premultiply(turn).normalize();
+      driftX *= damping;
+      driftY *= damping;
+    }
     if (Math.abs(speed) > 0.00003) {
       spin(speed * dt);
       speed *= Math.exp(-dt / 450);
     }
+    const rotating = pivot.quaternion.angleTo(aim) > 0.0001;
     pivot.quaternion.slerp(aim, ease);
     const handling =
       travel > 0 || (reading && position === 1 && turnPosition === 0);
@@ -477,11 +614,31 @@ export async function createScene(
       travel += clamp(Number(reading) - travel, -speed, speed);
       if (exitLeft) poseDirty = true;
     }
+    // Zoom, texture arrivals and a loose spinning disc do not move a
+    // shadow caster relative to a receiver. Keep the previous depth map.
+    const shadowChanged =
+      poseDirty || moving || handling || rotating || peeking;
     if (poseDirty || moving || adjusting) {
       pose();
       poseDirty = false;
     }
     if (handling) liftBook();
+    renderer.shadowMap.needsUpdate = body.visible && shadowChanged;
+    // Soften the silhouette on the page as the copy tips up or the disc
+    // clears the tray. Quantize to CSS pixels so idle frames do no DOM work.
+    const { x, y } = pivot.quaternion;
+    const tilt = 1 - Math.abs(1 - 2 * (x * x + y * y));
+    const clearance = Math.round(6 * tilt + 5 * smoothstep(position, 1.25, 2));
+    if (clearance !== clearanceStep) {
+      clearanceStep = clearance;
+      canvas.style.setProperty("--clearance", `${clearance}px`);
+    }
+    if (refine) {
+      window.clearTimeout(refine);
+      refine = 0;
+    }
+    const scale = budget.sample(now);
+    setResolution(Math.min(ratio, Math.max(1, ratio * scale)));
     renderer.render(scene, camera);
     frame = 0;
     if (
@@ -490,6 +647,7 @@ export async function createScene(
       turnPosition !== Number(backTray) ||
       pivot.quaternion.angleTo(aim) > 0.0001 ||
       Math.abs(speed) > 0.00003 ||
+      Math.hypot(driftX, driftY) > 0.00004 ||
       zoom !== goalZoom ||
       hover !== lift
     ) {
@@ -497,10 +655,23 @@ export async function createScene(
       draw();
     } else {
       last = 0;
+      if (drawingRatio !== ratio) {
+        refine = window.setTimeout(() => {
+          refine = 0;
+          budget.reset();
+          draw();
+        }, 180);
+      }
     }
   }
   function draw() {
-    if (!frame && !signal.aborted) frame = requestAnimationFrame(render);
+    if (prepared && !frame && !signal.aborted)
+      frame = requestAnimationFrame(render);
+  }
+  function setResolution(scale: number) {
+    if (drawingRatio === scale) return;
+    renderer.setDrawingBufferSize(width, height, scale);
+    drawingRatio = scale;
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -516,21 +687,22 @@ export async function createScene(
     height = h;
     ratio = scale;
     camera.aspect = w / h;
-    renderer.setDrawingBufferSize(w, h, scale);
+    drawingRatio = 0;
+    budget.reset();
+    setResolution(scale);
     poseDirty = true;
     draw();
   }
-  rest();
-  pivot.quaternion.copy(aim);
-  resize();
   const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
   const removeGestures = gestures(canvas, {
     hit,
     rotate,
     spin,
+    brake,
     coast,
-    fold,
+    pull,
+    settle,
+    glide,
     zoom: magnify,
     hover: highlight,
   });
@@ -538,14 +710,47 @@ export async function createScene(
     "abort",
     () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(refine);
       observer.disconnect();
       removeGestures();
+      canvas.style.removeProperty("--clearance");
       dispose(proxy);
       dispose(scene);
+      shadow.dispose();
       renderer.dispose();
     },
     { once: true },
   );
+  rest();
+  pivot.quaternion.copy(aim);
+  resize();
+  await yieldToPage(signal);
+  // Keep the static cover visible and the page responsive while the GPU
+  // links programs. Secondary scans may finish decoding during this wait.
+  pivot.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    for (const material of Array.isArray(node.material)
+      ? node.material
+      : [node.material]) {
+      if (material.map?.image) pendingTextures.add(material.map);
+      if (material.bumpMap) pendingTextures.add(material.bumpMap);
+    }
+  });
+  await Promise.all([
+    renderer.compileAsync(scene, camera),
+    uploadReady(pendingTextures, (map) => renderer.initTexture(map), signal),
+  ]);
+  // Decodes can finish after the queue drained and before compilation did.
+  if (pendingTextures.size)
+    await uploadReady(
+      pendingTextures,
+      (map) => renderer.initTexture(map),
+      signal,
+    );
+  signal.throwIfAborted();
+  observer.observe(canvas);
+  prepared = true;
+  render(performance.now());
   return {
     go,
     hasBooklet: !!booklet,

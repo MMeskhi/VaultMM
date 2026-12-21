@@ -17,7 +17,7 @@ Follow this order across the feature areas below.
    - [x] Interrupt an edit, reopen the same browser and verify that automatic recovery restores unsaved details and staged photos.
 2. **Verify the redesigned dashboard on iPhone.** Try resuming a draft, checking missing views and reviewing a bulk edit. Keep optional trash and restore separate from permanent deletion.
 3. **Verify hosted backup and restore.** The local round trip passed. Check a ZIP download on iPhone and restore into a separate empty hosted test catalog, including draft isolation and private photo access.
-4. **Improve the physical album experience.** Try the packaging configurator and booklet reader on iPhone with a multi-disc Digipak and an inward-opening Digisleeve. Next, refine disc and case interactions.
+4. **Check physical album handling on iPhone.** Try the packaging configurator, booklet reader, reversible cover pulls and disc handling on a multi-disc Digipak and an inward-opening Digisleeve. Check short pulls, flicks, pinch zoom and returning a flipped disc.
 5. **Build a virtual CD shelf.** Offer grid, compact list and spine views. Use generated spines and realistic thickness for each package. Pull a case forward on hover or focus and transition into the 3D viewer on selection, with touch and reduced-motion alternatives.
 6. **Add collection statistics.** Count owned albums, discs and tracks. Show total listening time, most collected artists, breakdowns by release year and genre, and collection growth over time. Include labels, decades, recent acquisitions and ratings. Keep spending totals and average prices visible only to the owner. Replace the manually maintained homepage count with an agreed database count that respects draft privacy.
 
@@ -81,6 +81,8 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 ## 5. Physical viewer
 
 - [x] Build the public Three.js viewer with a hinged cover, removable discs, reflective undersides, spin, tilt and zoom.
+- [x] Follow cover pulls and disc drags, slide discs out of their pockets, return them by the center and slow rotation naturally after a flick.
+- [x] Light the case, inserts and discs together with clear acrylic highlights, angle-dependent rainbow reflections, paper and cardboard grain and moving contact shadows.
 - [x] Use the uploaded case and disc photos. Add a separate reader for artwork and booklet pages.
 - [x] Open album thumbnails in the photo reader with in-place zoom, panning and numbered booklet pages.
 - [x] Treat the inside of a jewel lid as the reverse of its removable booklet. Hide Digisleeve booklets inside the left panel and slide them out sideways.
@@ -91,6 +93,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Give all seven packaging choices their own models and motions, including lift-off lids, sleeve pockets, folding wings and a swing tray.
 - [x] Preview the public 3D model in the editor using staged photos.
 - [x] Batch hover and crop updates, reuse geometry, load secondary artwork progressively and release resources when previews close.
+- [x] Precompile viewer shaders, stagger texture uploads, skip hidden discs and unchanged shadows, and adapt the drawing resolution when motion slows.
 - [ ] Check camera capture, cropping, repeated previews and disc handling on a physical phone.
 - [x] Display three or four discs in separate positions on a configured Digipak.
 - [ ] Add stacked physical trays for larger sets and layouts with more discs than panels.

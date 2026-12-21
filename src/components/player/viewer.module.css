@@ -15,12 +15,16 @@
   place-items: center;
 }
 
-.canvas,
 .preview {
   filter: drop-shadow(2px 4px 3px #251a1233)
     drop-shadow(8px 19px 14px #201a143d);
 }
 .canvas {
+  --clearance: 0px;
+  filter: drop-shadow(1px 3px calc(2px + var(--clearance)) #261e182e)
+    drop-shadow(
+      6px calc(12px + var(--clearance)) calc(11px + var(--clearance)) #30241930
+    );
   position: absolute;
   inset: 0;
   width: 100%;

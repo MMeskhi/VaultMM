@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { block, hub, mould, pocket, print, seat } from "./paper";
 import type { Parts, Structure } from "./structure";
+import { acrylic } from "./studio";
 
 const { smoothstep } = THREE.MathUtils;
 const { PI } = Math;
@@ -40,14 +41,13 @@ function tray(parent: THREE.Group, color = "Clear") {
   const clear = color === "Clear";
   const resin =
     color === "White" ? 0xeeeae2 : color === "Black" ? 0x242426 : 0xc7cacc;
-  const plastic = new THREE.MeshPhongMaterial({
-    color: resin,
-    transparent: clear,
-    opacity: clear ? 0.17 : 1,
-    depthWrite: !clear,
-    shininess: 85,
-    specular: 0xffffff,
-  });
+  const plastic = clear
+    ? acrylic("tray")
+    : new THREE.MeshPhongMaterial({
+        color: resin,
+        shininess: 85,
+        specular: 0x636366,
+      });
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(126, 125, 0.85), plastic);
   sheet.position.z = 0.59;
   parent.add(sheet);

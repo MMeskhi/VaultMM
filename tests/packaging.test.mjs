@@ -9,7 +9,10 @@ import { spineSize } from "../src/components/player/spine.ts";
 // Node's native TS loader needs the file extension for the shared helpers.
 const hooks = registerHooks({
   resolve(name, context, next) {
-    return next(name === "./paper" ? "./paper.ts" : name, context);
+    return next(
+      /^\.\/(paper|studio)$/.test(name) ? `${name}.ts` : name,
+      context,
+    );
   },
 });
 const { makeBox } = await import("../src/components/player/box.ts");

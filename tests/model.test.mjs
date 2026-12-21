@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { Raycaster, Vector3 } from "three";
+import { Group, Raycaster, Scene, Vector3 } from "three";
 import { albumInput, layoutPlan, slots } from "../src/catalog/album.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
+import { lightStudio } from "../src/components/player/studio.ts";
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -109,6 +110,56 @@ async function setup(t, packaging = "Jewel case", count = 3, layout) {
   const print = disc.getObjectByName("print");
   return { scans, model, controller, draw, maps, print };
 }
+
+test("the clear lid passes light to the insert while the disc casts onto the tray", async (t) => {
+  const { model, print } = await setup(t, "Jewel case", 1, { tray: "Clear" });
+  const scene = new Scene();
+  const pivot = new Group();
+  pivot.add(model.design.root, model.mounts[0].disc);
+  scene.add(pivot);
+  const shadow = lightStudio(scene, pivot, model.design.width);
+  t.after(() => shadow.dispose());
+  const panes = [];
+  let front;
+  pivot.traverse((part) => {
+    if (part.material?.name === "Acrylic pane") panes.push(part);
+    if (part.userData.role === "Front" && part.material?.map) front = part;
+  });
+  assert.ok(panes.length >= 2);
+  for (const pane of panes) {
+    assert.equal(pane.material.transparent, true);
+    assert.equal(pane.material.depthWrite, false);
+    assert.equal(pane.castShadow, false);
+  }
+  assert.equal(front.receiveShadow, true);
+  assert.equal(print.castShadow, true);
+  assert.equal(print.receiveShadow, true);
+  assert.equal(
+    scene.children.filter((object) => object.isLight && object.castShadow)
+      .length,
+    1,
+  );
+});
+
+test("cardstock and booklet paper share one disposable grain texture per copy", async (t) => {
+  const { model } = await setup(t, "Digisleeve", 1);
+  const sheets = [];
+  model.design.root.traverse((part) => {
+    if (part.material?.bumpMap) sheets.push(part.material);
+  });
+  const grain = sheets[0].bumpMap;
+  assert.ok(sheets.length > 2);
+  assert.ok(
+    sheets.every(
+      (material) => material.bumpMap === grain && material.map !== grain,
+    ),
+  );
+  assert.ok(new Set(sheets.map((material) => material.bumpScale)).size > 1);
+  const released = t.mock.fn();
+  grain.addEventListener("dispose", released);
+  dispose(model.design.root);
+  assert.equal(released.mock.callCount(), 1);
+});
 
 test("the cover is ready before other scans, with fallbacks for missing artwork", async (t) => {
   const { model, scans, maps, print, draw } = await setup(t);

@@ -79,7 +79,13 @@ For a scan with two pages, choose **Split**. Drag the line to the fold or adjust
 
 ## Handling an album
 
-Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge to the left. Pick up a disc, drag its face to tilt it, tap to flip it or drag the rim to spin. Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
+Choose a published release in [Music](http://127.0.0.1:3000/music). Tap the cover or pull its right edge left to open it. Pull the left edge right to close. A short, slow pull settles back. A flick can finish the movement. Drag the case to rotate and tap to stop it coasting.
+
+Tap a disc or drag it upward to lift it. On a sleeve you can also pull the exposed disc toward the pocket opening. Drag the face to tilt, tap to flip, or flick the rim to spin. Tap to stop the spin. Pull the center down to return the disc to its own tray or pocket. The case returns to the angle and zoom you were using.
+
+Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
+
+Tilt a jewel case to catch the light on its clear lid, or flip a disc and tilt it to move the rainbow reflections. The lid and disc cast shadows as you lift them. Paper grain and lighting appear only in the 3D viewer and editor preview. The photo reader shows the original scans.
 
 **Guided capture** on the overview or in Artwork walks through empty views. Keep the corners visible, tap **Capture**, then check the crop and any blur, glare or framing hints. Use **Retake**, **Skip** or **Use & next**. The camera stays available between views. **Finish** keeps accepted shots and closes the camera. Review thumbnails together and tap one to replace it. Add booklet pages separately. If live camera access is unavailable, use **Choose file** or **Use device camera**.
 

@@ -4,34 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 import { seat as anchor, block, hub, mould, print } from "./paper";
 import type { Parts, Structure } from "./structure";
-
-// Two soft studio lights reflected in the clear acrylic, moving with the view.
-function acrylic() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `
-      varying vec3 reflection;
-      void main() {
-        vec4 point = modelViewMatrix * vec4(position, 1.0);
-        reflection = reflect(normalize(point.xyz), normalize(normalMatrix * normal));
-        gl_Position = projectionMatrix * point;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 reflection;
-      void main() {
-        vec3 ray = normalize(reflection);
-        float window = dot(ray.xy, vec2(.84, -.54));
-        float sheen = smoothstep(.21, .212, window) * (1.0 - smoothstep(.212, .35, window));
-        float strip = 1.0 - smoothstep(.025, .045, abs(window + .2));
-        float edge = pow(1.0 - abs(ray.z), 4.0);
-        gl_FragColor = vec4(.94, .97, 1.0, .023 + .10 * sheen + .085 * strip + .13 * edge);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-}
+import { acrylic } from "./studio";
 
 function ribs(
   geometry: THREE.BufferGeometry,
@@ -72,17 +45,13 @@ export function makeCase(options: Parts): Structure {
     color: white ? 0xd1cec6 : clear ? 0x9ca7ab : 0x101113,
     specular: 0x333337,
   });
-  const rim = new THREE.MeshPhongMaterial({
-    color: 0x818585,
-    specular: 0xb8babb,
-    shininess: 18,
-  });
+  const rim = acrylic("edge");
   const glint = new THREE.MeshPhongMaterial({
     color: 0xe8eeee,
     specular: 0xffffff,
   });
 
-  const glass = acrylic();
+  const glass = acrylic("pane");
   function face(
     group: THREE.Group,
     role: string,
@@ -180,17 +149,20 @@ export function makeCase(options: Parts): Structure {
   bottom.assemble();
 
   function bed(group: THREE.Group, role: string, d = 2.7) {
-    const bed = block(group, plastic, 6, 0, -d / 2, 126, 123, d, 0.5);
-    if (clear) {
-      Object.assign(bed.material, {
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.2,
-        shininess: 95,
-      });
-      if (!maps.has(role)) face(group, role, 125.7, 122.7, 6, -d + 0.05);
-    }
-    if (maps.has(role)) face(group, role, 125.7, 122.7, 6, 0.05);
+    const bed = mould(group);
+    bed.block(
+      clear ? acrylic("tray") : plastic,
+      6,
+      0,
+      -d / 2,
+      126,
+      123,
+      d,
+      0.5,
+    );
+    bed.assemble();
+    if (clear || maps.has(role))
+      face(group, role, 125.7, 122.7, 6, clear ? -d + 0.05 : 0.05);
     return hub(group, 5, 0.06, plastic);
   }
   const seats: THREE.Group[] = [];

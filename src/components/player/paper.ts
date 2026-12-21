@@ -45,6 +45,41 @@ export function insert(side: string, title: string, artist: string) {
   return map;
 }
 
+// A single tile per copy. Short overlapping fibres break up the surface
+// normal while the original scan stays untouched, including its ink colors.
+function fibres() {
+  const size = 256;
+  const pixels = new Uint8Array(size * size);
+  let seed = 1637;
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = 0; i < pixels.length; i++) pixels[i] = 64 + 128 * random();
+  for (let i = 0; i < 12000; i++) {
+    const x = random() * size,
+      y = random() * size;
+    const angle = random() * Math.PI;
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const shade = random() * 255;
+    for (let j = 0; j < 5; j++) {
+      const row = Math.floor(y + dy * j) & 255;
+      const col = Math.floor(x + dx * j) & 255;
+      const index = row * size + col;
+      pixels[index] = (pixels[index] + shade) * 0.5;
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size, THREE.RedFormat);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(1.6, 1.6);
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
 export function print(
   options: Parts,
   role: string,
@@ -52,6 +87,18 @@ export function print(
   height: number,
 ) {
   const { title, artist, maps } = options;
+  const paper =
+    role === "Booklet" ||
+    role === "Inside cover" ||
+    options.packaging === "Jewel case" ||
+    options.packaging === "Double jewel case";
+  options.grain ??= fibres();
+  const stock = {
+    bumpMap: options.grain,
+    bumpScale: paper ? 0.23 : 0.54,
+    specular: paper ? 0x282624 : 0x1c1a18,
+    shininess: paper ? 36 : 12,
+  };
   // Leave bare stock beneath the clear trays when no lining was photographed.
   const underDisc =
     role === "Inside right" ||
@@ -59,7 +106,7 @@ export function print(
   if (underDisc && !maps.has(role)) {
     return new THREE.Mesh(
       new THREE.PlaneGeometry(width, height),
-      new THREE.MeshPhongMaterial({ color: 0xd5cfc2 }),
+      new THREE.MeshPhongMaterial({ color: 0xd5cfc2, ...stock }),
     );
   }
   const map = maps.get(role) ?? insert(role, title, artist);
@@ -70,9 +117,10 @@ export function print(
   const plane = new THREE.Mesh(
     geometry,
     new THREE.MeshPhongMaterial({
-      color: 0xc7c7c7,
+      ...stock,
+      color: 0xdadada,
       map,
-      emissive: 0xababab,
+      emissive: 0x939393,
       emissiveMap: map,
     }),
   );
