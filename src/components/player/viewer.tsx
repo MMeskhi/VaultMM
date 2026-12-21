@@ -166,7 +166,7 @@ export function Viewer({
           {title}
         </h1>
       </div>
-      <div className={styles.stage}>
+      <div className={styles.stage} data-public={closePreview ? undefined : ""}>
         {!ready &&
           (cover ? (
             <button

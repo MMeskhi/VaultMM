@@ -1,7 +1,11 @@
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import {
+  alias,
+  type PgDatabase,
+  type PgQueryResultHKT,
+} from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { drizzle as remote } from "drizzle-orm/postgres-js";
@@ -37,24 +41,42 @@ export function database() {
   return runtime.vaultDb;
 }
 
-export async function listAlbums(includeDrafts = false) {
+// Keep tracklists and private fields (including exact creation times) server-side.
+// The returned array is already in most-recently-added order.
+export async function listAlbums() {
   const db = await database();
+  const back = alias(photos, "back");
   return db
     .select({
       id: albums.id,
       artist: albums.artist,
       title: albums.title,
-      published: albums.published,
       cover: photos.id,
+      back: back.id,
+      year: sql<string>`${albums.details}->>'year'`,
+      releaseYear: sql<string>`coalesce(nullif(${albums.details}->>'editionYear',''), ${albums.details}->>'year')`,
+      label: sql<string>`${albums.details}->>'label'`,
+      catalogNumber: sql<string>`${albums.details}->>'catalogNumber'`,
+      packaging: sql<AlbumInput["packaging"]>`${albums.details}->>'packaging'`,
+      layout: sql<AlbumInput["layout"] | null>`${albums.details}->'layout'`,
+      count: sql<number>`jsonb_array_length(${albums.details}->'discs')`,
+      format: sql<string>`case when ${albums.details}->'discs' @> '[{"format":"CD"}]' then 'CD' else 'CD-R' end`,
     })
     .from(albums)
     .leftJoin(
       photos,
       and(eq(photos.albumId, albums.id), eq(photos.role, "Front")),
     )
-    .where(includeDrafts ? undefined : eq(albums.published, true))
-    .orderBy(asc(albums.artist), asc(albums.title));
+    .leftJoin(back, and(eq(back.albumId, albums.id), eq(back.role, "Back")))
+    .where(eq(albums.published, true))
+    .orderBy(
+      sql`${albums.personal}->>'addedAt' desc nulls last`,
+      asc(albums.artist),
+      asc(albums.title),
+      asc(albums.id),
+    );
 }
+export type PublicAlbum = Awaited<ReturnType<typeof listAlbums>>[number];
 
 export async function getAlbum(id: string, includeDrafts = false) {
   if (!z.uuid().safeParse(id).success) return;

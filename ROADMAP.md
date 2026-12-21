@@ -18,7 +18,7 @@ Follow this order across the feature areas below.
 2. **Verify the redesigned dashboard on iPhone.** Try resuming a draft, checking missing views and reviewing a bulk edit. Keep optional trash and restore separate from permanent deletion.
 3. **Verify hosted backup and restore.** The local round trip passed. Check a ZIP download on iPhone and restore into a separate empty hosted test catalog, including draft isolation and private photo access.
 4. **Check physical album handling on iPhone.** Try the packaging configurator, booklet reader, reversible cover pulls and disc handling on a multi-disc Digipak and an inward-opening Digisleeve. Check short pulls, flicks, pinch zoom and returning a flipped disc.
-5. **Build a virtual CD shelf.** Offer grid, compact list and spine views. Use generated spines and realistic thickness for each package. Pull a case forward on hover or focus and transition into the 3D viewer on selection, with touch and reduced-motion alternatives.
+5. **Try the virtual CD shelf on iPhone.** Swipe between stacks, scrub the position slider, tap the preview and try lifting a thin sleeve from its spine. Check the transition into the viewer and back. Check the search field, reduced motion and custom arrangement. The local desktop and emulated touch checks passed.
 6. **Add collection statistics.** Count owned albums, discs and tracks. Show total listening time, most collected artists, breakdowns by release year and genre, and collection growth over time. Include labels, decades, recent acquisitions and ratings. Keep spending totals and average prices visible only to the owner. Replace the manually maintained homepage count with an agreed database count that respects draft privacy.
 
 Defer AI recognition of front covers. Barcode testing was successful enough to prioritize the rest of the cataloging experience.
@@ -74,7 +74,9 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 ## 4. Browsing
 
 - [x] Show published releases in a responsive artwork grid.
-- [ ] Add compact list and spine shelf views, shareable search, filters, sorting and a random album picker.
+- [x] Browse published copies as generated spines, covers or a compact list. Stack horizontal cases bottom to top, then left to right inside the charcoal cabinet. Use side arrows on desktop or a tappable preview and slider on mobile. Prefetch the selected album as the case turns toward the viewer.
+- [x] Share a search with `/music?q=…` and sort by artist, year, date added or a custom order saved in the current browser.
+- [ ] Add filters and a random album picker.
 - [x] Tint the album viewer with the cover color and respect reduced motion.
 - [ ] Add statistics for owned copies, physical discs, track counts, playing time, collection growth and artists. Keep physical totals separate from published entries.
 

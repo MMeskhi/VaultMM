@@ -1,0 +1,352 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  browse,
+  moveAlbum,
+  type Preferences,
+  preferences,
+  sorts,
+  views,
+} from "@/catalog/shelf";
+import type { PublicAlbum } from "@/db/catalog";
+import styles from "./collection.module.css";
+import { Shelf } from "./shelf";
+
+const key = "vaultmm.music.v1";
+
+function Cards({
+  albums,
+  grid,
+  move,
+  remember,
+}: {
+  albums: PublicAlbum[];
+  grid: boolean;
+  move?: (from: number, to: number) => void;
+  remember: (id: string) => void;
+}) {
+  return (
+    <ol
+      className={
+        grid
+          ? "grid gap-gutter gap-y-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+          : ""
+      }
+    >
+      {albums.map((album, index) => {
+        const scan = album.cover || album.back;
+        return (
+          <li
+            key={album.id}
+            className={
+              grid
+                ? "min-w-0"
+                : "flex items-center gap-3 border-b border-rule/60 py-3"
+            }
+          >
+            <Link
+              href={`/music/${album.id}`}
+              prefetch={false}
+              onNavigate={() => remember(album.id)}
+              className={`group wrap-anywhere ${grid ? "block" : "flex min-w-0 flex-1 items-center gap-4"}`}
+            >
+              <div
+                className={`relative grid aspect-square shrink-0 place-items-center bg-ink/5 ${grid ? "mb-5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:-rotate-2" : "size-13"}`}
+              >
+                {scan ? (
+                  <Image
+                    unoptimized
+                    src={`/artwork/${scan}?${grid ? "texture" : "thumb"}`}
+                    width={grid ? 500 : 52}
+                    height={grid ? 500 : 52}
+                    className="aspect-square w-full object-contain"
+                    alt=""
+                  />
+                ) : (
+                  <span className="size-3/4 rounded-full border border-rule bg-paper ring-1 ring-inset ring-ink/10" />
+                )}
+                {grid && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-4 rounded-full bg-ink px-5 py-3 text-sm text-paper opacity-0 motion-safe:transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    Open album ↗
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2
+                  className={
+                    grid
+                      ? "font-display text-3xl leading-tight tracking-tight"
+                      : "font-medium group-hover:text-focus"
+                  }
+                >
+                  {album.title}
+                </h2>
+                <p className={grid ? "text-muted" : "text-sm text-muted"}>
+                  {album.artist}
+                </p>
+              </div>
+              {!grid && (
+                <>
+                  <span className="hidden w-44 text-sm text-muted md:block">
+                    {album.packaging} · {album.count}×{album.format}
+                  </span>
+                  <span className="label text-muted">
+                    {album.year || album.releaseYear}
+                  </span>
+                  {!move && (
+                    <span aria-hidden="true" className="px-2">
+                      ↗
+                    </span>
+                  )}
+                </>
+              )}
+            </Link>
+            {move && (
+              <div className="flex">
+                {[-1, 1].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    className="size-11 rounded-full enabled:hover:bg-ink/10"
+                    aria-label={`Move ${album.title} ${step < 0 ? "up" : "down"}`}
+                    disabled={!albums[index + step]}
+                    onClick={() => move(index, index + step)}
+                  >
+                    {step < 0 ? "↑" : "↓"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function Collection({ albums }: { albums: PublicAlbum[] }) {
+  const [settings, setSettings] = useState(() => preferences());
+  const [arranging, setArranging] = useState(false);
+  const [selected, select] = useState("");
+  const [temporary, setTemporary] = useState(false);
+  const params = useSearchParams();
+  const [query, setQuery] = useState(params.get("q") || "");
+  const { view, sort } = settings;
+  const [searchOpen, setSearchOpen] = useState(Boolean(query));
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  function toggleSearch() {
+    if (searchOpen) {
+      search("");
+      searchToggle.current?.focus();
+    } else requestAnimationFrame(() => searchInput.current?.focus());
+    setSearchOpen(!searchOpen);
+  }
+
+  useEffect(() => {
+    try {
+      setSettings(preferences(JSON.parse(localStorage.getItem(key) || "null")));
+      select(sessionStorage.getItem(key) || "");
+    } catch {
+      setTemporary(true);
+    }
+  }, []);
+  function change(update: Partial<Preferences>) {
+    const next = { ...settings, ...update };
+    setSettings(next);
+    if (update.sort || update.order) remember("");
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      setTemporary(true);
+    }
+  }
+  const remember = useCallback((id: string) => {
+    select(id);
+    try {
+      sessionStorage.setItem(key, id);
+    } catch {
+      setTemporary(true);
+    }
+  }, []);
+  function search(value: string) {
+    setQuery(value);
+    remember("");
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("q", value);
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", url);
+  }
+  const results = useMemo(
+    () => browse(albums, settings, arranging ? "" : query),
+    [albums, settings, query, arranging],
+  );
+  return (
+    <>
+      <div className={styles.header}>
+        <div className={styles.heading}>
+          <h1>Music</h1>
+          <span className="label" aria-live="polite">
+            {results.length !== albums.length && `${results.length} of `}
+            {albums.length} {albums.length === 1 ? "album" : "albums"}
+          </span>
+        </div>
+        {arranging ? (
+          <button
+            type="button"
+            className="min-h-11 font-medium"
+            onClick={() => setArranging(false)}
+          >
+            Done
+          </button>
+        ) : (
+          <>
+            <div className={styles.views}>
+              {views.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={view === name}
+                  onClick={() => change({ view: name })}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className={styles.tools}>
+              <button
+                type="button"
+                aria-label={searchOpen ? "Close search" : "Search albums"}
+                ref={searchToggle}
+                aria-expanded={searchOpen}
+                onClick={toggleSearch}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  fill="none"
+                >
+                  {searchOpen ? (
+                    <path d="m5 5 14 14M19 5 5 19" />
+                  ) : (
+                    <>
+                      <circle cx="10" cy="10" r="7.5" />
+                      <path d="m15 15 6 6" />
+                    </>
+                  )}
+                </svg>
+              </button>
+              <label className={styles.sort}>
+                <select
+                  aria-label="Sort by"
+                  value={sort}
+                  onChange={(e) =>
+                    change({ sort: e.target.value as Preferences["sort"] })
+                  }
+                >
+                  {sorts.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center gap-1"
+                >
+                  {sort}
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                  >
+                    <path d="M8 1v13m-5-5 5 5 5-5" />
+                  </svg>
+                </span>
+              </label>
+            </div>
+          </>
+        )}
+      </div>
+      {arranging ? (
+        <p className="mb-4 text-muted">
+          Move albums up or down.{" "}
+          {temporary
+            ? "Changes last until you leave."
+            : "Order is saved in this browser."}
+        </p>
+      ) : (
+        <div className={styles.filters}>
+          {searchOpen && (
+            <input
+              ref={searchInput}
+              type="search"
+              aria-label="Search albums"
+              placeholder="Search artist, album, year or label"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  toggleSearch();
+                }
+              }}
+            />
+          )}
+          {sort === "Custom" && (
+            <button
+              type="button"
+              className="ml-auto min-h-11 underline underline-offset-4"
+              onClick={() => setArranging(true)}
+            >
+              Arrange
+            </button>
+          )}
+        </div>
+      )}
+      {!results.length ? (
+        <div className="border-y border-rule py-16 text-center">
+          <h2 className="font-display text-3xl">No matching albums</h2>
+          <button
+            type="button"
+            className="min-h-11 underline underline-offset-4"
+            onClick={() => search("")}
+          >
+            Clear search
+          </button>
+        </div>
+      ) : view === "Shelf" && !arranging ? (
+        <Shelf
+          albums={results}
+          selected={selected}
+          select={select}
+          remember={remember}
+        />
+      ) : (
+        <Cards
+          albums={results}
+          grid={view === "Grid" && !arranging}
+          remember={remember}
+          move={
+            arranging
+              ? (from, to) => change({ order: moveAlbum(results, from, to) })
+              : undefined
+          }
+        />
+      )}
+    </>
+  );
+}
