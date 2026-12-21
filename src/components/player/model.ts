@@ -111,7 +111,12 @@ export async function buildModel(
   const photos = new Map<string, Photo>();
   for (const photo of artwork) {
     if (photo.role === "Spine") continue;
-    if (!photos.has(photo.role)) photos.set(photo.role, photo);
+    // The last page faces the disc when the booklet is clipped into a jewel lid.
+    if (
+      !photos.has(photo.role) ||
+      (plan.jewelInsert && photo.role === "Booklet")
+    )
+      photos.set(photo.role, photo);
   }
   const cover = photos.get("Front");
   const front = cover && (await load(cover, signal));
@@ -124,7 +129,13 @@ export async function buildModel(
   if (front) maps.set("Front", texture(front));
   for (const role of photos.keys()) {
     if (role === "Front" || role.startsWith("Disc ")) continue;
-    if (pair && role === "Booklet" && plan.booklet === undefined) continue;
+    if (
+      pair &&
+      role === "Booklet" &&
+      plan.booklet === undefined &&
+      !plan.jewelInsert
+    )
+      continue;
     maps.set(role, texture());
   }
   const parts: Parts = {

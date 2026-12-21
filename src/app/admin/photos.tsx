@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type AlbumInput, layoutPlan } from "@/catalog/album";
 import { photoFrame } from "@/catalog/photo-frame";
+import { Reader, type ReaderHandle } from "@/components/player/reader";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
 import { captureQueue } from "./capture";
@@ -17,11 +18,17 @@ export function artworkKey(role: string, source?: Source) {
 export type Staged = FramedPhoto & {
   key: string;
   archive?: Source;
+  pageId?: string;
   automatic?: boolean;
   review?: string;
 };
 type Picture = Staged & { url: string };
+type View = Picture | { id: string; url: string };
+function pageId(p: View) {
+  return "id" in p ? p.id : (p.pageId ?? p.url);
+}
 type Session = {
+  replace?: string;
   key: string;
   files: File[];
   index: number;
@@ -34,7 +41,9 @@ const noPhotos: Entry["artwork"] = [];
 export function usePhotos(
   existing: Entry["artwork"] = noPhotos,
   ignored: string[] = [],
+  jewelInsert = false,
 ) {
+  const [pageOrder, setPageOrder] = useState<string[]>([]);
   const [selected, select] = useState("Front");
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [dismissed, setDismissed] = useState<string[]>(ignored);
@@ -56,35 +65,60 @@ export function usePhotos(
         urls.current.delete(url);
       }
   }, [pictures]);
-  // Index each slot once when the staged or saved photos change. Booklet
-  // pages append to existing pages, while other slots replace the saved image.
+  // Replacements inherit the saved page ID until committed. New pages
+  // retain their first local ID across recrops and recovery.
   const byRole = useMemo(() => {
-    type View = Picture | { id: string; url: string };
     const groups = new Map<string, View[]>();
     function append(key: string, photo: View) {
       const group = groups.get(key);
       if (group) group.push(photo);
       else groups.set(key, [photo]);
     }
+    const replacements = new Map(
+      pictures.filter((p) => p.key === "Booklet").map((p) => [p.pageId, p]),
+    );
     for (const { id, role } of existing) {
+      const replacement = role === "Booklet" && replacements.get(id);
+      if (replacement) {
+        append(role, replacement);
+        replacements.delete(id);
+        continue;
+      }
       if (!removed.includes(id))
         append(role, { id, url: `/artwork/${id}?preview` });
     }
     for (const photo of pictures) {
-      if (photo.key === "Booklet") append(photo.key, photo);
-      else groups.set(photo.key, [photo]);
+      if (photo.key === "Booklet") {
+        if (replacements.has(photo.pageId)) append(photo.key, photo);
+      } else groups.set(photo.key, [photo]);
+    }
+    if (pageOrder.length) {
+      const rank = new Map(pageOrder.map((id, i) => [id, i]));
+      groups
+        .get("Booklet")
+        ?.sort(
+          (a, b) =>
+            (rank.get(pageId(a)) ?? rank.size) -
+            (rank.get(pageId(b)) ?? rank.size),
+        );
     }
     return groups;
-  }, [existing, removed, pictures]);
+  }, [existing, removed, pictures, pageOrder]);
   function views(key: string) {
     return byRole.get(key) ?? [];
   }
-  function missing(roles: string[]) {
-    return captureQueue(
-      roles,
-      (role) => views(role).length > 0,
-      pictures.length,
+  // A booklet can supply the reverse of the insert without a second upload.
+  // Keep the actual photo lists distinct for edits, removal and saving.
+  function surface(role: string) {
+    return (
+      views(role)[0] ??
+      (jewelInsert && role === "Inside cover"
+        ? views("Booklet").at(-1)
+        : undefined)
     );
+  }
+  function missing(roles: string[]) {
+    return captureQueue(roles, (role) => !!surface(role), pictures.length);
   }
   function guide(roles: string[]) {
     const queue = missing(roles);
@@ -109,6 +143,7 @@ export function usePhotos(
     files?: File[],
     previous?: Picture,
     archive?: Source,
+    replace?: string,
   ) {
     if (session || files?.length === 0) return;
     setError("");
@@ -118,6 +153,7 @@ export function usePhotos(
       return setError("Choose image files.");
     if (
       !previous &&
+      !pictures.some((p) => replace && p.pageId === replace) &&
       (files?.length ?? 1) +
         pictures.filter((p) => key === "Booklet" || p.key !== key).length >
         40
@@ -128,6 +164,7 @@ export function usePhotos(
       files: files ?? [],
       index: 0,
       previous,
+      replace,
       archive: previous?.archive ?? archive,
     });
   }
@@ -135,14 +172,16 @@ export function usePhotos(
     staged: Staged[],
     deleted: string[],
     ignored: string[] = [],
+    order: string[] = [],
   ) {
+    setPageOrder(order);
     setDismissed(ignored);
     setRemoved(deleted);
     setPictures(
       staged.map((p) => {
         const url = URL.createObjectURL(p.file);
         urls.current.add(url);
-        return { ...p, url };
+        return { ...p, url, pageId: p.pageId ?? url };
       }),
     );
   }
@@ -153,16 +192,15 @@ export function usePhotos(
       old.length >= 40 ||
       old.some((p) => photo.key !== "Booklet" && p.key === photo.key)
         ? old
-        : [...old, { ...photo, url }],
+        : [...old, { ...photo, url, pageId: url }],
     );
   }
-  function movePage(page: Picture, step: number) {
-    setPictures((old) => {
-      const pages = old.filter((p) => p.key === "Booklet");
-      const other = pages[pages.indexOf(page) + step];
-      if (!other) return old;
-      return old.map((p) => (p === page ? other : p === other ? page : p));
-    });
+  function movePage(page: View, step: number) {
+    const order = views("Booklet").map(pageId);
+    const i = order.indexOf(pageId(page));
+    if (i < 0 || !order[i + step]) return;
+    [order[i], order[i + step]] = [order[i + step], order[i]];
+    setPageOrder(order);
   }
   function accept(photo: FramedPhoto) {
     if (!session) return;
@@ -173,13 +211,21 @@ export function usePhotos(
       ...photo,
       key,
       url,
+      pageId: session.replace ?? previous?.pageId ?? url,
       archive: photo.source === files[index] ? session.archive : undefined,
     };
-    setPictures((old) =>
-      previous
-        ? old.map((p) => (p === previous ? picture : p))
-        : [...old.filter((p) => key === "Booklet" || p.key !== key), picture],
-    );
+    setPictures((old) => {
+      const target =
+        previous ??
+        (session.replace
+          ? old.find((p) => p.pageId === session.replace)
+          : undefined);
+      if (target) return old.map((p) => (p === target ? picture : p));
+      return [
+        ...old.filter((p) => key === "Booklet" || p.key !== key),
+        picture,
+      ];
+    });
     advance();
   }
   return {
@@ -196,6 +242,7 @@ export function usePhotos(
     session,
     cancel: () => setSession(undefined),
     views,
+    surface,
     start,
     accept,
     restore,
@@ -203,6 +250,7 @@ export function usePhotos(
     dismissed,
     setDismissed,
     movePage,
+    pageOrder,
     error,
     setError,
     setRemoved,
@@ -212,6 +260,8 @@ export function usePhotos(
 }
 
 export function Photos({
+  title,
+  artist,
   release,
   saved,
   onReview,
@@ -222,6 +272,8 @@ export function Photos({
   count,
   photos,
 }: {
+  title: string;
+  artist: string;
   release?: string;
   saved?: Record<string, Source>;
   onReview: () => void;
@@ -254,6 +306,7 @@ export function Photos({
     onReview();
   }
   const remaining = photos.missing(roles).length;
+  const reader = useRef<ReaderHandle>(null);
   const library = useRef<HTMLInputElement>(null);
   const { existing, removed, views, processing } = photos;
   const choices = [
@@ -268,6 +321,16 @@ export function Photos({
   const plan = layoutPlan(packaging, count, layout);
   const frame = photoFrame(packaging, role, count, plan);
   const current = views(role);
+  const book = role === "Booklet";
+  const readable =
+    book &&
+    (current.length > 0 ||
+      (plan.jewelInsert && !!views("Inside cover").length));
+  const scans = current.map((p) => ({
+    id: "id" in p ? p.id : p.url,
+    role,
+    preview: p.url,
+  }));
   const total = choices.reduce((n, k) => n + views(k).length, 0);
   const canAdd = roles.includes(role) || role === "Booklet";
   const undo = existing.filter(
@@ -305,6 +368,28 @@ export function Photos({
           onCancel={guided ? review : photos.cancel}
         />
       )}
+      {readable && (
+        <Reader
+          ref={reader}
+          title={title || "Untitled album"}
+          artist={artist || "Artist"}
+          jewelInsert={plan.jewelInsert}
+          artwork={
+            plan.jewelInsert
+              ? [
+                  ...scans,
+                  ...["Front", "Inside cover"].flatMap((role) =>
+                    views(role).map((p) => ({
+                      id: "id" in p ? p.id : p.url,
+                      role,
+                      preview: p.url,
+                    })),
+                  ),
+                ]
+              : scans
+          }
+        />
+      )}
       <fieldset disabled={processing} className="min-w-0">
         {remaining > 0 && allowGuide && (
           <Button
@@ -321,7 +406,9 @@ export function Photos({
           <span className="label" aria-live="polite">
             {processing
               ? "Framing…"
-              : `${total} ${total === 1 ? "photo" : "photos"}`}
+              : book
+                ? `${current.length} ${current.length === 1 ? "page" : "pages"}`
+                : `${total} ${total === 1 ? "photo" : "photos"}`}
           </span>
         </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop supplements the keyboard-accessible file picker. */}
@@ -338,89 +425,193 @@ export function Photos({
             if (canAdd) photos.start(role, Array.from(e.dataTransfer.files));
           }}
         >
+          {readable && (
+            <div className="mb-2 flex items-center justify-between gap-3 text-left text-sm">
+              <p className="text-muted">
+                {plan.jewelInsert
+                  ? "Front and Inside cover scans are included automatically."
+                  : packaging === "Digisleeve"
+                    ? "The booklet sits inside the left panel."
+                    : "Page 1 is the cover."}
+              </p>
+              <button
+                type="button"
+                className="min-h-11 font-medium text-focus"
+                aria-haspopup="dialog"
+                onClick={() => reader.current?.open("Booklet")}
+              >
+                Read booklet ↗
+              </button>
+            </div>
+          )}
+          {role === "Inside cover" &&
+            !current.length &&
+            photos.surface(role) && (
+              <p className="mb-3 text-sm text-muted">
+                Using the last booklet page. Add a photo here only for a
+                separate back cover.
+              </p>
+            )}
           {current.length > 0 && (
             <div
-              className={`mb-3 grid max-h-80 gap-3 overflow-auto ${current.length > 1 ? "grid-cols-2" : ""}`}
+              className={
+                book
+                  ? "mb-4 max-h-[min(50dvh,28rem)] divide-y divide-rule overflow-auto border-y border-rule"
+                  : "mb-3 grid max-h-80 gap-3 overflow-auto"
+              }
             >
               {current.map((p, i) => (
-                <div key={p.url}>
-                  <a href={p.url} target="_blank" rel="noreferrer">
-                    <Image
-                      unoptimized
-                      src={p.url}
-                      alt={`${role} ${i + 1}`}
-                      width={460}
-                      height={460}
-                      className="mx-auto max-h-52 object-contain"
-                    />
-                  </a>
-                  {(() => {
-                    const source = "id" in p ? saved?.[p.id] : p.archive;
-                    return source && source.release !== release ? (
-                      <a
-                        href={`https://musicbrainz.org/release/${source.release}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block text-xs text-focus underline"
-                      >
-                        From another edition ↗
-                      </a>
-                    ) : null;
-                  })()}
-                  {!("id" in p) && canAdd && (
+                <div
+                  key={p.url}
+                  className={
+                    book
+                      ? "grid grid-cols-[28%_1fr] items-center gap-3 py-2 text-left"
+                      : ""
+                  }
+                >
+                  {book ? (
                     <button
                       type="button"
-                      className="mr-4 min-h-11 text-sm underline"
-                      onClick={() => photos.start(role, [p.source], p)}
+                      className="aspect-square bg-ink/5"
+                      aria-haspopup="dialog"
+                      onClick={() => reader.current?.open(scans[i].id)}
                     >
-                      Adjust crop
+                      <Image
+                        unoptimized
+                        src={p.url}
+                        alt={`Booklet ${i + 1}`}
+                        width={180}
+                        height={180}
+                        className="size-full object-contain"
+                      />
                     </button>
+                  ) : (
+                    <a href={p.url} target="_blank" rel="noreferrer">
+                      <Image
+                        unoptimized
+                        src={p.url}
+                        alt={`${role} ${i + 1}`}
+                        width={460}
+                        height={460}
+                        className="mx-auto max-h-52 object-contain"
+                      />
+                    </a>
                   )}
-                  {role === "Booklet" && (
-                    <p className="text-xs">Page {i + 1}</p>
-                  )}
-                  {role === "Booklet" && !("id" in p) && (
-                    <div className="flex justify-center gap-3 text-sm">
-                      {i > 0 && !("id" in current[i - 1]) && (
-                        <button
-                          type="button"
-                          className="min-h-11 underline"
-                          aria-label={`Move page ${i + 1} earlier`}
-                          onClick={() => photos.movePage(p, -1)}
-                        >
-                          Earlier
-                        </button>
-                      )}
-                      {i + 1 < current.length && (
-                        <button
-                          type="button"
-                          className="min-h-11 underline"
-                          aria-label={`Move page ${i + 1} later`}
-                          onClick={() => photos.movePage(p, 1)}
-                        >
-                          Later
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="min-h-11 text-sm underline"
-                    onClick={() => {
-                      if ("id" in p) photos.setRemoved([...removed, p.id]);
-                      else {
-                        photos.setDismissed((old) => [
-                          ...old,
-                          artworkKey(p.key, p.archive),
-                        ]);
-                        photos.setPictures((old) =>
-                          old.filter((item) => item.url !== p.url),
-                        );
-                      }
-                    }}
+                  <div
+                    className={
+                      book ? "flex flex-wrap items-center gap-x-3" : ""
+                    }
                   >
-                    {"id" in p ? "Remove" : "Discard new photo"}
-                  </button>
+                    {book && (
+                      <div className="flex w-full items-center justify-between">
+                        <p className="label">Page {i + 1}</p>
+                        {current.length > 1 && (
+                          <div className="flex">
+                            {([-1, 1] as const).map((step) => (
+                              <button
+                                type="button"
+                                key={step}
+                                className="grid size-11 place-items-center rounded-full hover:bg-ink/5 disabled:opacity-25"
+                                disabled={!current[i + step]}
+                                aria-label={`Move page ${i + 1} ${step === -1 ? "earlier" : "later"}`}
+                                onClick={(e) => {
+                                  const row = e.currentTarget;
+                                  photos.movePage(p, step);
+                                  requestAnimationFrame(() =>
+                                    row.scrollIntoView({ block: "nearest" }),
+                                  );
+                                }}
+                              >
+                                <svg
+                                  width="20"
+                                  height="20"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.6"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                  className={step === 1 ? "rotate-180" : ""}
+                                >
+                                  <path d="M12 20V4m-7 7 7-7 7 7" />
+                                </svg>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {(() => {
+                      const source = "id" in p ? saved?.[p.id] : p.archive;
+                      return source && source.release !== release ? (
+                        <a
+                          href={`https://musicbrainz.org/release/${source.release}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block text-xs text-focus underline"
+                        >
+                          From another edition ↗
+                        </a>
+                      ) : null;
+                    })()}
+                    {!("id" in p) && canAdd && (
+                      <button
+                        type="button"
+                        className="mr-4 min-h-11 text-sm underline"
+                        onClick={() => photos.start(role, [p.source], p)}
+                      >
+                        Adjust crop
+                      </button>
+                    )}
+                    {book && (
+                      <label className="relative inline-flex min-h-11 cursor-pointer items-center text-sm underline focus-within:outline">
+                        Replace
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label={`Replace page ${i + 1}`}
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file)
+                              photos.start(
+                                role,
+                                [file],
+                                undefined,
+                                undefined,
+                                pageId(p),
+                              );
+                          }}
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="min-h-11 text-sm underline"
+                      onClick={() => {
+                        if ("id" in p) photos.setRemoved([...removed, p.id]);
+                        else {
+                          photos.setDismissed((old) => [
+                            ...old,
+                            artworkKey(p.key, p.archive),
+                          ]);
+                          photos.setPictures((old) =>
+                            old.filter((item) => item.url !== p.url),
+                          );
+                        }
+                      }}
+                    >
+                      {"id" in p
+                        ? "Remove"
+                        : book
+                          ? existing.some((item) => item.id === p.pageId)
+                            ? "Undo replacement"
+                            : "Discard"
+                          : "Discard new photo"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -507,7 +698,7 @@ export function Photos({
         )}
         <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {choices.map((k) => {
-            const photo = views(k)[0];
+            const photo = photos.surface(k);
             return (
               <button
                 key={k}

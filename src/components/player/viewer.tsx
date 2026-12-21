@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { layoutPlan } from "@/catalog/album";
+import { bookletPages } from "@/catalog/booklet";
 import { Button } from "@/components/ui/button";
 import { textureUrl } from "./artwork";
 import type { Copy } from "./model";
@@ -53,6 +54,7 @@ export function Viewer({
     "loading",
   );
   const [mode, setMode] = useState<Mode>("closed");
+  const [physicalBook, setPhysicalBook] = useState(false);
   const [tint, setTint] = useState<string>();
   const [disc, setDisc] = useState(1);
   const [backTray, setBackTray] = useState(false);
@@ -63,7 +65,9 @@ export function Viewer({
   const held = mode === "held";
   const open = mode === "open";
   const pair = count === 2;
-  const multiple = layoutPlan(packaging, count, copy.layout).places.length > 1;
+  const plan = layoutPlan(packaging, count, copy.layout);
+  const multiple = plan.places.length > 1;
+  const hasBook = bookletPages(artwork, plan.jewelInsert).length > 0;
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
   const swing = packaging === "Double jewel case";
   const [unpack, pack] = actions[packaging];
@@ -111,12 +115,13 @@ export function Viewer({
             select: setDisc,
             turn: setBackTray,
             hint,
-            read: (role) => reader.current?.open(role),
+            read: (role, origin) => reader.current?.open(role, origin),
           },
           signal,
         );
         if (signal.aborted) return;
         player.current = scene;
+        setPhysicalBook(scene.hasBooklet);
         setTint(scene.tint);
         setStatus("ready");
       })
@@ -348,16 +353,25 @@ export function Viewer({
                   Spin
                 </Button>
               )}
-              {open && artwork.some((p) => p.role === "Booklet") && (
+              {open && hasBook && (
                 <Button
                   aria-haspopup="dialog"
                   variant="text"
-                  onClick={() => reader.current?.open("Booklet")}
+                  onClick={() => player.current?.takeBook()}
                 >
-                  Booklet
+                  <Icon name="open" />{" "}
+                  {physicalBook ? "Take out booklet" : "Read booklet"}
                 </Button>
               )}
             </>
+          )}
+          {status === "static" && hasBook && (
+            <Button
+              variant="text"
+              onClick={() => reader.current?.open("Booklet")}
+            >
+              Read booklet
+            </Button>
           )}
           {artwork.length > 0 && (
             <Button
@@ -373,7 +387,18 @@ export function Viewer({
           )}
         </div>
       </div>
-      <Reader artist={artist} ref={reader} title={title} artwork={artwork} />
+      <Reader
+        jewelInsert={plan.jewelInsert}
+        returnBook={
+          ready && open && physicalBook
+            ? () => player.current?.returnBook()
+            : undefined
+        }
+        artist={artist}
+        ref={reader}
+        title={title}
+        artwork={artwork}
+      />
     </section>
   );
 }

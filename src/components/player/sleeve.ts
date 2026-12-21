@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { pocket as addPocket, block, mould, print, seat } from "./paper";
+import { block, mould, print, seat } from "./paper";
 import type { Parts, Structure } from "./structure";
 
 const { PI } = Math;
@@ -69,7 +69,16 @@ function gatefold(options: Parts): Structure {
     const sheet = seat(lip, -lip.position.x, 0, 1.65);
     lips.push(lip);
     const stock = mould(panel);
-    stock.block(kraft, 0, 0, -3, width, height, 1);
+    const hasBook = panel === left && options.maps.has("Booklet");
+    const disc = places.includes(index);
+    // The booklet has a separate channel behind the disc on two-CD copies.
+    if (hasBook && disc) {
+      stock.block(kraft, 0, 0, -3.38, width, height, 0.24);
+      stock.block(kraft, 0, 0, -2.6, width, height, 0.2);
+      for (const sign of [-1, 1])
+        stock.block(kraft, 0, sign * 63.5, -2.98, width, 3, 0.56);
+      stock.block(kraft, 64.5, 0, -2.98, 3, height - 6, 0.56);
+    } else stock.block(kraft, 0, 0, -3, width, height, 1);
     const cover = print(
       options,
       panel === left ? "Front" : "Back",
@@ -79,24 +88,25 @@ function gatefold(options: Parts): Structure {
     cover.rotation.y = PI;
     cover.position.z = -3.52;
     const inside = panel === left ? "Inside left" : "Inside right";
-    const role =
-      panel === left &&
-      !places.includes(index) &&
-      options.plan?.booklet === undefined &&
-      !options.maps.has(inside) &&
-      options.maps.has("Booklet")
-        ? "Booklet"
-        : inside;
-    const pocket = places.includes(index);
-    const face = print(options, role, width, height);
-    const cut = pocket && options.plan?.notch;
+    const pocket = disc || panel === left;
+    const face = print(options, inside, width, height);
+    const cut = disc && options.plan?.notch;
     const lining = cut
       ? cutSheet(face, height, (index === 0) !== inset ? "left" : "right")
       : face;
     lining.position.z = pocket ? -0.13 : -2.48;
     panel.add(cover);
     sheet.add(lining);
-    if (options.plan?.booklet === index) addPocket(panel, options, -2.4);
+    if (hasBook) {
+      const page = print(options, "Booklet", 120, 120);
+      page.position.z = disc ? -2.77 : -1.19;
+      page.userData.exitLeft = disc && !inset ? 198 : 129;
+      const thickness = disc ? 0.38 : 0.88;
+      block(page, 0xf4eee1, 0, 0, -thickness / 2 - 0.025, 120, 120, thickness);
+      panel.add(page);
+      // Preserve the printed panel's own artwork role for texture loading.
+      lining.userData.readBook = true;
+    }
     if (pocket) {
       // The full interior print forms the pocket. Glue three edges and
       // leave the outer edge open for the 1.2 mm disc.

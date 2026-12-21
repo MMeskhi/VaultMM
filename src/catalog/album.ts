@@ -133,10 +133,9 @@ export function layoutPlan(
       ? custom
       : defaults;
   const free = names.map((_, i) => i).filter((i) => !places.includes(i));
-  const booklet =
-    (pak || sleeve) &&
-    layout?.booklet !== undefined &&
-    free.includes(layout.booklet)
+  const booklet = sleeve
+    ? 0
+    : pak && layout?.booklet !== undefined && free.includes(layout.booklet)
       ? layout.booklet
       : undefined;
   const inner =
@@ -146,6 +145,7 @@ export function layoutPlan(
   return {
     panels,
     names,
+    jewelInsert: swing || (jewel && count !== 2),
     roles,
     places,
     free,

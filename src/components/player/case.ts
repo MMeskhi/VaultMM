@@ -105,6 +105,7 @@ export function makeCase(options: Parts): Structure {
       pane.translateZ(0.48);
       group.add(pane);
     }
+    return plane;
   }
   const depth = swing ? 7 : 0;
   const onLid = pair && !swing;
@@ -114,20 +115,33 @@ export function makeCase(options: Parts): Structure {
   face(base, "Back", 138, 122, 0, -4.95 - depth, Math.PI, true);
   face(base, "Spine", 8.6 + depth, 122, -71.05, -0.2 - depth / 2, -Math.PI / 2);
   const center = 73.5;
-  top.block(rim, center, 0, -0.2, 126, 125, 2.2, 0.5);
-  face(lid, "Front", 122, 121, center, 0.95, 0, true);
-  if (!onLid)
-    face(
-      lid,
-      maps.has("Inside cover") || !maps.has("Booklet")
-        ? "Inside cover"
-        : "Booklet",
+  if (!onLid && (maps.has("Inside cover") || maps.has("Booklet"))) {
+    // Both printed faces leave together. The clear pane stays in the lid.
+    const book = anchor(lid, center, 0, -0.2);
+    book.name = "removableBooklet";
+    book.userData.jewel = true;
+    block(book, 0xf5eedf, 0, 0, 0, 123, 121, 2.2);
+    face(book, "Front", 122, 121, 0, 1.15);
+    const reverse = face(
+      book,
+      maps.has("Inside cover") ? "Inside cover" : "Booklet",
       123,
       121,
-      center,
-      -1.35,
+      0,
+      -1.15,
       Math.PI,
     );
+    reverse.name = "";
+    reverse.userData.readBook = true;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(125, 123), glass);
+    pane.position.set(center, 0, 1.43);
+    pane.userData.role = "Front";
+    lid.add(pane);
+  } else {
+    top.block(rim, center, 0, -0.2, 126, 125, 2.2, 0.5);
+    face(lid, "Front", 122, 121, center, 0.95, 0, true);
+    if (!onLid) face(lid, "Inside cover", 123, 121, center, -1.35, Math.PI);
+  }
   // Ribbed black hinge strip, acrylic edges and retaining tabs.
   bottom.block(black, -63.3, 0, 1 - depth / 2, 15, 122, 7.6 + depth);
   bottom.block(rim, 70, 0, -0.9 - depth / 2, 1.6, 122, 4.8 + depth);

@@ -1,13 +1,13 @@
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { and, asc, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { drizzle as remote } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { z } from "zod";
-import { type AlbumInput, slots } from "../catalog/album";
+import { type AlbumInput, layoutPlan, slots } from "../catalog/album";
 import { albums, photos } from "./schema";
 
 async function connect(): Promise<PgDatabase<PgQueryResultHKT>> {
@@ -140,7 +140,7 @@ export async function dashboardCopies() {
   const images = await db
     .select({ album: photos.albumId, id: photos.id, role: photos.role })
     .from(photos)
-    .where(and(isNotNull(photos.albumId), ne(photos.role, "Booklet")));
+    .where(isNotNull(photos.albumId));
   const byAlbum = new Map<string, Map<string, string>>();
   for (const image of images) {
     if (!image.album) continue;
@@ -151,11 +151,16 @@ export async function dashboardCopies() {
   return rows.map(({ counts, ...row }) => {
     const views = byAlbum.get(row.id);
     const expected = slots(row.packaging, counts.length, row.layout);
+    const reverse =
+      views?.has("Booklet") &&
+      layoutPlan(row.packaging, counts.length, row.layout).jewelInsert;
     return {
       ...row,
       cover: views?.get("Front"),
       total: expected.length,
-      missing: expected.filter((role) => !views?.has(role)),
+      missing: expected.filter(
+        (role) => !views?.has(role) && !(reverse && role === "Inside cover"),
+      ),
       tracks: counts.reduce((n, c) => n + c, 0),
       missingTracks: counts.includes(0),
     };

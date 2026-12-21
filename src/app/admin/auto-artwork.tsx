@@ -149,7 +149,7 @@ export function useAutoArtwork(
         !photos.removed.some((id) => saved?.[id]?.image === m.art.id)
       );
     return (
-      !photos.views(m.role).length &&
+      !photos.surface(m.role) &&
       !photos.dismissed.includes(m.role) &&
       !photos.existing.some((p) => p.role === m.role)
     );

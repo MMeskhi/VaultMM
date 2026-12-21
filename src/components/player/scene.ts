@@ -9,7 +9,7 @@ type Callbacks = {
   select: (number: number) => void;
   turn: (back: boolean) => void;
   hint: (value: string, x: number, y: number) => void;
-  read: (role: string) => void;
+  read: (role: string, origin?: DOMRect) => void;
 };
 export type Player = Awaited<ReturnType<typeof createScene>>;
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
@@ -39,6 +39,16 @@ export async function createScene(
   const model = await buildModel(copy, signal, draw);
   signal.throwIfAborted();
   const { design, mounts } = model;
+  const booklet = design.root.getObjectByName("removableBooklet");
+  const exitLeft: number = booklet?.userData.exitLeft ?? 0;
+  const home = booklet?.position.clone();
+  const resting = booklet?.quaternion.clone();
+  const facing = new THREE.Quaternion();
+  const destination = new THREE.Vector3();
+  const launch = new THREE.Vector3();
+  let travel = 0;
+  let reading = false;
+  let pending = false;
   const [unpack, pack] = actions[copy.packaging];
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -117,14 +127,30 @@ export async function createScene(
     draw();
   }
   function turnTray(back = !backTray) {
-    if (!design.swing) return;
+    if (!design.swing || reading) return;
     backTray = back;
     if (mounts.length === 2) changeDisc(swingDisc(back));
     callbacks.turn(back);
     highlight();
     draw();
   }
+  function returnBook() {
+    pending = reading = false;
+    draw();
+  }
+  function takeBook() {
+    if (!booklet || mode !== "open") {
+      callbacks.read("Booklet");
+      return;
+    }
+    if (reading) return;
+    if (backTray) turnTray(false);
+    pending = reading = true;
+    highlight();
+    rest();
+  }
   function go(next: Mode) {
+    if (reading) returnBook();
     if (next === "closed" || (next === "held" && mounts.length === 1))
       turnTray(false);
     mode = next;
@@ -176,7 +202,7 @@ export async function createScene(
     go("held");
   }
   function fold(distance?: number) {
-    if (backTray || turnPosition > 0) return;
+    if (reading || travel > 0 || backTray || turnPosition > 0) return;
     if (distance === undefined) {
       go(position >= 0.5 ? "open" : "closed");
       return;
@@ -262,7 +288,7 @@ export async function createScene(
     const inspect = (name: string) => ({
       label:
         name === "Booklet" ? "Read booklet" : `Inspect ${name.toLowerCase()}`,
-      activate: () => callbacks.read(name),
+      activate: name === "Booklet" ? takeBook : () => callbacks.read(name),
     });
     if (mode === "closed") {
       if (role && role !== "Front" && role !== "Slipcase front")
@@ -279,6 +305,7 @@ export async function createScene(
         activate: () => go("open"),
       };
     }
+    if (object.userData.readBook) return inspect("Booklet");
     const inside = body.worldToLocal(point);
     if (design.swing && (backTray || inside.x > 7 || object.userData.turn)) {
       if (role && !object.userData.turn) return inspect(role);
@@ -287,6 +314,7 @@ export async function createScene(
         activate: () => turnTray(),
       };
     }
+    if (role === "Booklet") return inspect(role);
     if (inside.x < -design.width * 0.32 && x < 0)
       return {
         label: "Pull right to close",
@@ -311,8 +339,10 @@ export async function createScene(
     extraction
       .copy(slide ?? origin)
       .multiplyScalar(smoothstep(position, 1, 1.38));
+    const reach = exitLeft * smoothstep(travel, 0, 0.5);
     offset.set(0, -420 * held, -160 * held);
     body.position.copy(offset).addScaledVector(extraction, -0.72);
+    body.position.x += reach / 2;
     body.visible = held < 1;
     // Compute each spindle in the pivot's coordinate system. Only the
     // selected disc leaves its carrier as the case drops out of view.
@@ -344,7 +374,7 @@ export async function createScene(
         Math.max(174, 195 / camera.aspect),
         Math.max(
           design.height ?? 180,
-          (design.width / camera.aspect) * (width > 720 ? 1.12 : 1),
+          ((design.width + reach) / camera.aspect) * (width > 720 ? 1.12 : 1),
         ),
         opened,
       ),
@@ -361,6 +391,55 @@ export async function createScene(
     camera.updateProjectionMatrix();
   }
 
+  // Work in the carrier's local frame so a booklet on a folded wing
+  // also lifts toward the camera when the viewer has rotated the case.
+  // Ease the book in screen space as it approaches the camera.
+  function liftBook() {
+    if (!booklet?.parent || !home || !resting) return;
+    const lift = smoothstep(travel, exitLeft ? 0.43 : 0.13, 1);
+    const slide = smoothstep(travel, 0, exitLeft ? 0.5 : 0.34);
+    booklet.position.copy(home);
+    booklet.quaternion.copy(resting);
+    if (exitLeft) booklet.translateX(-exitLeft * slide);
+    else if (booklet.userData.jewel) booklet.translateZ(-16 * slide);
+    else if (booklet.userData.pocket) booklet.translateY(45 * slide);
+    else booklet.translateZ(10 * slide);
+    if (travel) {
+      booklet.parent.updateWorldMatrix(true, false);
+      destination.set(
+        0,
+        0,
+        Math.max(45, 510 - (390 * camera.zoom) / Math.min(1, camera.aspect)),
+      );
+      // Clear the lip before the sheet crosses back over the printed panel.
+      booklet.parent.localToWorld(launch.copy(booklet.position));
+      const near = camera.position.z - destination.z;
+      const far = camera.position.z - launch.z;
+      const depthMix = (lift * far) / lerp(near, far, lift);
+      booklet.position.lerp(booklet.parent.worldToLocal(destination), depthMix);
+      booklet.parent.getWorldQuaternion(facing).invert();
+      booklet.quaternion.slerp(
+        facing,
+        booklet.userData.jewel ? smoothstep(travel, 0.12, 0.88) : lift,
+      );
+      booklet.rotateZ(-0.07 * Math.sin((exitLeft ? lift : travel) * PI));
+    }
+    if (pending && travel === 1) {
+      pending = false;
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.min(rect.width, rect.height) * 0.79;
+      callbacks.read(
+        "Booklet",
+        new DOMRect(
+          rect.left + (rect.width - size) / 2,
+          rect.top + (rect.height - size) / 2,
+          size,
+          size,
+        ),
+      );
+    }
+  }
+
   // One continuous path: first swing the hinge, then lift off the hub.
   // Reversing mid-gesture follows the same path back into the tray.
   function render(now: number) {
@@ -373,12 +452,14 @@ export async function createScene(
       (model.plan.slipcase ? 310 : 0) +
       (copy.packaging === "Digipak" && model.plan.panels === 4 ? 260 : 0);
     const step = reduced.matches ? 2 : dt / (unfolding ? duration : 620);
-    // The lid must be fully open while a swing tray crosses the spine.
-    const waypoint = turnPosition === Number(backTray) ? target : 1;
-    const moving = position !== target || turnPosition !== Number(backTray);
+    // Accept the next action immediately but keep the case open until
+    // the booklet clears the hinge and the swing tray can turn safely.
+    const trayGoal = travel > 0 ? 0 : Number(backTray);
+    const waypoint = travel > 0 || turnPosition !== trayGoal ? 1 : target;
+    const moving = position !== waypoint || turnPosition !== trayGoal;
     position += clamp(waypoint - position, -step, step);
     if (position === 1)
-      turnPosition += clamp(Number(backTray) - turnPosition, -step, step);
+      turnPosition += clamp(trayGoal - turnPosition, -step, step);
     const adjusting = zoom !== goalZoom || lift !== hover;
     zoom = lerp(zoom, goalZoom, ease);
     lift = lerp(lift, hover, ease);
@@ -389,13 +470,22 @@ export async function createScene(
       speed *= Math.exp(-dt / 450);
     }
     pivot.quaternion.slerp(aim, ease);
+    const handling =
+      travel > 0 || (reading && position === 1 && turnPosition === 0);
+    if (handling) {
+      const speed = reduced.matches ? 1 : dt / (exitLeft ? 640 : 465);
+      travel += clamp(Number(reading) - travel, -speed, speed);
+      if (exitLeft) poseDirty = true;
+    }
     if (poseDirty || moving || adjusting) {
       pose();
       poseDirty = false;
     }
+    if (handling) liftBook();
     renderer.render(scene, camera);
     frame = 0;
     if (
+      travel !== Number(reading) ||
       position !== target ||
       turnPosition !== Number(backTray) ||
       pivot.quaternion.angleTo(aim) > 0.0001 ||
@@ -458,6 +548,9 @@ export async function createScene(
   );
   return {
     go,
+    hasBooklet: !!booklet,
+    takeBook,
+    returnBook,
     turnTray,
     flip,
     rotate,

@@ -6,6 +6,7 @@ type Snapshot = {
   album: AlbumInput;
   updated?: string;
   removed: string[];
+  pageOrder?: string[];
   dismissed?: string[];
   swapped?: boolean;
   scanFile?: File;
@@ -222,6 +223,7 @@ export function useRecovery(key: string, snapshot: Snapshot, dirty: boolean) {
                     archive,
                     automatic,
                     review,
+                    pageId,
                     keepRatio,
                     correction,
                   }) => ({
@@ -232,6 +234,7 @@ export function useRecovery(key: string, snapshot: Snapshot, dirty: boolean) {
                     archive,
                     automatic,
                     review,
+                    pageId,
                     keepRatio,
                     correction,
                   }),

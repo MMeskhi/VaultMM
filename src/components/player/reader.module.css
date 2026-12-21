@@ -101,7 +101,23 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .reader[open] {
+  .reader[data-book="true"][open]::backdrop {
+    animation: shade 180ms ease-out;
+  }
+  .reader[data-leaving="true"][open]::backdrop {
+    animation: unshade 150ms ease-in both;
+  }
+  @keyframes shade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes unshade {
+    to {
+      opacity: 0;
+    }
+  }
+  .reader[open]:not([data-book="true"]) {
     animation: reveal 200ms var(--ease-turn);
   }
   @keyframes reveal {
@@ -109,5 +125,221 @@
       opacity: 0;
       transform: translateY(8px);
     }
+  }
+}
+
+.sheet[data-book="true"] {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: min(94dvh, 56rem, 96vw + 13rem);
+}
+.sheet[data-book="true"] footer {
+  padding-bottom: 0;
+}
+.bookbar,
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.switch {
+  font-size: 0.875rem;
+  min-height: 44px;
+}
+.switch:hover {
+  color: var(--color-focus);
+}
+.bookbar {
+  padding-bottom: 0.45rem;
+  gap: 1.25rem;
+}
+.bookbar input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-focus);
+  height: 2.75rem;
+  cursor: pointer;
+}
+.desk {
+  --stock: #e6e2d8;
+  --turn-time: 350ms;
+  --turn-ease: cubic-bezier(0.3, 0.12, 0.24, 1);
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--stock);
+  overflow: hidden;
+  border-radius: 0.35rem;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  container-type: size;
+}
+.binding {
+  position: relative;
+  width: min(89cqw, 87cqh);
+  aspect-ratio: 1;
+  perspective: 4300px;
+  -webkit-user-select: none;
+}
+.desk[data-spread="true"] .binding {
+  width: min(92cqw, 166cqh);
+  aspect-ratio: 2;
+}
+.binding[data-position="cover"] {
+  transform: translateX(-25%);
+}
+.binding[data-position="back"] {
+  transform: translateX(25%);
+}
+.page,
+.face,
+.reverse {
+  position: absolute;
+  inset: 0;
+}
+.page,
+.face,
+.reverse {
+  background: #f8f6ef;
+  box-shadow:
+    0 1px 0 #b0a997,
+    0 3px 0 #faf8ee,
+    0 4px 0 #b0a997,
+    0 12px 22px -8px #36251554;
+}
+.page:enabled {
+  cursor: zoom-in;
+}
+.page[data-side="left"] {
+  right: 50%;
+}
+.page[data-side="right"] {
+  left: 50%;
+}
+.page::after,
+.face::after,
+.reverse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    #24191230,
+    #130f080b 3%,
+    #fff2 6%,
+    transparent 13%
+  );
+}
+.page[data-side="left"]::after {
+  transform: scaleX(-1);
+}
+.page[data-side="single"]::after {
+  opacity: 0.35;
+}
+.turn {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+.leaf {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform-style: preserve-3d;
+  animation: singleTurn var(--turn-time) var(--turn-ease) both;
+}
+.turn[data-forward="false"] .leaf {
+  animation-direction: reverse;
+}
+.desk[data-spread="true"] .leaf {
+  left: 50%;
+  animation-name: spreadTurn;
+  animation-timing-function: linear;
+}
+.face,
+.reverse {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.reverse {
+  transform: rotateY(180deg);
+}
+.leaf .face::after,
+.leaf .reverse::after {
+  background: linear-gradient(
+    100deg,
+    #2b1a0a55,
+    transparent 25%,
+    #fff6 57%,
+    #33201133
+  );
+  animation: light var(--turn-time) var(--turn-ease) both;
+}
+@keyframes spreadTurn {
+  from {
+    transform: rotateY(0deg);
+  }
+  50% {
+    transform: rotateY(-90deg) skewY(-1.3deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes singleTurn {
+  from {
+    transform: rotateY(0deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: rotateY(-92deg) skewY(-1.4deg);
+    opacity: 0;
+  }
+}
+@keyframes light {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.desk[data-spread="true"] {
+  --turn-time: 440ms;
+}
+.binding[data-before] {
+  animation: recenter var(--turn-time) var(--turn-ease) backwards;
+}
+.binding[data-before="cover"] {
+  --before: -25%;
+}
+.binding[data-before="back"] {
+  --before: 25%;
+}
+@keyframes recenter {
+  from {
+    transform: translateX(var(--before, 0%));
+  }
+}
+@media (max-height: 31rem) {
+  .sheet[data-book="true"] {
+    height: 99dvh;
+  }
+  .bookbar {
+    padding: 0;
+  }
+}
+@media (max-width: 380px) {
+  .switch svg {
+    display: none;
+  }
+  .switch {
+    font-size: 0.8rem;
+  }
+  .sheet[data-book="true"] footer > div {
+    gap: 0.35rem;
   }
 }

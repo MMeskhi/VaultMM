@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { Vector3 } from "three";
+import { Raycaster, Vector3 } from "three";
 import { albumInput, layoutPlan, slots } from "../src/catalog/album.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
 
@@ -215,8 +215,32 @@ for (const panels of [2, 3, 4]) {
   });
 }
 
+for (const type of ["Jewel case", "Double jewel case"]) {
+  test(`${type} clips the inside cover to the removable front insert`, async (t) => {
+    const { model } = await setup(t, type, type === "Jewel case" ? 1 : 2);
+    const book = model.design.root.getObjectByName("removableBooklet");
+    const front = book.children.find((p) => p.userData.role === "Front");
+    const inside = book.children.find(
+      (p) => p.userData.role === "Inside cover",
+    );
+    assert.ok(inside.userData.readBook);
+    model.design.pose(0, 0, 0);
+    assert.ok(front.getWorldDirection(new Vector3()).z > 0.99);
+    model.design.pose(1, 0, 0);
+    assert.ok(inside.getWorldDirection(new Vector3()).z > 0.99);
+  });
+}
+test("a two-disc Digisleeve stores its booklet behind the left CD", async (t) => {
+  const { model } = await setup(t, "Digisleeve", 2);
+  model.design.pose(1, 0, 0);
+  const book = model.design.root.getObjectByName("removableBooklet");
+  const centre = book.getWorldPosition(new Vector3());
+  const disc = model.mounts[0].tray.getWorldPosition(new Vector3());
+  assert.ok(centre.x < 0 && centre.z < disc.z - 0.6);
+  assert.ok(centre.x - book.userData.exitLeft + 60 < disc.x - 60);
+});
 for (const side of [0, 1]) {
-  test(`inward sleeve ${side} clears the opposite panel and uses the selected booklet pocket`, async (t) => {
+  test(`inward sleeve ${side} clears the opposite panel and keeps the booklet hidden on the left`, async (t) => {
     const { model, scans } = await setup(t, "Digisleeve", 1, {
       places: [side],
       inner: side,
@@ -225,6 +249,22 @@ for (const side of [0, 1]) {
     const seat = model.mounts[0];
     model.design.pose(1, 0, 0);
     assert.ok(scans.Booklet);
+    const book = model.design.root.getObjectByName("removableBooklet");
+    assert.equal(book.userData.role, "Booklet");
+    const rest = book.getWorldPosition(new Vector3());
+    assert.ok(rest.x < 0);
+    const ray = new Raycaster(
+      new Vector3(rest.x, 0, 100),
+      new Vector3(0, 0, -1),
+    );
+    model.design.root.updateMatrixWorld(true);
+    const panel = ray.intersectObject(model.design.root)[0].object;
+    assert.equal(panel.userData.role, "Inside left");
+    assert.ok(panel.userData.readBook);
+    book.translateX(-book.userData.exitLeft);
+    const out = book.getWorldPosition(new Vector3());
+    assert.ok(out.x < rest.x - 126);
+    assert.equal(out.y, rest.y);
     assert.equal(Math.sign(seat.slide.x), side === 0 ? 1 : -1);
     const start = seat.tray.getWorldPosition(new Vector3());
     assert.ok(start.z > 3 && Math.abs(start.x) < 6);

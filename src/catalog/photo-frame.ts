@@ -52,7 +52,7 @@ const guides: Record<string, string> = {
   "Back tray":
     "Turn the swing tray, remove the disc and frame the tray underneath.",
   "Inside cover":
-    "Open the lid flat and frame the print on the inside of the lid.",
+    "Frame the back of the booklet facing the disc. Skip this if you already added it as the last booklet page.",
   "Inside left":
     "Open the package, remove any disc and frame only the left panel.",
   "Inside right":
@@ -139,6 +139,9 @@ export function photoFrame(
     shape: "rectangle",
     guide: guides[role] ?? "Line up the edges of the artwork with the frame.",
   };
+  if (packaging === "Digisleeve" && role === "Inside left")
+    frame.guide =
+      "Remove the booklet and frame the full printed panel over its left-hand slot.";
   if (packaging === "Box set" && role === "Front")
     frame.guide = "Frame the square print on the lid, keeping the rim outside.";
   if (

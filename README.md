@@ -60,10 +60,20 @@ In **My albums**, add or edit an album. Open **Packaging**, choose the case and 
 - Choose black, white or clear trays for jewel cases and Digipaks. A photo of a tray keeps its original color.
 - Choose two, three or four Digipak panels. To display three discs in a standard three-panel case, select **Show all three discs together**.
 - On a Digisleeve, the orange edges mark the openings. One pocket can open toward the spine. Digisleeves and cardboard sleeves can have thumb notches.
-- Place a booklet pocket on a free Digipak or Digisleeve panel. Add the first booklet page in **Artwork** to show it in the pocket.
+- Choose a booklet pocket on any free Digipak panel. Digisleeves always keep the booklet inside the left panel.
 - Enable **Outer slipcase** to add a jacket that slides off when the case opens. It uses the covers until you add separate slipcase photos.
 
 Use **Preview** to try the model. Return to the editor, tap **Done**, then save the album. **Reset layout** restores the standard arrangement for that case. Saved photos remain available in **Artwork**.
+
+## Reading and arranging booklets
+
+Open the case and choose **Take out booklet**. Tap the inside cover of a jewel case or the full left panel of a Digisleeve to take the booklet out directly. A Digisleeve booklet slides out through the left edge and returns to the same slot. You can also open a booklet thumbnail under release details.
+
+For a jewel case with a booklet in its lid, **Front** and **Inside cover** are the first and last pages. Add the intervening pages in **Booklet**. If there is no separate inside-cover scan, the last booklet page faces the disc. A standard two-disc case with a disc on the lid still uses **Inside cover** for that tray.
+
+Drag a page with your finger or mouse, or use the arrows. Release a short drag to let the page fall back. The slider jumps to a page. Tap a page to zoom, drag to read and tap again to fit. **Spread** shows the cover by itself, then pages 2 and 3 together, and so on. Choose **Single** for scans that already contain both halves of a spread. Close with **Return booklet** or Escape.
+
+In **Artwork → Booklet**, add pages in reading order. Use the up and down arrows to move saved or new scans. **Replace** keeps the page in place. **Undo replacement** restores the saved scan. Check the result with **Read booklet** before saving. Saving makes removals and replacements permanent.
 
 ## Handling an album
 

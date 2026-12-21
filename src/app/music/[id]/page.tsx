@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { layoutPlan } from "@/catalog/album";
 import { ArtworkGrid } from "@/components/player/reader";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";
@@ -27,6 +28,10 @@ export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
             artwork={album.artwork}
           />
           <ArtworkGrid
+            jewelInsert={
+              layoutPlan(album.packaging, album.discs.length, album.layout)
+                .jewelInsert
+            }
             title={album.title}
             artist={album.artist}
             artwork={album.artwork}

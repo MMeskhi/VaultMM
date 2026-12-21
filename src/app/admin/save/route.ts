@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { albumInput, slots } from "@/catalog/album";
+import { bookletPositions } from "@/catalog/booklet";
 import { database } from "@/db/catalog";
 import { albums, photos } from "@/db/schema";
 import { removePhoto } from "@/db/storage";
@@ -172,79 +173,115 @@ export async function POST(request: Request) {
     )
       return fail("Confirm permission to publish the imported artwork.");
   }
-  const saved = await db.transaction(async (tx) => {
-    const result =
-      typeof id === "string" && id
-        ? await tx
-            .update(albums)
-            .set(values)
-            .where(and(eq(albums.id, id), eq(albums.updated, updated)))
-            .returning({ id: albums.id })
-        : await tx.insert(albums).values(values).returning({ id: albums.id });
-    if (!result[0]) return;
-    const albumId = result[0].id;
-    // Exchange the role names atomically before applying any replacements.
-    // Artwork source IDs, permissions and the original files stay intact.
-    if (form.get("swapSides") === "yes" && id) {
-      await tx
-        .update(photos)
-        .set({
-          role: sql`case when ${photos.role} = 'Inside left' then 'Inside right' else 'Inside left' end`,
-        })
+  const order = z
+    .array(z.union([z.uuid(), z.string().regex(/^new:\d{1,2}$/)]))
+    .safeParse(form.getAll("page"));
+  if (!order.success) return fail("Invalid booklet order.");
+  const invalidOrder = new Error(
+    "Booklet pages changed. Reload and check the page order.",
+  );
+  const saved = await db
+    .transaction(async (tx) => {
+      const result =
+        typeof id === "string" && id
+          ? await tx
+              .update(albums)
+              .set(values)
+              .where(and(eq(albums.id, id), eq(albums.updated, updated)))
+              .returning({ id: albums.id })
+          : await tx.insert(albums).values(values).returning({ id: albums.id });
+      if (!result[0]) return;
+      const albumId = result[0].id;
+      // Exchange the role names atomically before applying any replacements.
+      // Artwork source IDs, permissions and the original files stay intact.
+      if (form.get("swapSides") === "yes" && id) {
+        await tx
+          .update(photos)
+          .set({
+            role: sql`case when ${photos.role} = 'Inside left' then 'Inside right' else 'Inside left' end`,
+          })
+          .where(
+            and(
+              eq(photos.albumId, albumId),
+              inArray(photos.role, ["Inside left", "Inside right"]),
+            ),
+          );
+      }
+      const removed = await tx
+        .delete(photos)
         .where(
           and(
             eq(photos.albumId, albumId),
-            inArray(photos.role, ["Inside left", "Inside right"]),
+            or(inArray(photos.id, remove), inArray(photos.role, replacing)),
           ),
+        )
+        .returning({ id: photos.id, key: photos.objectKey });
+      for (const photo of removed) delete artworkSources[photo.id];
+      const existing = await tx
+        .select({ id: photos.id, role: photos.role, position: photos.position })
+        .from(photos)
+        .where(eq(photos.albumId, albumId));
+      const last = Math.max(0, ...existing.map((p) => p.position));
+      const positions = order.data.length
+        ? bookletPositions(order.data, existing, uploads, last)
+        : undefined;
+      if (positions === null) throw invalidOrder;
+      if (positions) {
+        const changed = existing.filter(
+          (p) => positions.has(p.id) && positions.get(p.id) !== p.position,
         );
-    }
-    const removed = await tx
-      .delete(photos)
-      .where(
-        and(
-          eq(photos.albumId, albumId),
-          or(inArray(photos.id, remove), inArray(photos.role, replacing)),
-        ),
-      )
-      .returning({ id: photos.id, key: photos.objectKey });
-    for (const photo of removed) delete artworkSources[photo.id];
-    const existing = await tx
-      .select({ position: photos.position })
-      .from(photos)
-      .where(eq(photos.albumId, albumId));
-    const last = Math.max(0, ...existing.map((p) => p.position));
-    for (const [index, upload] of uploads.entries()) {
-      const source = sources.data[index];
-      if ("pending" in upload) {
-        const attached = await tx
-          .update(photos)
-          .set({ albumId, role: upload.role, position: last + index + 1 })
-          .where(
-            and(
-              eq(photos.id, upload.pending),
-              eq(photos.role, "pending"),
-              isNull(photos.albumId),
-            ),
-          )
-          .returning({ id: photos.id });
-        if (!attached.length)
-          throw new Error("Photo has already been used or expired.");
-        if (source) artworkSources[attached[0].id] = source;
-        continue;
+        if (changed.length) {
+          const cases = changed.map(
+            (p) => sql`when ${p.id}::uuid then ${positions.get(p.id)}::integer`,
+          );
+          await tx
+            .update(photos)
+            .set({
+              position: sql`case ${photos.id} ${sql.join(cases, sql.raw(" "))} else ${photos.position} end`,
+            })
+            .where(
+              and(eq(photos.albumId, albumId), eq(photos.role, "Booklet")),
+            );
+        }
       }
-      const [created] = await tx
-        .insert(photos)
-        .values({ ...upload, albumId, position: last + index + 1 })
-        .returning({ id: photos.id });
-      if (source) artworkSources[created.id] = source;
-    }
-    if (Object.keys(artworkSources).length)
-      await tx
-        .update(albums)
-        .set({ personal: savePersonal })
-        .where(eq(albums.id, albumId));
-    return { albumId, removed };
-  });
+      for (const [index, upload] of uploads.entries()) {
+        const position = positions?.get(`new:${index}`) ?? last + index + 1;
+        const source = sources.data[index];
+        if ("pending" in upload) {
+          const attached = await tx
+            .update(photos)
+            .set({ albumId, role: upload.role, position })
+            .where(
+              and(
+                eq(photos.id, upload.pending),
+                eq(photos.role, "pending"),
+                isNull(photos.albumId),
+              ),
+            )
+            .returning({ id: photos.id });
+          if (!attached.length)
+            throw new Error("Photo has already been used or expired.");
+          if (source) artworkSources[attached[0].id] = source;
+          continue;
+        }
+        const [created] = await tx
+          .insert(photos)
+          .values({ ...upload, albumId, position })
+          .returning({ id: photos.id });
+        if (source) artworkSources[created.id] = source;
+      }
+      if (Object.keys(artworkSources).length)
+        await tx
+          .update(albums)
+          .set({ personal: savePersonal })
+          .where(eq(albums.id, albumId));
+      return { albumId, removed };
+    })
+    .catch((error) => {
+      if (error === invalidOrder) return null;
+      throw error;
+    });
+  if (saved === null) return fail(invalidOrder.message, 409);
   if (!saved)
     return fail("This album has changed. Reload before editing.", 409);
   for (const { key } of saved.removed)

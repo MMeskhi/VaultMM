@@ -77,6 +77,7 @@ export function print(
     }),
   );
   if (maps.has(role)) plane.userData.role = role;
+  if (role === "Booklet" && maps.has(role)) plane.name = "removableBooklet";
   return plane;
 }
 
@@ -115,7 +116,7 @@ export function mould(parent: THREE.Group) {
 }
 
 export function block(
-  parent: THREE.Group,
+  parent: THREE.Object3D,
   color: number,
   x: number,
   y: number,
@@ -178,9 +179,11 @@ export function hub(
 // A thin booklet sits behind a printed retaining flap. Its upper edge and
 // stepped page block remain visible even before a booklet scan is supplied.
 export function pocket(parent: THREE.Group, options: Parts, z: number) {
-  block(parent, 0xeae4d6, 0, 2, z + 0.42, 119, 119, 0.8);
   const page = print(options, "Booklet", 118, 118);
   page.position.set(0, 2, z + 0.88);
+  // Keep the loose paper block with its cover when it clears the flap.
+  block(page, 0xeae4d6, 0, 0, -0.46, 119, 119, 0.8);
+  page.userData.pocket = true;
   parent.add(page);
   const flap = block(parent, 0xb9ab95, 0, -43, z + 1.18, 130, 41, 0.5);
   if (options.maps.has("Booklet")) flap.userData.role = "Booklet";

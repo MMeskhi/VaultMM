@@ -25,7 +25,7 @@ export function Configurator({ album, set }: Props) {
     next[i] = to;
     patch({
       places: next,
-      booklet: booklet === to ? places[i] : booklet,
+      booklet: pak ? (booklet === to ? places[i] : booklet) : undefined,
       inner:
         inner !== undefined && !next.includes(inner) && (to === 0 || to === 1)
           ? to
@@ -97,14 +97,23 @@ export function Configurator({ album, set }: Props) {
                           )}
                         </>
                       )}
-                      {booklet === i && (
-                        <>
-                          <span className="grid h-[82%] w-[78%] place-items-center bg-paper font-display text-sm italic">
-                            Booklet
-                          </span>
-                          <span className="absolute inset-x-0 bottom-0 h-1/3 border-t border-ink/20 bg-[#c6b9a4]" />
-                        </>
-                      )}
+                      {(booklet === i ||
+                        (packaging === "Jewel case" &&
+                          plan.jewelInsert &&
+                          i === 0)) &&
+                        disc < 0 && (
+                          <>
+                            <span className="grid h-[82%] w-[78%] place-items-center bg-paper font-display text-sm italic">
+                              Booklet
+                            </span>
+                            {pak && (
+                              <span className="absolute inset-x-0 bottom-0 h-1/3 border-t border-ink/20 bg-[#c6b9a4]" />
+                            )}
+                            {sleeve && (
+                              <span className="absolute inset-y-0 left-0 w-1 bg-focus" />
+                            )}
+                          </>
+                        )}
                     </div>
                     <div className="mt-2 text-xs">{name}</div>
                   </div>
@@ -113,7 +122,8 @@ export function Configurator({ album, set }: Props) {
             </div>
             {sleeve && (
               <p className="mt-2 text-center text-xs text-muted">
-                Orange edges show disc openings.
+                The booklet slides out of the left edge. Orange marks the
+                openings.
               </p>
             )}
             {pak && count === 3 && panels === 3 && places.length === 1 ? (
@@ -207,7 +217,7 @@ export function Configurator({ album, set }: Props) {
                 </select>
               </label>
             )}
-            {(pak || sleeve) && free.length > 0 && (
+            {pak && free.length > 0 && (
               <label>
                 Booklet pocket
                 <select

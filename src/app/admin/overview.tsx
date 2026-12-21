@@ -87,7 +87,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
     ...slots(album.packaging, album.discs.length, album.layout),
     "Booklet",
   ];
-  const filled = roles.filter((r) => photos.views(r).length);
+  const filled = roles.filter((r) => photos.surface(r));
   const count = trackCount(album.discs);
   const tracks = album.discs.flatMap((d) => d.tracks);
   const seconds = tracks.reduce((n, t) => {
@@ -131,7 +131,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
   const primary = ["Front", "Back", "Disc 1"];
   const shown = [
     ...primary,
-    ...roles.filter((r) => !primary.includes(r) && photos.views(r).length),
+    ...roles.filter((r) => !primary.includes(r) && photos.surface(r)),
   ];
   const remaining = roles.filter((r) => !shown.includes(r));
   const missing = photos.missing(roles);
@@ -164,7 +164,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
         }
       >
         {shown.map((role) => {
-          const picture = photos.views(role)[0];
+          const picture = photos.surface(role);
           return (
             <button
               key={role}

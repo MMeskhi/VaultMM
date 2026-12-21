@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { type AlbumInput, albumInput, slots } from "@/catalog/album";
+import {
+  type AlbumInput,
+  albumInput,
+  layoutPlan,
+  slots,
+} from "@/catalog/album";
 import { initialAlbum, type Release } from "@/catalog/editor";
 import type { Copy } from "@/components/player/model";
 import { spineDetails } from "@/components/player/spine";
@@ -50,8 +55,12 @@ export function Editor({ entry, hosted, copies }: Props) {
         : entry?.artwork,
     [entry, swapped],
   );
-  const photos = usePhotos(artwork, entry?.dismissedArtwork);
-  const { pictures, removed, dismissed } = photos;
+  const photos = usePhotos(
+    artwork,
+    entry?.dismissedArtwork,
+    layoutPlan(album.packaging, album.discs.length, album.layout).jewelInsert,
+  );
+  const { pictures, removed, dismissed, pageOrder } = photos;
   const auto = useAutoArtwork(album, photos, entry?.artworkSources, () =>
     setSwapped((v) => !v),
   );
@@ -66,14 +75,33 @@ export function Editor({ entry, hosted, copies }: Props) {
   const updated = entry?.updated.toISOString();
   const dirty = Boolean(
     swapped ||
+      pageOrder.length ||
       pictures.length ||
       removed.length ||
       scanFile ||
       JSON.stringify(initial) !== JSON.stringify(album),
   );
   const snapshot = useMemo(
-    () => ({ album, pictures, removed, dismissed, swapped, updated, scanFile }),
-    [album, pictures, removed, dismissed, swapped, updated, scanFile],
+    () => ({
+      album,
+      pictures,
+      removed,
+      dismissed,
+      pageOrder,
+      swapped,
+      updated,
+      scanFile,
+    }),
+    [
+      album,
+      pictures,
+      removed,
+      dismissed,
+      pageOrder,
+      swapped,
+      updated,
+      scanFile,
+    ],
   );
   const recovery = useRecovery(
     (hosted ? "owner:" : "local:") + (entry?.id ?? "new"),
@@ -254,9 +282,27 @@ export function Editor({ entry, hosted, copies }: Props) {
     payload.set("album", JSON.stringify(parsed.data));
     payload.set("intent", action);
     if (swapped) payload.set("swapSides", "yes");
+    const deleted = new Set(removed);
+    const pages = photos.views("Booklet");
+    if (pageOrder.length || pictures.some((p) => p.key === "Booklet")) {
+      for (const page of pages) {
+        payload.append(
+          "page",
+          "id" in page ? page.id : `new:${pictures.indexOf(page)}`,
+        );
+        if (
+          !("id" in page) &&
+          photos.existing.some(
+            (p) => p.role === "Booklet" && p.id === page.pageId,
+          ) &&
+          page.pageId
+        )
+          deleted.add(page.pageId);
+      }
+    }
     const ignored = new Set(dismissed);
     for (const p of photos.existing) {
-      if (removed.includes(p.id))
+      if (deleted.has(p.id))
         ignored.add(artworkKey(p.role, entry?.artworkSources?.[p.id]));
     }
     for (const p of pictures) ignored.delete(artworkKey(p.key, p.archive));
@@ -266,7 +312,7 @@ export function Editor({ entry, hosted, copies }: Props) {
       payload.set("id", entry.id);
       payload.set("updated", entry.updated.toISOString());
     }
-    for (const id of removed) payload.append("remove", id);
+    for (const id of deleted) payload.append("remove", id);
     setBusy(true);
     setError("");
     try {
@@ -320,8 +366,8 @@ export function Editor({ entry, hosted, copies }: Props) {
           </h1>
           <p className="my-5 wrap-anywhere">
             {backup.album.title || "Untitled album"} ·{" "}
-            {backup.album.artist || "Artist"} · {backup.pictures.length} new
-            photos
+            {backup.album.artist || "Artist"} · {backup.pictures.length} new{" "}
+            {backup.pictures.length === 1 ? "photo" : "photos"}
           </p>
           {retired.map((photo) => (
             <p key={photo.key} className="mb-5">
@@ -378,6 +424,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                   ),
                   backup.removed,
                   backup.dismissed,
+                  backup.pageOrder,
                 );
                 recovery.resume();
                 go(
@@ -614,6 +661,8 @@ export function Editor({ entry, hosted, copies }: Props) {
                       />
                     )}
                     <Photos
+                      title={album.title}
+                      artist={album.artist}
                       onReview={() => go("Overview")}
                       allowGuide={!auto.loading}
                       release={album.releaseId}
