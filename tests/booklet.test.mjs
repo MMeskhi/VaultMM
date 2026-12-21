@@ -4,8 +4,25 @@ import {
   bookletPages,
   bookletPositions,
   pageRange,
+  splitBounds,
   turningLeaf,
 } from "../src/catalog/booklet.ts";
+
+test("splitting a spread keeps all columns once, left before right", () => {
+  assert.deepEqual(splitBounds(1001, 50), [
+    { x: 0, width: 501 },
+    { x: 501, width: 500 },
+  ]);
+  assert.deepEqual(splitBounds(1200, 47.5), [
+    { x: 0, width: 570 },
+    { x: 570, width: 630 },
+  ]);
+  assert.deepEqual(splitBounds(2, 10), [
+    { x: 0, width: 1 },
+    { x: 1, width: 1 },
+  ]);
+  assert.throws(() => splitBounds(1, 50));
+});
 
 test("turning back from pages 4–5 exposes page 3 only on the reverse of page 4", () => {
   // Page indexes are zero-based. The stationary sheets are pages 2 and 5.

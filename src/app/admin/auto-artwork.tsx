@@ -19,6 +19,7 @@ type Task = {
   layout: AlbumInput["layout"];
   count: number;
   booklet: boolean;
+  scans?: Art[];
 };
 type Results = { release: string; items: Art[] };
 async function decode(file: Blob, signal: AbortSignal) {
@@ -122,7 +123,7 @@ export function useAutoArtwork(
   const [task, setTask] = useState<Task>();
   const [results, setResults] = useState<Results>();
   const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState<"art" | "booklet">();
+  const [failed, setFailed] = useState<Task>();
   const controller = useRef<AbortController | null>(null);
   const release = album.releaseId;
   const items = results?.release === release ? results?.items : undefined;
@@ -133,20 +134,24 @@ export function useAutoArtwork(
       const pic = photos.views(role)[0];
       return pic && "id" in pic && saved?.[pic.id]?.release === release;
     });
-  function usedImage(id: string) {
+  function usedImage(id: string, from: string | undefined) {
     return [...roles, "Booklet"].some((role) =>
       photos.views(role).some((p) => {
         const source = "id" in p ? saved?.[p.id] : p.archive;
-        return source && source.release === release && source.image === id;
+        return source && source.release === from && source.image === id;
       }),
     );
   }
-  function available(m: Match) {
-    if (photos.session?.key === m.role || usedImage(m.art.id)) return false;
+  function available(m: Match, from = release) {
+    if (photos.session?.key === m.role || usedImage(m.art.id, from))
+      return false;
     if (m.role === "Booklet")
       return (
         !photos.dismissed.includes(`Booklet/${m.art.id}`) &&
-        !photos.removed.some((id) => saved?.[id]?.image === m.art.id)
+        !photos.removed.some(
+          (id) =>
+            saved?.[id]?.release === from && saved?.[id]?.image === m.art.id,
+        )
       );
     return (
       !photos.surface(m.role) &&
@@ -154,9 +159,9 @@ export function useAutoArtwork(
       !photos.existing.some((p) => p.role === m.role)
     );
   }
-  const canUse = useEffectEvent(available);
+  const canUse = useEffectEvent((m: Match) => available(m, task?.release));
   const add = useEffectEvent((match: Match, p: Staged) => {
-    if (!available(match)) return;
+    if (!available(match, task?.release)) return;
     if (
       photos.pictures.length >= 40 ||
       photos.pictures.reduce((n, x) => n + x.file.size, p.file.size) >
@@ -171,11 +176,17 @@ export function useAutoArtwork(
     setMessage("");
     setFailed(undefined);
   }
-  function start(next: AlbumInput, booklet = false) {
+  function start(
+    next: AlbumInput,
+    booklet = false,
+    from = next.releaseId,
+    scans?: Art[],
+  ) {
     stop();
-    if (next.releaseId)
+    if (from)
       setTask({
-        release: next.releaseId,
+        release: from,
+        scans,
         packaging: next.packaging,
         layout: next.layout,
         count: next.discs.length,
@@ -190,7 +201,7 @@ export function useAutoArtwork(
     const base = `/admin/archive?release=${task.release}`;
     const run = async () => {
       setMessage("Finding release artwork…");
-      let list = items;
+      let list = task.scans ?? (task.release === release ? items : undefined);
       if (!list) {
         const response = await fetch(base, { signal });
         if (!response.ok) throw Error("Archive unavailable");
@@ -237,7 +248,6 @@ export function useAutoArtwork(
               break;
             }
             missed++;
-            if (task.booklet) break;
           }
         }
       };
@@ -280,8 +290,9 @@ export function useAutoArtwork(
         }
       }
       signal.throwIfAborted();
-      setResults({ release: task.release, items: list });
-      if (missed) setFailed(task.booklet ? "booklet" : "art");
+      if (task.release === release)
+        setResults({ release: task.release, items: list });
+      if (missed) setFailed(task);
       setMessage(
         limit
           ? "Photo limit reached. Save this batch first."
@@ -298,20 +309,20 @@ export function useAutoArtwork(
       .catch(() => {
         if (!signal.aborted) {
           setMessage("Artwork unavailable. You can still save.");
-          setFailed(task.booklet ? "booklet" : "art");
+          setFailed(task);
         }
       })
       .finally(() => {
         if (!signal.aborted) setTask(undefined);
       });
     return () => active.abort();
-  }, [task, items]);
+  }, [task, items, release]);
   const plan = items && matchArtwork(items, roles);
   const pages =
     plan?.pages.filter((art) => available({ art, role: "Booklet" })) ?? [];
   const canFill =
     !items ||
-    plan?.matches.some(available) ||
+    plan?.matches.some((m) => available(m)) ||
     plan?.pair.some((art) =>
       ["Inside left", "Inside right"].some((role) => available({ role, art })),
     );
@@ -322,6 +333,18 @@ export function useAutoArtwork(
     message,
     loading: Boolean(task),
     failed,
+    retry: () => {
+      stop();
+      setTask(failed);
+    },
+    importBooklet: (from: string, scans?: Art[]) => {
+      photos.select("Booklet");
+      start(album, true, from, scans);
+    },
+    remainingScans: (from: string, scans: Art[]) =>
+      matchArtwork(scans, roles).pages.filter((art) =>
+        available({ role: "Booklet", art }, from),
+      ).length,
     pages,
     canFill,
     swapSaved: savedPair ? swapSaved : undefined,
@@ -332,10 +355,12 @@ export function AutoArtwork({
   album,
   photos,
   auto,
+  bookletOpen = false,
 }: {
   album: AlbumInput;
   photos: Photos;
   auto: ReturnType<typeof useAutoArtwork>;
+  bookletOpen?: boolean;
 }) {
   const { pictures, setPictures } = photos;
   const assigned = pictures.filter((p) => p.automatic);
@@ -351,7 +376,7 @@ export function AutoArtwork({
       !auto.message &&
       !assigned.length &&
       !auto.canFill &&
-      !auto.pages.length &&
+      (bookletOpen || !auto.pages.length) &&
       !auto.swapSaved)
   )
     return null;
@@ -387,11 +412,7 @@ export function AutoArtwork({
         ) : (
           <>
             {auto.failed ? (
-              <button
-                type="button"
-                className={button}
-                onClick={() => auto.start(album, auto.failed === "booklet")}
-              >
+              <button type="button" className={button} onClick={auto.retry}>
                 Retry artwork
               </button>
             ) : (
@@ -405,7 +426,7 @@ export function AutoArtwork({
                 </button>
               )
             )}
-            {auto.pages.length > 0 && auto.failed !== "booklet" && (
+            {!bookletOpen && auto.pages.length > 0 && !auto.failed?.booklet && (
               <button
                 type="button"
                 className={button}

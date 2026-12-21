@@ -27,13 +27,14 @@ export async function GET(
   if (!row) notFound();
   const visible =
     row.published && row.role !== "Spine" && row.role !== "Pocket";
-  if (!visible) {
-    if (!new URL(request.url).searchParams.has("preview")) notFound();
+  const options = new URL(request.url).searchParams;
+  const split = options.has("split") && row.role === "Booklet";
+  if (!visible || split) {
+    if (!options.has("preview")) notFound();
     if (!(await isOwner())) notFound();
   }
-  // WebGL needs same-origin pixels. Keep signed redirects for the originals.
-  const options = new URL(request.url).searchParams;
-  if (options.has("texture") || options.has("thumb")) {
+  // Both WebGL and the owner's split canvas need same-origin pixels.
+  if (split || options.has("texture") || options.has("thumb")) {
     const size = options.has("thumb") ? 192 : 1280;
     let bytes = row.image;
     if (row.objectKey) {
@@ -46,6 +47,13 @@ export async function GET(
       bytes = new Uint8Array(await photo.arrayBuffer());
     }
     if (!bytes) notFound();
+    if (split)
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "private, no-store",
+        },
+      });
     const texture = await sharp(bytes)
       .resize(size, size, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 88 })

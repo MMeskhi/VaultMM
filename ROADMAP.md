@@ -86,6 +86,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Treat the inside of a jewel lid as the reverse of its removable booklet. Hide Digisleeve booklets inside the left panel and slide them out sideways.
 - [x] Lift and return a booklet. Turn single pages or spreads, drag with touch or mouse, jump to a page and zoom into individual scans.
 - [x] Preview, reorder, replace and remove saved and new booklet pages together, including draft recovery.
+- [x] Import available booklet scans directly from the selected edition and split saved or new spreads at an adjustable fold.
 - [x] Provide keyboard and touch controls, reduced motion, generated labels and a static photo fallback.
 - [x] Give all seven packaging choices their own models and motions, including lift-off lids, sleeve pockets, folding wings and a swing tray.
 - [x] Preview the public 3D model in the editor using staged photos.

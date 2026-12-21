@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { type AlbumInput, layoutPlan } from "@/catalog/album";
 import { photoFrame } from "@/catalog/photo-frame";
 import { Reader, type ReaderHandle } from "@/components/player/reader";
@@ -8,6 +8,7 @@ import type { Entry } from "@/db/catalog";
 import { captureQueue } from "./capture";
 import { PhotoGuide } from "./photo-guide";
 import { type FramedPhoto, PhotoStudio } from "./photo-studio";
+import { SplitBooklet } from "./split-booklet";
 
 export type Source = { release: string; image: string };
 // A single-surface removal protects the whole slot. Booklet pages are
@@ -46,6 +47,12 @@ export function usePhotos(
   const [pageOrder, setPageOrder] = useState<string[]>([]);
   const [selected, select] = useState("Front");
   const [pictures, setPictures] = useState<Picture[]>([]);
+  const [lastSplit, setLastSplit] = useState<{
+    original: View;
+    pair: Picture[];
+    before: string[];
+    order: string[];
+  }>();
   const [dismissed, setDismissed] = useState<string[]>(ignored);
   const [removed, setRemoved] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState(false);
@@ -195,6 +202,56 @@ export function usePhotos(
         : [...old, { ...photo, url, pageId: url }],
     );
   }
+  function splitPage(
+    page: View,
+    halves: readonly [FramedPhoto, FramedPhoto],
+    archive?: Source,
+  ) {
+    const order = views("Booklet").map(pageId);
+    const index = order.indexOf(pageId(page));
+    if (index < 0)
+      throw Error("This page has changed. Reopen the scan to split it.");
+    const remaining = pictures.filter((p) => p !== page);
+    if (
+      remaining.length + 2 > 40 ||
+      [...remaining, ...halves].reduce((n, p) => n + p.file.size, 0) >
+        39 * 1024 * 1024
+    )
+      throw Error("Photo limit reached. Save this batch before splitting.");
+    const pair = halves.map((half, i) => {
+      const url = URL.createObjectURL(half.file);
+      urls.current.add(url);
+      // Inherit the original position and saved replacement ID on the left.
+      return {
+        ...half,
+        key: "Booklet",
+        archive,
+        url,
+        pageId: i === 0 ? pageId(page) : url,
+      };
+    });
+    order.splice(index, 1, ...pair.map(pageId));
+    setPictures(
+      "id" in page
+        ? [...remaining, ...pair]
+        : pictures.flatMap((p) => (p === page ? pair : [p])),
+    );
+    setPageOrder(order);
+    setLastSplit({ original: page, pair, before: pageOrder, order });
+  }
+  function undoSplit() {
+    if (!lastSplit) return;
+    const { original, pair, before } = lastSplit;
+    const previous = pictures.filter((p) => !pair.includes(p));
+    if (!("id" in original)) {
+      const url = URL.createObjectURL(original.file);
+      urls.current.add(url);
+      previous.splice(pictures.indexOf(pair[0]), 0, { ...original, url });
+    }
+    setPictures(previous);
+    setPageOrder(before);
+    setLastSplit(undefined);
+  }
   function movePage(page: View, step: number) {
     const order = views("Booklet").map(pageId);
     const i = order.indexOf(pageId(page));
@@ -250,6 +307,12 @@ export function usePhotos(
     dismissed,
     setDismissed,
     movePage,
+    splitPage,
+    undoSplit:
+      lastSplit?.order === pageOrder &&
+      lastSplit.pair.every((p) => pictures.includes(p))
+        ? undoSplit
+        : undefined,
     pageOrder,
     error,
     setError,
@@ -260,6 +323,7 @@ export function usePhotos(
 }
 
 export function Photos({
+  archive,
   title,
   artist,
   release,
@@ -272,6 +336,7 @@ export function Photos({
   count,
   photos,
 }: {
+  archive: ReactNode;
   title: string;
   artist: string;
   release?: string;
@@ -286,6 +351,7 @@ export function Photos({
 }) {
   const { selected, select } = photos;
   const [over, setOver] = useState(false);
+  const [split, setSplit] = useState<View>();
   const { session } = photos;
   const stream = useRef<MediaStream | null>(null);
   const guided = session?.guide;
@@ -340,6 +406,21 @@ export function Photos({
     "min-h-11 rounded-full border border-rule px-4 text-sm hover:border-ink";
   return (
     <>
+      {split && (
+        <SplitBooklet
+          src={"id" in split ? `${split.url}&split` : split.url}
+          page={current.indexOf(split) + 1}
+          cancel={() => setSplit(undefined)}
+          apply={(halves) => {
+            photos.splitPage(
+              split,
+              halves,
+              "id" in split ? saved?.[split.id] : split.archive,
+            );
+            setSplit(undefined);
+          }}
+        />
+      )}
       {session && (
         <PhotoStudio
           key={session.index}
@@ -411,6 +492,15 @@ export function Photos({
                 : `${total} ${total === 1 ? "photo" : "photos"}`}
           </span>
         </div>
+        {archive}
+        {book && photos.undoSplit && (
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <span role="status">Split into two pages.</span>
+            <Button variant="text" onClick={photos.undoSplit}>
+              Undo split
+            </Button>
+          </div>
+        )}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop supplements the keyboard-accessible file picker. */}
         <div
           className={`border border-dashed p-4 text-center ${over ? "border-focus bg-signal/10" : "border-rule bg-white/40"}`}
@@ -436,7 +526,7 @@ export function Photos({
               </p>
               <button
                 type="button"
-                className="min-h-11 font-medium text-focus"
+                className="min-h-11 whitespace-nowrap font-medium text-focus"
                 aria-haspopup="dialog"
                 onClick={() => reader.current?.open("Booklet")}
               >
@@ -555,10 +645,22 @@ export function Photos({
                         </a>
                       ) : null;
                     })()}
+                    {book && (
+                      <button
+                        type="button"
+                        disabled={!allowGuide}
+                        className="min-h-11 text-sm underline disabled:opacity-40"
+                        aria-label={`Split page ${i + 1}`}
+                        aria-haspopup="dialog"
+                        onClick={() => setSplit(p)}
+                      >
+                        Split
+                      </button>
+                    )}
                     {!("id" in p) && canAdd && (
                       <button
                         type="button"
-                        className="mr-4 min-h-11 text-sm underline"
+                        className={`min-h-11 text-sm underline ${book ? "" : "mr-4"}`}
                         onClick={() => photos.start(role, [p.source], p)}
                       >
                         Adjust crop

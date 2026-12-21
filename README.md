@@ -73,7 +73,9 @@ For a jewel case with a booklet in its lid, **Front** and **Inside cover** are t
 
 Drag a page with your finger or mouse, or use the arrows. Release a short drag to let the page fall back. The slider jumps to a page. Tap a page to zoom, drag to read and tap again to fit. **Spread** shows the cover by itself, then pages 2 and 3 together, and so on. Choose **Single** for scans that already contain both halves of a spread. Close with **Return booklet** or Escape.
 
-In **Artwork → Booklet**, add pages in reading order. Use the up and down arrows to move saved or new scans. **Replace** keeps the page in place. **Undo replacement** restores the saved scan. Check the result with **Read booklet** before saving. Saving makes removals and replacements permanent.
+In **Artwork → Booklet**, choose **Import all booklet scans** to append the available scans tagged Booklet for your linked edition. To use another edition, open **Browse release artwork**, select it under **Artwork from** and import with the browser open. Existing pages stay in place. The importer skips images already in use or dismissed. Check the order after a retry because newly downloaded pages go at the end.
+
+For a scan with two pages, choose **Split**. Drag the line to the fold or adjust the slider, then choose **Split into two**. The left and right pages take the scan’s place. **Undo split** reverses the last split before you rearrange or edit those pages. Use the arrows to move saved or new pages. **Replace** keeps the page in place. Check the result with **Read booklet** before saving. Saving makes removals and replacements permanent.
 
 ## Handling an album
 

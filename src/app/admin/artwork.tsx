@@ -5,6 +5,7 @@ import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { sameAlbum } from "@/catalog/edition";
 import type { Release } from "@/catalog/editor";
 import { Button } from "@/components/ui/button";
+import type { useAutoArtwork } from "./auto-artwork";
 import styles from "./editor.module.css";
 import type { Source, usePhotos } from "./photos";
 import { scan } from "./scan";
@@ -65,7 +66,7 @@ export function Archive({
   release: primary,
   album,
   alternatives,
-  initialItems,
+  auto,
   saved,
   roles,
   photos,
@@ -73,11 +74,12 @@ export function Archive({
   release: string;
   album: Pick<Release, "artist" | "title">;
   alternatives: Release[];
-  initialItems?: Art[];
+  auto: ReturnType<typeof useAutoArtwork>;
   saved?: Record<string, Source>;
   roles: string[];
   photos: Photos;
 }) {
+  const initialItems = auto.items;
   const [release, setRelease] = useState(primary);
   const [others, setOthers] = useState(alternatives);
   const [searching, setSearching] = useState(false);
@@ -175,6 +177,43 @@ export function Archive({
         ]);
     }
   }
+  const from = open ? release : primary;
+  const scans = from === release ? items : initialItems;
+  const remaining =
+    photos.selected === "Booklet" && scans
+      ? auto.remainingScans(from, scans)
+      : undefined;
+  const importButton = photos.selected === "Booklet" && (
+    <div className="pb-3 text-sm">
+      {remaining === 0 ? (
+        <p className="text-muted">
+          {scans?.some((item) => item.types.includes("Booklet"))
+            ? "No more booklet scans to add from this edition."
+            : "No scans tagged Booklet for this edition."}
+        </p>
+      ) : (
+        <>
+          <Button
+            className="w-full disabled:opacity-50"
+            disabled={loading || auto.loading}
+            onClick={() => {
+              setChosen(undefined);
+              auto.importBooklet(from, scans);
+            }}
+          >
+            Import all booklet scans
+            {remaining !== undefined ? ` (${remaining})` : ""}
+          </Button>
+          <p className="mt-2 text-xs text-muted">
+            {open && from !== primary
+              ? "From the selected edition."
+              : "From your edition."}{" "}
+            Keeps existing pages. Split and reorder after import.
+          </p>
+        </>
+      )}
+    </div>
+  );
   return (
     <div className="mb-4 border-y border-rule">
       <Button
@@ -193,6 +232,7 @@ export function Archive({
         {open ? "Close artwork browser" : "Browse release artwork"}{" "}
         <span>{open ? "−" : "+"}</span>
       </Button>
+      {!open && importButton}
       {open && (
         <div className="pb-5">
           {others.length > 0 && (
@@ -201,6 +241,7 @@ export function Archive({
               <select
                 className={styles.input}
                 value={release}
+                disabled={auto.loading}
                 onChange={(e) => {
                   const next = e.target.value;
                   controller.current?.abort();
@@ -248,9 +289,10 @@ export function Archive({
               role="status"
             >
               Different edition. Check the artwork, barcode and tracklist
-              against your copy. Only the image will be added.
+              against your copy. Only artwork will be added.
             </p>
           )}
+          {importButton}
           <p className="mb-3 text-xs text-muted">
             Cover Art Archive · Check each image against your copy. Only publish
             artwork you have permission to share.
@@ -324,7 +366,7 @@ export function Archive({
               </label>
               <Button
                 className="mt-3"
-                disabled={loading || !choices.includes(role)}
+                disabled={loading || auto.loading || !choices.includes(role)}
                 onClick={() => load(chosen)}
               >
                 {release === primary

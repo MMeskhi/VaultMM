@@ -1,3 +1,16 @@
+// Round the shared edge once so even an odd-width scan loses no pixels.
+export function splitBounds(width: number, percent: number) {
+  if (width < 2) throw Error("This scan is too narrow to split.");
+  const edge = Math.min(
+    width - 1,
+    Math.max(1, Math.round((width * percent) / 100)),
+  );
+  return [
+    { x: 0, width: edge },
+    { x: edge, width: width - edge },
+  ] as const;
+}
+
 // A cover stands alone. Interior spreads start on even page numbers.
 export function pageRange(index: number, count: number, spread: boolean) {
   const start = spread && index > 0 && index % 2 === 0 ? index - 1 : index;

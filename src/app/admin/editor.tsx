@@ -623,18 +623,11 @@ export function Editor({ entry, hosted, copies }: Props) {
                 ) : screen === "Artwork" ? (
                   <>
                     {!photos.processing && (
-                      <AutoArtwork album={album} photos={photos} auto={auto} />
-                    )}
-                    {album.releaseId && !photos.session?.guide && (
-                      <Archive
-                        key={album.releaseId}
+                      <AutoArtwork
                         album={album}
-                        alternatives={alternatives}
-                        initialItems={auto.items}
-                        release={album.releaseId}
-                        saved={entry?.artworkSources}
-                        roles={roles}
                         photos={photos}
+                        auto={auto}
+                        bookletOpen={photos.selected === "Booklet"}
                       />
                     )}
                     {scanFile &&
@@ -661,6 +654,21 @@ export function Editor({ entry, hosted, copies }: Props) {
                       />
                     )}
                     <Photos
+                      archive={
+                        album.releaseId &&
+                        !photos.session?.guide && (
+                          <Archive
+                            key={album.releaseId}
+                            album={album}
+                            alternatives={alternatives}
+                            auto={auto}
+                            release={album.releaseId}
+                            saved={entry?.artworkSources}
+                            roles={roles}
+                            photos={photos}
+                          />
+                        )
+                      }
                       title={album.title}
                       artist={album.artist}
                       onReview={() => go("Overview")}
