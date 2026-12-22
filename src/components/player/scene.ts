@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { gestures, type Hit } from "./gestures";
 import { buildModel, type Copy, dispose } from "./model";
-import { motionBudget, uploadReady, yieldToPage } from "./render-budget";
+import {
+  closedHeight,
+  motionBudget,
+  uploadReady,
+  yieldToPage,
+} from "./render-budget";
 import { actions } from "./structure";
 import { lightStudio } from "./studio";
 
@@ -40,7 +45,7 @@ export async function createScene(
   let frame = 0;
   let prepared = false;
   const pendingTextures = new Set<THREE.Texture>();
-  const model = await buildModel(copy, signal, (map) => {
+  const model = buildModel(copy, signal, (map) => {
     if (map?.image) {
       if (prepared) renderer.initTexture(map);
       else pendingTextures.add(map);
@@ -497,7 +502,7 @@ export async function createScene(
     // Fit the full spread on portrait screens without shrinking the loose disc.
     const size = lerp(
       lerp(
-        Math.max(174, 195 / camera.aspect),
+        closedHeight(camera.aspect),
         Math.max(
           design.height ?? 180,
           ((design.width + reach) / camera.aspect) * (width > 720 ? 1.12 : 1),
@@ -737,10 +742,11 @@ export async function createScene(
     }
   });
   await Promise.all([
+    model.prepareArtwork(),
     renderer.compileAsync(scene, camera),
     uploadReady(pendingTextures, (map) => renderer.initTexture(map), signal),
   ]);
-  // Decodes can finish after the queue drained and before compilation did.
+  // Upload scans and fallback prints that arrived while compiling.
   if (pendingTextures.size)
     await uploadReady(
       pendingTextures,

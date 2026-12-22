@@ -1,0 +1,20 @@
+"use client";
+
+import { type CSSProperties, createContext } from "react";
+import type { PublicAlbum } from "@/db/catalog";
+
+export type Lift = {
+  album: PublicAlbum;
+  jewel: boolean;
+  print: HTMLCanvasElement | null;
+  style: CSSProperties;
+};
+
+export const ShelfLift = createContext<{
+  begin: (lift: Lift) => void;
+  lifting: boolean;
+} | null>(null);
+
+export const ViewerReady = createContext<((stage: DOMRect) => void) | null>(
+  null,
+);

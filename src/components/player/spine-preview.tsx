@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type Photo, textureUrl } from "./artwork";
-import { coverPalette, drawSpine, type SpineDetails } from "./spine";
+import {
+  coverPalette,
+  drawSpine,
+  loadSpineFonts,
+  type SpineDetails,
+  spineImage,
+  spineThumbnail,
+} from "./spine";
 
 type Props = {
   details: SpineDetails;
@@ -18,32 +25,20 @@ export function SpinePreview({ details, count, artwork, editor }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const urls = ["Front", "Back"].map((role) => {
     const image = artwork.find((photo) => photo.role === role);
-    return image && textureUrl(image);
+    return (
+      image && (image.preview ? textureUrl(image) : spineThumbnail(image.id))
+    );
   });
   const [front, back] = urls;
   useEffect(() => {
-    let closed = false;
-    const image = new Image();
-    async function paint() {
-      let cover: HTMLImageElement | undefined;
-      for (const url of [front, back]) {
-        if (!url) continue;
-        image.src = url;
-        try {
-          await image.decode();
-          cover = image;
-          break;
-        } catch {
-          if (closed) return;
-        }
-      }
-      if (!closed) setColors(coverPalette(cover));
-    }
-    void paint();
-    return () => {
-      closed = true;
-      image.removeAttribute("src");
-    };
+    const controller = new AbortController();
+    void Promise.all([
+      loadSpineFonts(),
+      spineImage(front, back, controller.signal),
+    ]).then(([, image]) => {
+      if (!controller.signal.aborted) setColors(coverPalette(image));
+    });
+    return () => controller.abort();
   }, [front, back]);
   useEffect(() => {
     if (print.current) drawSpine(print.current, details, count, colors);

@@ -79,7 +79,7 @@ For a scan with two pages, choose **Split**. Drag the line to the fold or adjust
 
 ## Handling an album
 
-Open [Music](http://127.0.0.1:3000/music) to browse published copies. Shelves fill from the bottom left, one stack at a time. Drag sideways or use the cabinet arrows on desktop. On mobile, swipe between stacks or use the slider and arrows to preview individual albums. With a spine focused, use ↑ and ↓ within a stack or ← and → to move between stacks. Click or tap a spine, press Enter on it or tap the mobile preview to open the viewer. The selected cover lifts out while the page loads. Reduced motion skips the animation.
+Open [Music](http://127.0.0.1:3000/music) to browse published copies. Shelves fill from the bottom left, one stack at a time. Drag sideways or use the cabinet arrows on desktop. On mobile, swipe between stacks or use the slider and arrows to preview individual albums. With a spine focused, use ↑ and ↓ within a stack or ← and → to move between stacks. Click or tap a spine, press Enter on it or tap the mobile preview to open the viewer. The selected cover lifts out and stays visible while the 3D case prepares. Slow scans can appear first as generated prints. Reduced motion skips the animation.
 
 Switch to **Grid** for covers or **List** for details. Search by artist, title, year, label, catalog number or packaging and share the resulting URL. Choose **Custom** in the sort menu, then **Arrange** to move albums up or down. Your view, sort and custom order are saved in this browser.
 
@@ -97,7 +97,7 @@ In **Artwork**, select a surface and use **Take photo** or **Choose file**. For 
 
 **Fit** includes the whole image and may leave white margins. **Fill** covers the frame and can trim edges. Drag to position, pinch to zoom, or straighten against the grid. Align discs with the rim and center hole. Booklet pages can use their original aspect ratio. Live camera guides require camera access on HTTPS or localhost.
 
-VaultMM generates the **spine** from the front cover’s colors and the album details. It uses the back cover if the front is missing and a neutral palette if neither is available. Tap the strip in the editor or on the album page to enlarge it. Changing the cover or release details updates the design automatically.
+VaultMM generates the **spine** from the front cover’s colors and the album details. It uses the back cover if the front is missing and a neutral palette if neither is available. The shelf and 3D case share the same single-line print. The artist and title keep their original capitalization and scale to leave room for the catalog number on the right. Hover or focus a densely printed spine to read it at a larger width, or tap the strip in the editor or on the album page to enlarge it. Changing the cover or release details updates the design automatically.
 
 **Browse release artwork** stays open between crops and marks images in use. Archive scans skip automatic perspective correction. **Use photo** stages a crop, **Adjust crop** reopens the original while staged, and **Preview** shows the result before upload. Saving sends only the cropped files, so keep the originals separately.
 

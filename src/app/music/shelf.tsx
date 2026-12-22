@@ -4,17 +4,27 @@ import {
   type CSSProperties,
   memo,
   type PointerEvent,
-  startTransition,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { createPortal, preload } from "react-dom";
+import { preload } from "react-dom";
+import { photoFrame } from "@/catalog/photo-frame";
 import { shelfScrollLeft, stackCases } from "@/catalog/shelf";
+import { ShelfLift } from "@/components/player/arrival";
 import { textureUrl } from "@/components/player/artwork";
-import { coverPalette, spineSize } from "@/components/player/spine";
+import { closedHeight } from "@/components/player/render-budget";
+import {
+  coverPalette,
+  drawSpine,
+  loadSpineFonts,
+  spineImage,
+  spineSize,
+  spineThumbnail,
+} from "@/components/player/spine";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
 
@@ -32,68 +42,64 @@ function dimensions(album: PublicAlbum) {
 }
 
 function Binding({ album }: { album: PublicAlbum }) {
-  const print = useRef<HTMLSpanElement>(null);
-  const design =
-    Array.from(album.artist + album.title).reduce(
-      (n, c) => (n * 31 + c.charCodeAt(0)) >>> 0,
-      0,
-    ) % 6;
+  const print = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const node = print.current;
-    if (!node) return;
-    let closed = false;
-    const image = new window.Image();
-    async function paint() {
-      if (!node) return;
-      for (const id of [album.cover, album.back]) {
-        if (!id) continue;
-        image.src = `/artwork/${id}?thumb`;
-        try {
-          await image.decode();
-        } catch {
-          if (closed) return;
-          continue;
-        }
-        if (closed) return;
-        const { base, ink, accent } = coverPalette(image);
-        for (const [name, color] of Object.entries({ base, ink, accent })) {
-          node.style.setProperty(
-            `--print-${name}`,
-            `rgb(${color.map(Math.round).join(" ")})`,
-          );
-        }
-        node.style.setProperty("--art", `url("/artwork/${id}?thumb")`);
-        return;
-      }
-    }
+    const canvas = print.current;
+    const binding = canvas?.closest<HTMLElement>("[data-binding]");
+    if (!canvas || !binding) return;
+    let request: AbortController | undefined;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        void paint();
+        request?.abort();
+        if (!entry.isIntersecting) {
+          // Release offscreen backing stores on large shelves.
+          canvas.width = 0;
+          return;
+        }
+        request = new AbortController();
+        const { signal } = request;
+        const paint = (image?: HTMLImageElement) => {
+          if (signal.aborted) return;
+          const { base, ink, fit } = drawSpine(
+            canvas,
+            { ...album, layout: album.layout ?? undefined },
+            album.count,
+            coverPalette(image),
+            true,
+          );
+          binding.style.setProperty("--print-base", base);
+          binding.style.setProperty("--print-ink", ink);
+          binding.toggleAttribute("data-dense", fit < 0.72);
+          binding.style.setProperty("--spread", String(1 / fit));
+          binding.style.setProperty(
+            "--read-time",
+            `${Math.max(3, (1 / fit - 1) * 8)}s`,
+          );
+          if (image) binding.style.setProperty("--art", `url("${image.src}")`);
+        };
+        paint();
+        void Promise.all([
+          loadSpineFonts(),
+          spineImage(
+            spineThumbnail(album.cover),
+            spineThumbnail(album.back),
+            signal,
+          ),
+        ]).then(([, image]) => paint(image));
       },
-      { root: node.closest("[data-spines]"), rootMargin: "120px" },
+      { root: binding.closest("[data-spines]"), rootMargin: "120px" },
     );
-    observer.observe(node);
+    observer.observe(binding);
     return () => {
-      closed = true;
+      request?.abort();
       observer.disconnect();
-      image.removeAttribute("src");
     };
-  }, [album.cover, album.back]);
-  const code = album.catalogNumber || album.releaseYear || album.format;
+  }, [album]);
   return (
-    <span
-      className={styles.binding}
-      ref={print}
-      data-design={design}
-      data-long={album.artist.length + album.title.length > 33}
-    >
-      <span className={styles.print}>
-        <span className={styles.art} />
-        <span className={styles.artist}>{album.artist}</span>
-        <span className={styles.title}>{album.title}</span>
-        <span className={styles.code}>{code}</span>
+    <span className={styles.binding} data-binding="">
+      <span className={styles.topFace} aria-hidden="true" />
+      <span className={styles.print} aria-hidden="true">
+        <canvas ref={print} width={0} height={0} />
       </span>
     </span>
   );
@@ -101,25 +107,39 @@ function Binding({ album }: { album: PublicAlbum }) {
 
 type Open = (event: { preventDefault(): void }, album: PublicAlbum) => void;
 
-type Lift = {
-  album: PublicAlbum;
-  style: CSSProperties;
-};
-
-const duration = 560;
-
 function useShelfOpen(
   row: React.RefObject<HTMLDivElement | null>,
   remember: (id: string) => void,
 ) {
   const router = useRouter();
-  const [lift, setLift] = useState<Lift | null>(null);
+  const transition = useContext(ShelfLift);
+  const begin = transition?.begin;
+  const timer = useRef<number | undefined>(undefined);
+  const cancel = useCallback(() => clearTimeout(timer.current), []);
+  useEffect(() => cancel, [cancel]);
+  const predict = useCallback(
+    (id: string, delay: number) => {
+      cancel();
+      const connection = (
+        navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        }
+      ).connection;
+      if (connection?.saveData || connection?.effectiveType?.includes("2g"))
+        return;
+      timer.current = window.setTimeout(() => {
+        router.prefetch(`/music/${id}`, { kind: "full" });
+      }, delay);
+    },
+    [cancel, router],
+  );
   const open = useCallback<Open>(
     (event, album) => {
       const path = `/music/${album.id}`;
       const spine = row.current?.querySelector<HTMLElement>(
         `a[href="${path}"] > span`,
       );
+      cancel();
       remember(album.id);
       const scan = album.cover || album.back;
       if (scan)
@@ -127,10 +147,22 @@ function useShelfOpen(
           textureUrl({ id: scan, role: album.cover ? "Front" : "Back" }),
           { as: "image", fetchPriority: "high" },
         );
+      if (album.firstDisc) {
+        preload(textureUrl({ id: album.firstDisc, role: "Disc 1" }), {
+          as: "image",
+        });
+      }
+      if (album.cover && album.back) {
+        preload(textureUrl({ id: album.back, role: "Back" }), {
+          as: "image",
+          fetchPriority: "low",
+        });
+      }
       void import("@/components/player/scene").catch(() => {
         // The viewer handles unavailable 3D with its static cover.
       });
       if (
+        !begin ||
         !spine ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       )
@@ -145,75 +177,50 @@ function useShelfOpen(
         : Math.min(736, Math.max(336, innerHeight * 0.56));
       const center =
         (phone ? 120 : 92 + Math.min(64, innerWidth * 0.045)) + stage / 2;
-      const size = stage * 0.7;
-      setLift({
+      const width = phone
+        ? innerWidth * 0.92
+        : Math.min(innerWidth * 0.96, 1312);
+      const unit = stage / closedHeight(width / stage);
+      const jewel = dimensions(album).jewel && !album.layout?.slipcase;
+      const frame = photoFrame(
+        album.packaging,
+        album.layout?.slipcase ? "Slipcase front" : "Front",
+        album.count,
+      );
+      const size = (jewel ? 142 : frame.width) * unit;
+      const height = (jewel ? 125 : frame.height) * unit;
+      // The upright case's left edge spans the horizontal shelf slot.
+      const scale = rect.width / height;
+      const perspective = 510 * unit;
+      // Match the sliver of cover already visible on a top or hovered case.
+      const rise =
+        spine.querySelector(`.${styles.topFace}`)?.getBoundingClientRect()
+          .height ?? 0;
+      const tilt = Math.acos(
+        Math.min(1, rise * (1 / (size * scale) + 1 / perspective)),
+      );
+      begin({
         album,
+        jewel,
+        print: spine.querySelector("canvas"),
         style: {
           "--size": `${size}px`,
+          "--height": `${height}px`,
+          "--perspective": `${perspective}px`,
+          "--tilt": `${tilt}rad`,
           "--x": `${rect.left + rect.width / 2 - innerWidth / 2}px`,
           "--center": `${center}px`,
-          "--y": `${rect.top - center - size / 2}px`,
-          "--scale": rect.width / size,
-          "--depth": `${(rect.height * size) / rect.width}px`,
+          "--y": `${rect.top - center}px`,
+          "--scale": scale,
+          "--depth": `${rect.height / scale}px`,
           "--color": getComputedStyle(spine).getPropertyValue("--print-base"),
           "--ink": getComputedStyle(spine).getPropertyValue("--print-ink"),
-          "--duration": `${duration}ms`,
         } as CSSProperties,
       });
     },
-    [remember, row, router],
+    [remember, row, router, begin, cancel],
   );
-
-  useEffect(() => {
-    if (!lift) return;
-    // Keep the cover visible until Next commits the prefetched route.
-    const timer = window.setTimeout(() => {
-      startTransition(() => {
-        router.push(`/music/${lift.album.id}`);
-        setLift(null);
-      });
-    }, duration);
-    const cancel = () => setLift(null);
-    function key(event: KeyboardEvent) {
-      if (event.key === "Escape") cancel();
-    }
-    window.addEventListener("popstate", cancel);
-    window.addEventListener("keydown", key);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("popstate", cancel);
-      window.removeEventListener("keydown", key);
-    };
-  }, [lift, router]);
-  return { open, lift };
-}
-
-function CaseLift({ album, style }: Lift) {
-  const scan = album.cover || album.back;
-  return createPortal(
-    <div className={styles.lift} style={style} aria-hidden="true">
-      <div className={styles.case} data-jewel={dimensions(album).jewel}>
-        <div className={styles.cover}>
-          <span>
-            {album.artist}
-            <br />
-            {album.title}
-          </span>
-          {scan && (
-            <div
-              style={{
-                backgroundImage: `url(/artwork/${scan}?texture), url(/artwork/${scan}?thumb)`,
-              }}
-            />
-          )}
-        </div>
-        <div className={styles.edge}>
-          <strong>{album.artist}</strong> {album.title}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
+  return { open, lifting: transition?.lifting, predict, cancel };
 }
 
 const Spine = memo(function Spine({
@@ -221,11 +228,15 @@ const Spine = memo(function Spine({
   active,
   select,
   open,
+  predict,
+  cancel,
 }: {
   item: ReturnType<typeof dimensions>;
   active: boolean;
   select: (id: string) => void;
   open: Open;
+  predict: (id: string, delay: number) => void;
+  cancel: () => void;
 }) {
   const { album, jewel, thickness } = item;
   return (
@@ -244,12 +255,26 @@ const Spine = memo(function Spine({
           "--thickness": thickness,
         } as CSSProperties
       }
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && !event.buttons)
+          predict(album.id, 250);
+      }}
+      onPointerLeave={cancel}
+      onPointerDown={(event) => {
+        if (event.pointerType === "touch") predict(album.id, 85);
+      }}
+      onPointerCancel={cancel}
+      onPointerUp={cancel}
+      onBlur={cancel}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" && !event.buttons && !active)
           select(album.id);
       }}
       onFocus={(event) => {
-        if (event.currentTarget.matches(":focus-visible")) select(album.id);
+        if (event.currentTarget.matches(":focus-visible")) {
+          select(album.id);
+          predict(album.id, 250);
+        }
       }}
       onKeyDown={(event) => {
         const link = event.currentTarget;
@@ -322,7 +347,7 @@ export function Shelf({
   const path = `/music/${current.id}`;
   const count = albums.length;
   const row = useRef<HTMLDivElement>(null);
-  const { open, lift } = useShelfOpen(row, remember);
+  const { open, lifting, predict, cancel } = useShelfOpen(row, remember);
   const [edges, setEdges] = useState({ left: false, right: false });
 
   function shift(direction: number) {
@@ -443,9 +468,8 @@ export function Shelf({
     <section
       aria-label="CD shelf"
       className={styles.shelf}
-      data-lifting={lift ? "" : undefined}
+      data-lifting={lifting ? "" : undefined}
     >
-      {lift && <CaseLift {...lift} />}
       <div className={styles.cabinet}>
         <div
           className={styles.row}
@@ -481,6 +505,8 @@ export function Shelf({
                   active={item.album === current}
                   select={select}
                   open={open}
+                  predict={predict}
+                  cancel={cancel}
                 />
               ))}
             </div>
@@ -515,6 +541,11 @@ export function Shelf({
           prefetch={false}
           className={styles.summary}
           aria-label={`Open album: ${current.title} by ${current.artist}`}
+          onPointerDown={(event) => {
+            if (event.pointerType === "touch") predict(current.id, 85);
+          }}
+          onPointerCancel={cancel}
+          onPointerUp={cancel}
           onNavigate={(event) => open(event, current)}
         >
           {scan && (
@@ -524,7 +555,7 @@ export function Shelf({
             />
           )}
           <div className={styles.details} aria-live="polite" aria-atomic="true">
-            <span>
+            <span className={styles.position}>
               {String(index + 1).padStart(2, "0")} /{" "}
               {String(count).padStart(2, "0")}
             </span>

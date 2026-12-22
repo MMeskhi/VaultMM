@@ -1,10 +1,17 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { layoutPlan } from "@/catalog/album";
 import { bookletPages } from "@/catalog/booklet";
 import { Button } from "@/components/ui/button";
+import { ViewerReady } from "./arrival";
 import { textureUrl } from "./artwork";
 import type { Copy } from "./model";
 import { Reader, type ReaderHandle } from "./reader";
@@ -62,6 +69,17 @@ export function Viewer({
   const count = discNames.length;
   const cover = artwork.find((p) => p.role === "Front") ?? artwork[0];
   const ready = status === "ready";
+  const onReady = useContext(ViewerReady);
+  useEffect(() => {
+    if (closePreview || !onReady || status === "loading") return;
+    // Let React expose the rendered canvas (or static fallback) before
+    // the shelf cover fades. Measure the actual stage for wrapped titles.
+    const frame = requestAnimationFrame(() => {
+      const stage = canvas.current?.parentElement;
+      if (stage) onReady(stage.getBoundingClientRect());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [closePreview, onReady, status]);
   const held = mode === "held";
   const open = mode === "open";
   const pair = count === 2;

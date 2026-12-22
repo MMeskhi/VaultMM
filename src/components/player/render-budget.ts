@@ -1,3 +1,9 @@
+// Vertical field in millimetres. The lifting cover and the closed WebGL
+// case share this framing, including the fit on narrow phones.
+export function closedHeight(aspect: number) {
+  return Math.max(174, 195 / aspect);
+}
+
 // Ignore the first frame after a pause and isolated misses. On a struggling
 // display, lower the pixel cost of motion, then redraw at full quality on idle.
 export function motionBudget() {

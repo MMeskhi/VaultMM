@@ -209,7 +209,7 @@
   display: block;
   position: relative;
   flex: none;
-  height: max(1.8rem, calc(var(--thickness) * 0.72cqw));
+  height: max(2.125rem, calc(var(--thickness) * 0.72cqw));
   -webkit-tap-highlight-color: transparent;
   color: inherit;
   outline-color: var(--color-paper);
@@ -218,7 +218,6 @@
 .binding {
   --print-base: #2b2926;
   --print-ink: #f7f5ee;
-  --print-accent: #ccb89c;
   --art: none;
   display: block;
   position: absolute;
@@ -239,95 +238,39 @@
 .print {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  gap: clamp(6px, 2.3cqw, 12px);
-  padding-inline: 2.7% 3.2%;
-  color: var(--print-ink);
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--print-base);
-  white-space: nowrap;
   overflow: hidden;
-  font: 500 clamp(0.87rem, 4.15cqw, 1.13rem) / 1.12 var(--font-sans);
-  letter-spacing: -0.025em;
   border-radius: inherit;
 }
-.artist,
-.title,
-.code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  position: relative;
+.print canvas {
+  width: 100%;
+  height: min(100%, 7.5cqw);
+  transform-origin: left center;
 }
-.artist {
-  font-weight: 760;
-  max-width: 47%;
-  flex-shrink: 0;
+@keyframes readSpine {
+  0% {
+    transform: none;
+  }
+  8%,
+  18% {
+    transform: scaleX(var(--spread));
+  }
+  88%,
+  100% {
+    transform: translateX(calc(100% * (1 - var(--spread))))
+      scaleX(var(--spread));
+  }
 }
-.title {
-  flex: 0 1 auto;
-}
-.code {
-  max-width: 19%;
-  flex: none;
-  margin-left: auto;
-  font: 500 clamp(9px, 2.6cqw, 12px) / 1 var(--font-mono);
-  letter-spacing: -0.04em;
-}
-.art {
-  width: 2px;
-  height: 48%;
-  background: var(--print-accent);
-  flex: none;
-}
-.binding[data-long="true"] .code {
-  display: none;
-}
-.binding[data-long="true"] .print {
-  gap: 1.7cqw;
-  letter-spacing: -0.035em;
-}
-.binding[data-design="1"] .art,
-.binding[data-design="5"] .art {
-  width: 7%;
-  height: 100%;
-  background: var(--art) center / cover;
-  margin-left: -3%;
-}
-.binding[data-design="0"] .artist {
-  text-transform: uppercase;
-  letter-spacing: 0.012em;
-  font-size: 0.89em;
-}
-.binding[data-design="2"] .artist,
-.binding[data-design="4"] .title {
-  font-family: Georgia, serif;
-  font-size: 1.06em;
-  letter-spacing: -0.02em;
-}
-.binding[data-design="3"] .title,
-.binding[data-design="5"] .title {
-  font-style: italic;
-}
-.binding[data-design="3"] .print::before,
-.binding[data-design="4"] .print::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--art) center / cover;
-  opacity: 0.12;
-}
-.binding[data-design="4"] .art,
-.binding[data-design="2"] .art {
-  order: 1;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-}
-.binding[data-design="4"] .title,
-.binding[data-design="2"] .title,
-.binding[data-design="4"] .code,
-.binding[data-design="2"] .code {
-  order: 2;
+@media (prefers-reduced-motion: no-preference) {
+  .row:not([data-dragging])
+    .slot:is(:hover, :focus-visible)
+    [data-dense]
+    canvas {
+    animation: readSpine var(--read-time) ease-in-out 0.55s forwards;
+  }
 }
 .binding::after {
   content: "";
@@ -389,27 +332,47 @@
     inset 1px 0 #fffc,
     inset -1px 0 #fff7;
 }
-.binding::before {
-  content: "";
+.topFace {
+  --rise: 7px;
   position: absolute;
   bottom: 100%;
   inset-inline: 0;
-  height: 7px;
+  height: var(--rise);
   transform-origin: bottom;
   transform: scaleY(0);
-  background:
-    linear-gradient(#130a0799, #fff2),
-    var(--art) 50% 10% / 100% 340%,
-    var(--print-base);
+  background: var(--print-base);
   clip-path: polygon(2.3% 0, 97.7% 0, 100% 100%, 0 100%);
+}
+/* Foreshorten the same sideways cover seen at the start of the lift. */
+.topFace::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: var(--rise);
+  height: 100cqw;
+  transform-origin: top left;
+  transform: rotate(-90deg);
+  background: var(--art) center / 100% 100% no-repeat;
+}
+.slot[data-jewel="true"] .topFace::before {
+  background:
+    linear-gradient(#38383b, #17171a) left / 12% 100% no-repeat,
+    var(--art) right / 88% 100% no-repeat;
+}
+.topFace::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#130a0799, #fff2);
   border-bottom: 1px solid #fff9;
 }
-.slot:last-child .binding::before {
-  height: clamp(18px, 7cqw, 32px);
+.slot:last-child .topFace {
+  --rise: clamp(18px, 7cqw, 32px);
   transform: none;
   clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
 }
-.slot[data-jewel="true"] .binding::before {
+.slot[data-jewel="true"] .topFace::after {
   box-shadow:
     inset 0 2px 1px #ffffff65,
     inset 0 -2px 2px #d5d1c899;
@@ -432,7 +395,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .slot:not(:last-child) .binding::before {
+  .slot:not(:last-child) .topFace {
     transition: transform 0.25s var(--ease-turn);
   }
   .binding {
@@ -443,7 +406,7 @@
   .slot:focus-visible .binding {
     transform: translateY(4px) scale(1.045);
   }
-  .slot:focus-visible .binding::before {
+  .slot:focus-visible .topFace {
     transform: scaleY(1);
   }
 }
@@ -452,7 +415,7 @@
     transform: perspective(680px) translateZ(33px) translateY(4px)
       rotateX(-4deg);
   }
-  .row:not([data-dragging]) .slot:hover .binding::before {
+  .row:not([data-dragging]) .slot:hover .topFace {
     transform: scaleY(1);
   }
 }
@@ -467,14 +430,6 @@
     --gap: calc(var(--inset) + 2px);
     --columns: 1;
     scroll-snap-type: x mandatory;
-  }
-}
-@container (width < 21rem) {
-  .code {
-    display: none;
-  }
-  .print {
-    font-size: 0.875rem;
   }
 }
 .caption {
@@ -501,7 +456,7 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.details > span {
+.position {
   font: 500 0.75rem / 1.1 var(--font-mono);
   color: var(--color-muted);
 }
@@ -623,13 +578,19 @@
   inset: 0;
   z-index: 50;
   overflow: hidden;
+  touch-action: none;
+  transition: opacity 240ms ease-in-out;
+}
+.lift[data-reveal="true"] {
+  opacity: 0;
+  pointer-events: none;
 }
 .lift::before {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at 46% 33%, #f8f7f3, #eae8df);
-  animation: wash var(--duration) ease-in-out both;
+  animation: wash 620ms ease-in-out both;
 }
 @keyframes wash {
   0%,
@@ -640,32 +601,74 @@
     opacity: 1;
   }
 }
-.case {
+.flight {
   position: absolute;
   left: 50%;
   top: var(--center);
   translate: -50% -50%;
   width: var(--size);
-  height: var(--size);
-  transform-origin: center bottom;
-  transform-style: preserve-3d;
-  animation: pull var(--duration) both;
+  height: var(--height);
+  transition: top 220ms var(--ease-turn);
+  animation: floatCase 2.7s 1100ms ease-in-out infinite;
 }
+@keyframes floatCase {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.case {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  --pull-scale: calc(var(--scale) * 1.07);
+  animation: pull 1100ms both;
+}
+/* On narrow screens, make room for the diagonal and the corner that
+   swings out to the right. Leave the shelf and viewer poses untouched. */
+@media (width <= 48rem) {
+  .case {
+    animation:
+      pull 1100ms both,
+      frameTurn 1100ms ease-in-out both;
+  }
+}
+@keyframes frameTurn {
+  0%,
+  19%,
+  85%,
+  100% {
+    translate: 0;
+    scale: 1;
+  }
+  44% {
+    translate: -14% 0;
+    scale: 0.84;
+  }
+}
+/* Start at the midpoint of the left hinge. Pull the case forward before
+   turning it clockwise and shifting the pivot back to the viewer's center. */
 @keyframes pull {
   0% {
-    transform: translate(var(--x), var(--y)) perspective(1050px) rotateZ(0deg)
-      rotateY(0deg) rotateX(89deg) scale(var(--scale));
+    transform: translate(var(--x), var(--y)) perspective(var(--perspective))
+      rotateX(var(--tilt)) rotateY(0deg) rotateZ(-90deg)
+      scale3d(var(--scale), var(--scale), var(--scale)) translateX(50%);
     animation-timing-function: ease-out;
   }
-  25% {
+  21% {
     transform: translate(calc(var(--x) * 0.94), calc(var(--y) * 0.94 + 18px))
-      perspective(1050px) rotateZ(-2deg) rotateY(-2deg) rotateX(77deg)
-      scale(calc(var(--scale) * 1.09));
-    animation-timing-function: cubic-bezier(0.3, 0.06, 0.15, 1);
+      perspective(var(--perspective)) rotateX(77deg) rotateY(0deg)
+      rotateZ(-90deg)
+      scale3d(var(--pull-scale), var(--pull-scale), var(--pull-scale))
+      translateX(50%);
+    animation-timing-function: cubic-bezier(0.28, 0.07, 0.18, 1);
   }
   100% {
-    transform: translate(0, 0) perspective(1050px) rotateZ(3deg) rotateY(-3deg)
-      rotateX(3deg) scale(1);
+    transform: translate(0, 0) perspective(var(--perspective)) rotateX(8deg)
+      rotateY(12deg) rotateZ(3.15deg) scale3d(1, 1, 1) translateX(0);
   }
 }
 .cover,
@@ -696,40 +699,63 @@
 }
 .cover::after {
   content: "";
-  background:
-    linear-gradient(115deg, transparent 34%, #fff3 43%, transparent 54%) 100% 0
-    / 300% 100%;
   box-shadow:
     inset 1px 1px #fff7,
     inset -1px -1px #1116;
-  animation: gleam 1.55s ease-in-out infinite;
+}
+.cover::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    #fff3 48%,
+    transparent 63%
+  );
+  animation: gleam 2.5s ease-in-out infinite;
+}
+.case[data-jewel="true"] .cover > div {
+  inset: 1.5% 2% 1.5% 12%;
 }
 .case[data-jewel="true"] .cover::after {
   border: 3px ridge #eeeff4ab;
-  border-left: calc(var(--size) * 0.045) solid #16191edb;
+  background:
+    repeating-linear-gradient(90deg, #201e22, #464549 1px, #201e22 2px) left /
+    12% 100% no-repeat;
 }
 @keyframes gleam {
   from {
-    background-position: 100% 0;
+    transform: translateX(-100%);
   }
   60%,
   to {
-    background-position: 0 0;
+    transform: translateX(100%);
   }
 }
 .edge {
-  top: 100%;
-  width: 100%;
+  top: 0;
+  left: 0;
+  width: var(--height);
   height: var(--depth);
-  transform-origin: top;
-  transform: rotateX(-90deg);
+  transform-origin: top left;
+  transform: rotateZ(90deg) rotateX(-90deg);
   overflow: hidden;
-  padding-inline: 4%;
-  font-size: calc(var(--size) * 0.043);
-  line-height: var(--depth);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
   box-shadow:
     inset 0 1px #fffb,
     inset 0 -2px 3px #0007;
+}
+.edge canvas {
+  width: 100%;
+  height: min(var(--depth), calc(var(--height) * 0.075));
+}
+.case[data-jewel="true"] .edge {
+  padding-inline: calc(var(--height) * 0.021);
+  background:
+    linear-gradient(var(--color), var(--color)) center / 95.8% 100% no-repeat,
+    repeating-linear-gradient(90deg, #2a2726, #e3e0d9 1.5px, #24211f 6px);
 }

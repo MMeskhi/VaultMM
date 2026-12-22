@@ -59,38 +59,115 @@ test("edition metadata keeps catalog zeros, prefers edition year and excludes pe
     "CD-R",
   );
 });
-test("long credits leave room for the catalog and disc count on all packages", () => {
+function printed(details, shelf = false) {
+  const runs = [];
+  const ctx = {
+    scale() {},
+    fillRect() {},
+    measureText(text) {
+      return {
+        width:
+          text.length *
+          (parseInt(this.font.match(/(\d+)px/)[1], 10) * 0.53 +
+            parseFloat(this.letterSpacing)),
+        actualBoundingBoxAscent:
+          parseInt(this.font.match(/(\d+)px/)[1], 10) * 0.7,
+      };
+    },
+    fillText(text, x, y, maxWidth) {
+      assert.ok(maxWidth > 0 && x >= 0 && x + maxWidth <= 2048);
+      runs.push({ text, x, y, maxWidth, font: this.font, ink: this.fillStyle });
+    },
+  };
+  const canvas = { getContext: () => ctx };
+  const { fit } = drawSpine(canvas, details, 2, palette([], 1), shelf);
+  return { runs, fit };
+}
+
+test("artist and title share one line without truncation across every package and shelf", () => {
   for (const packaging of packages) {
-    const labels = [];
-    const ctx = {
-      fillRect() {},
-      beginPath() {},
-      arc() {},
-      stroke() {},
-      measureText(text) {
-        return { width: text.length * 17 };
-      },
-      fillText(text, x, y, maxWidth) {
-        labels.push(text);
-        assert.ok(maxWidth > 0 && x >= 0 && y >= 0);
-      },
-    };
-    const canvas = { getContext: () => ctx };
-    drawSpine(
-      canvas,
-      spineDetails({
-        ...release,
-        packaging,
-        label: "L".repeat(300),
-        artist: "X".repeat(300),
-        title: "Y".repeat(300),
-      }),
-      2,
-      palette([], 1),
-    );
-    assert.ok(labels.includes("2×CD"));
-    assert.ok(labels.some((s) => s.includes("00127")));
-    assert.ok(labels.some((s) => s.includes("2024")));
-    assert.equal(labels.filter((s) => s.endsWith("…")).length, 3);
+    for (const title of [
+      release.title,
+      "Desire, I Want to Turn Into You",
+      "Y".repeat(300),
+    ]) {
+      const details = spineDetails({ ...release, packaging, title });
+      const model = printed(details);
+      const shelf = printed(details, true);
+      for (const { runs } of [model, shelf]) {
+        assert.ok(runs.every((run) => Number.isFinite(run.y)));
+        const [artist, dash, album] = runs.slice(-3);
+        assert.equal(artist.y, album.y);
+        assert.equal(artist.text, details.artist);
+        assert.equal(album.text, title);
+        assert.equal(dash.text, "–");
+        assert.equal(dash.y, artist.y);
+        assert.ok(artist.x + artist.maxWidth < dash.x);
+        assert.ok(dash.x + dash.maxWidth < album.x);
+        assert.ok(album.x - artist.x - artist.maxWidth < 65);
+        assert.equal(runs[0].text, details.catalogNumber);
+        assert.ok(album.x + album.maxWidth <= runs[0].x - 95);
+      }
+      const layout = ({ y, ...rest }) => rest;
+      assert.deepEqual(model.runs.map(layout), shelf.runs.map(layout));
+    }
   }
+});
+
+test("an artist keeps the same print style across different releases", () => {
+  const details = spineDetails(release);
+  const fonts = (title) =>
+    printed({ ...details, title })
+      .runs.slice(-3)
+      .map((run) => run.font);
+  assert.deepEqual(fonts("Imaginal Disk"), fonts("Mercurial World"));
+  assert.match(fonts("Imaginal Disk")[0], /70px "Roboto Condensed"/);
+});
+
+test("all six styles start at the left margin and keep the number at the right", () => {
+  for (const artist of ["aB", "bB", "cB", "dB", "eB", "fB"]) {
+    for (const shelf of [true, false]) {
+      const { runs } = printed({ ...spineDetails(release), artist }, shelf);
+      const [name, , title] = runs.slice(-3);
+      const [number, label] = runs.slice(0, -3);
+      assert.equal(name.text, artist);
+      assert.equal(title.text, release.title);
+      assert.equal(name.x, 72);
+      assert.equal(number.text, "00127");
+      assert.equal(number.x + number.maxWidth, 2048 - name.x);
+      assert.ok(title.x + title.maxWidth + 96 <= (label ?? number).x);
+      if (label) {
+        assert.equal(label.text, "Mom+Pop");
+        assert.ok(label.x + label.maxWidth < number.x);
+      }
+    }
+  }
+});
+
+test("names shrink to keep the full catalog number while the label is optional", () => {
+  const details = spineDetails(release);
+  const normal = printed({ ...details, artist: "Air", title: "Moon Safari" });
+  assert.equal(normal.fit, 1);
+  assert.equal(normal.runs[0].text, "00127");
+  assert.match(normal.runs[0].font, /46px "Roboto Condensed"/);
+  for (const run of normal.runs.slice(-3))
+    assert.match(run.font, /(?:70|72)px/);
+  const noNumber = printed({ ...details, catalogNumber: "" });
+  assert.equal(noNumber.runs[0].text, "Mom+Pop");
+  const title = "i MiSS you — Live at the Studio";
+  const tighter = printed({ ...details, title, catalogNumber: "abc-00127-CD" });
+  assert.equal(tighter.runs[0].text, "abc-00127-CD");
+  assert.equal(tighter.runs.at(-1).text, title);
+  assert.ok(parseInt(tighter.runs.at(-1).font.match(/(\d+)px/)[1], 10) < 70);
+  const long = printed({
+    ...details,
+    artist: "X".repeat(300),
+    title: "Y".repeat(300),
+    catalogNumber: "Cd-000127".repeat(10),
+  });
+  assert.equal(long.runs.length, 4);
+  assert.ok(long.fit < 1);
+  assert.equal(long.runs[0].text, "Cd-000127".repeat(10));
+  assert.equal(long.runs[1].text, "X".repeat(300));
+  assert.ok(long.runs.at(-1).x + long.runs.at(-1).maxWidth < long.runs[0].x);
 });

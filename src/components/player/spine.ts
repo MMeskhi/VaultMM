@@ -141,183 +141,177 @@ function css(color: RGB) {
   return `rgb(${color.map(Math.round).join(" ")})`;
 }
 
+// Canvas text does not reflow when a webfont finishes downloading.
+let fonts: Promise<unknown> | undefined;
+export function loadSpineFonts() {
+  if (!document.fonts) return;
+  fonts ??= Promise.allSettled([
+    document.fonts.load('600 80px "Roboto Condensed"'),
+    document.fonts.load('600 80px "Geist Variable"'),
+    document.fonts.load('600 80px "Newsreader Variable"'),
+    document.fonts.load('italic 460 80px "Newsreader Variable"'),
+  ]);
+  return fonts;
+}
+
+// Sample the same lightweight print source on the shelf, in the enlarged
+// preview and on the model. A different resize can change the dominant color.
+export async function spineImage(
+  front: string | undefined,
+  back: string | undefined,
+  signal: AbortSignal,
+) {
+  const image = new Image();
+  const cancel = () => image.removeAttribute("src");
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    for (const url of [front, back]) {
+      if (!url || signal.aborted) continue;
+      image.src = url;
+      try {
+        await image.decode();
+        if (!signal.aborted) return image;
+      } catch {
+        // Try the other side if the first scan is missing.
+      }
+    }
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+export function spineThumbnail(id?: string | null) {
+  return id ? `/artwork/${id}?thumb` : undefined;
+}
+
+// The same 2048-unit strip is printed at case depth for WebGL and at
+// half resolution for the shelf. A thinner fold changes only its height.
 export function drawSpine(
   canvas: HTMLCanvasElement,
   details: SpineDetails,
   count: number,
   colors: ReturnType<typeof palette>,
+  shelf = false,
 ) {
   const [length, depth] = spineSize(details.packaging, count, details.layout);
-  const w = 2048,
-    h = Math.round((w * depth) / length);
-  canvas.width = w;
-  canvas.height = h;
+  const w = 2048;
+  const h = Math.round((w * depth) / length);
+  canvas.width = shelf ? w / 2 : w;
+  canvas.height = shelf ? 72 : h;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Unable to draw album spine.");
-  const base = css(colors.base),
-    ink = css(colors.ink),
-    accent = css(colors.accent);
+  const base = css(colors.base);
+  const ink = css(colors.ink);
+  const accent = css(colors.accent);
+  const height = shelf ? 144 : Math.max(144, h);
+  if (shelf || height !== h)
+    ctx.scale(canvas.width / w, canvas.height / height);
+  const middle = height / 2;
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, w, h);
-  const thin = h < 100;
-  const label = details.label || "";
-  const number = [details.catalogNumber, details.releaseYear]
-    .filter(Boolean)
-    .join("  ·  ");
-  const type = `${count > 1 ? `${count}×` : ""}${details.format ?? "CD"}`;
-  const cap = thin ? 108 : Math.min(196, Math.max(132, h));
-  ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, cap, h);
-  ctx.fillRect(w - 14, 0, 14, h);
-  ctx.textBaseline = "middle";
-  // Shrink before truncating. A very long title should never eat the
-  // catalog number or produce unreadably compressed type.
-  const text = (
-    value: string,
-    x: number,
-    y: number,
-    room: number,
-    size: number,
-    face: string,
-    weight: string,
-    color: string,
-    align: CanvasTextAlign = "left",
-  ) => {
-    if (!value) return;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    const font = (px: number) => `${weight} ${px}px ${face}`;
-    ctx.font = font(size);
-    const measured = ctx.measureText(value).width;
-    if (measured > room) {
-      ctx.font = font(Math.max(size * 0.67, (size * room) / measured));
-      if (ctx.measureText(value).width > room) {
-        const chars = Array.from(value);
-        let lo = 0,
-          hi = chars.length;
-        while (lo + 1 < hi) {
-          const mid = Math.floor((lo + hi) / 2);
-          if (ctx.measureText(`${chars.slice(0, mid).join("")}…`).width <= room)
-            lo = mid;
-          else hi = mid;
-        }
-        value = `${chars.slice(0, lo).join("").trimEnd()}…`;
-      }
-    }
-    ctx.fillText(value, x, y, room);
-  };
+  ctx.fillRect(0, 0, w, height);
+  const artist = details.artist.trim() || "Artist";
+  const title = details.title.trim() || "Untitled album";
+  // Keep a consistent type treatment for releases by the same artist.
+  const style =
+    Array.from(artist).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) %
+    6;
+  const condensed = '"Roboto Condensed", "Arial Narrow", sans-serif';
   const sans = '"Geist Variable", Arial, sans-serif';
-  const mono = 'Consolas, "Courier New", monospace';
-  const serif = 'Georgia, "Times New Roman", serif';
-  const stamp = css(colors.stamp);
-  const center = h / 2;
-  if (!thin) {
-    const radius = Math.min(h * 0.16, 33);
-    for (const r of [radius, radius * 0.27]) {
-      ctx.beginPath();
-      ctx.arc(cap / 2, h * 0.32, r, 0, 2 * Math.PI);
-      ctx.strokeStyle = stamp;
-      ctx.lineWidth = Math.max(3, radius * 0.14);
-      ctx.stroke();
-    }
-  }
-  text(
-    type,
-    cap / 2,
-    thin ? center : h * 0.72,
-    cap * 0.84,
-    Math.min(h * (thin ? 0.55 : 0.27), 44),
-    sans,
-    "800",
-    stamp,
-    "center",
-  );
-  const info = label || number;
-  const infoWidth = info ? (thin ? 620 : 470) : 0;
-  const start = cap + 36;
-  const end = w - infoWidth - 52;
-  if (info) {
-    ctx.fillStyle = accent;
-    ctx.fillRect(end, h * 0.18, 5, h * 0.64);
-    const right = w - 48;
-    const width = infoWidth - 30;
-    if (thin) {
-      const size = h * 0.52;
-      ctx.font = `bold ${size}px ${mono}`;
-      const numberRoom = label
-        ? Math.min(width * 0.6, ctx.measureText(number).width + 4)
-        : width;
-      const offset = number ? numberRoom + 25 : 0;
-      text(
-        label,
-        right - offset,
-        center,
-        width - offset,
-        size,
-        mono,
-        "bold",
-        ink,
-        "right",
-      );
-      text(number, right, center, numberRoom, size, mono, "bold", ink, "right");
-    } else {
-      const both = label && number;
-      text(
-        label,
-        right,
-        both ? h * 0.34 : center,
-        width,
-        Math.min(h * 0.32, 52),
-        sans,
-        "700",
-        ink,
-        "right",
-      );
-      text(
-        number,
-        right,
-        both ? h * 0.7 : center,
-        width,
-        Math.min(h * 0.28, 44),
-        mono,
-        "bold",
-        ink,
-        "right",
-      );
-    }
-  }
-  const room = end - start - (info ? 36 : 0);
-  const artist = details.artist;
-  const title = details.title;
-  const size = Math.min(86, h * 0.58);
-  ctx.font = `800 ${size}px ${sans}`;
-  const artistWidth = ctx.measureText(artist).width;
-  ctx.font = `italic ${size * 1.16}px ${serif}`;
-  const titleWidth = ctx.measureText(title).width;
-  if (h >= 185 && artistWidth + titleWidth > room * 0.88) {
-    text(artist, start, h * 0.29, room, h * 0.34, sans, "800", ink);
-    text(title, start, h * 0.71, room, h * 0.44, serif, "italic", ink);
-  } else {
-    const gap = thin ? 48 : 76;
-    const available = room - gap;
-    const fraction = Math.max(
-      0.23,
-      Math.min(0.63, artistWidth / Math.max(1, artistWidth + titleWidth)),
+  const serif = '"Newsreader Variable", Georgia, serif';
+  const spaced = style === 0 || style === 3;
+  const artistFace =
+    style === 2 ? serif : style === 3 || style === 5 ? sans : condensed;
+  const titleFace = style === 2 || style === 4 ? serif : artistFace;
+  const artistWeight =
+    style === 0 || style === 1 ? 750 : style === 3 ? 550 : 640;
+  const titleWeight = style === 0 ? 550 : 460;
+  const size = spaced ? 70 : 72;
+  const left = 72;
+  const right = w - left;
+  const span = right - left;
+
+  // Measure with the exact tracking used for print. The two main runs
+  // share a baseline even when their typefaces have different metrics.
+  const run = (text: string, font: string, tracking: number) => {
+    ctx.font = font;
+    ctx.letterSpacing = `${tracking}px`;
+    return {
+      text,
+      font,
+      tracking,
+      width: ctx.measureText(text).width,
+      cap: ctx.measureText("H").actualBoundingBoxAscent,
+    };
+  };
+  // Reserve the catalog number before fitting the names. Even unusually
+  // long catalog strings keep their full text without taking over the strip.
+  const code = details.catalogNumber?.trim();
+  const number = code ? run(code, `540 46px ${condensed}`, 1) : undefined;
+  const numberWidth = Math.min(number?.width ?? 0, span * 0.3);
+  const clearance = 96;
+  const available = number ? span - numberWidth - clearance : span;
+  const measure = (point: number, tight: boolean) => {
+    const a = run(
+      artist,
+      `${artistWeight} ${point}px ${artistFace}`,
+      tight ? 0 : spaced || style === 4 ? 2 : 1,
     );
-    const split = start + Math.min(available * fraction, artistWidth);
-    text(artist, start, center, split - start, size, sans, "800", ink);
-    ctx.fillStyle = contrast(colors.base, colors.accent) > 2.5 ? accent : ink;
-    const dot = Math.min(16, h * 0.18);
-    ctx.fillRect(split + (gap - dot) / 2, center - dot / 2, dot, dot);
-    text(
+    const dash = run("–", `460 ${point}px ${condensed}`, 0);
+    const space = point * 0.16;
+    const t = run(
       title,
-      split + gap,
-      center,
-      start + available - split,
-      size * 1.16,
-      serif,
-      "italic",
-      ink,
+      `${style === 2 ? "italic " : ""}${titleWeight} ${point}px ${titleFace}`,
+      tight || !spaced ? 0 : 1,
     );
+    return {
+      a,
+      dash,
+      space,
+      t,
+      width: a.width + dash.width + 2 * space + t.width,
+    };
+  };
+  let type = measure(size, false);
+  if (type.width > available) type = measure(size, true);
+  if (type.width > available) {
+    // Protect the height of especially long titles, then compress horizontally.
+    const smaller = Math.max(56, Math.floor((size * available) / type.width));
+    type = measure(smaller, true);
   }
+  const fit = Math.min(1, available / Math.max(1, type.width));
+  ctx.textBaseline = "alphabetic";
+  const print = (
+    part: ReturnType<typeof run>,
+    x: number,
+    scale = 1,
+    color = ink,
+    cap = part.cap,
+  ) => {
+    ctx.font = part.font;
+    ctx.letterSpacing = `${part.tracking}px`;
+    ctx.fillStyle = color;
+    ctx.fillText(part.text, x, middle + cap / 2, part.width * scale);
+  };
+
+  if (number) print(number, right - numberWidth, numberWidth / number.width);
+  // The optional label only uses leftover space.
+  const label = details.label?.trim();
+  if (label && (!number || style % 2 === 0)) {
+    const part = run(label, `700 46px ${condensed}`, 2);
+    const x = right - numberWidth - (number ? 44 : 0) - part.width;
+    if (part.width <= span * 0.24 && x >= left + type.width + clearance)
+      print(part, x);
+  }
+  const secondInk = contrast(colors.base, colors.accent) >= 4.5 ? accent : ink;
+  print(type.a, left, fit, style === 1 || style === 4 ? secondInk : ink);
+  const dashX = left + (type.a.width + type.space) * fit;
+  print(type.dash, dashX, fit, ink, type.a.cap);
+  print(
+    type.t,
+    dashX + (type.dash.width + type.space) * fit,
+    fit,
+    ink,
+    type.a.cap,
+  );
+  return { base, ink, fit };
 }

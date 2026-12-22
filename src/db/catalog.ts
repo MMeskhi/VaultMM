@@ -46,6 +46,7 @@ export function database() {
 export async function listAlbums() {
   const db = await database();
   const back = alias(photos, "back");
+  const disc = alias(photos, "disc");
   return db
     .select({
       id: albums.id,
@@ -53,6 +54,7 @@ export async function listAlbums() {
       title: albums.title,
       cover: photos.id,
       back: back.id,
+      firstDisc: disc.id,
       year: sql<string>`${albums.details}->>'year'`,
       releaseYear: sql<string>`coalesce(nullif(${albums.details}->>'editionYear',''), ${albums.details}->>'year')`,
       label: sql<string>`${albums.details}->>'label'`,
@@ -68,6 +70,7 @@ export async function listAlbums() {
       and(eq(photos.albumId, albums.id), eq(photos.role, "Front")),
     )
     .leftJoin(back, and(eq(back.albumId, albums.id), eq(back.role, "Back")))
+    .leftJoin(disc, and(eq(disc.albumId, albums.id), eq(disc.role, "Disc 1")))
     .where(eq(albums.published, true))
     .orderBy(
       sql`${albums.personal}->>'addedAt' desc nulls last`,

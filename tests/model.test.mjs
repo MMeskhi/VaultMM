@@ -67,6 +67,7 @@ async function setup(t, packaging = "Jewel case", count = 3, layout) {
       getContext: () => ({
         drawImage() {},
         getImageData: () => ({ data: [12, 34, 56, 255] }),
+        fill() {},
         fillRect() {},
         fillText() {},
         measureText: (value) => ({ width: value.length * 20 }),
@@ -94,9 +95,11 @@ async function setup(t, packaging = "Jewel case", count = 3, layout) {
     artwork: roles.map((role) => ({ role, id: role, preview: `blob:${role}` })),
   };
   const draw = t.mock.fn();
-  const pending = buildModel(copy, controller.signal, draw);
+  const model = buildModel(copy, controller.signal, draw);
+  assert.ok(scans["Disc 1"], "label decoding starts alongside the cover");
   scans.Front.resolve();
-  const model = await pending;
+  await setImmediate();
+  draw.mock.resetCalls();
   const { root } = model.design;
   const { disc } = model.mounts[0];
   t.after(() => {
@@ -181,6 +184,52 @@ test("the cover is ready before other scans, with fallbacks for missing artwork"
   );
   assert.ok(print.material.map.width > 0);
   assert.ok(draw.mock.callCount() > 0);
+});
+
+test("first frame waits for the actual case prints and mounted disc", async (t) => {
+  const { model, scans, maps, print } = await setup(t, "Jewel case", 1);
+  let ready = false;
+  const result = model.prepareArtwork().then(() => {
+    ready = true;
+  });
+  for (const [role, scan] of Object.entries(scans)) {
+    if (role !== "Disc 1") scan.resolve();
+  }
+  await setImmediate();
+  assert.equal(ready, false);
+  scans["Disc 1"].resolve();
+  await result;
+  assert.equal(print.material.map.image, scans["Disc 1"]);
+  assert.equal(maps.Back.image, scans.Back);
+});
+
+test("slow scans start with printed surfaces and can replace them later", async (t) => {
+  const { model, scans, maps, print } = await setup(t);
+  scans.Back.reject(new Error("missing"));
+  await model.prepareArtwork(0);
+  for (const map of [...Object.values(maps), print.material.map]) {
+    assert.ok(map.image, "every surface has a texture before reveal");
+  }
+  const label = print.material.map;
+  const released = t.mock.fn();
+  label.addEventListener("dispose", released);
+  scans["Disc 1"].resolve();
+  await setImmediate();
+  assert.equal(label.image, scans["Disc 1"]);
+  assert.equal(released.mock.callCount(), 1);
+  model.changeDisc(2);
+  assert.ok(
+    print.material.map.image,
+    "swapping discs never exposes an empty label",
+  );
+});
+
+test("cancelling an album releases its artwork wait before the deadline", async (t) => {
+  const { model, controller, draw } = await setup(t);
+  const ready = model.prepareArtwork();
+  controller.abort();
+  await assert.rejects(ready, { name: "AbortError" });
+  assert.equal(draw.mock.callCount(), 0);
 });
 
 test("changing discs keeps the mesh and ignores superseded scans", async (t) => {
