@@ -16,7 +16,8 @@
 }
 .heading {
   margin-right: auto;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
   align-items: baseline;
 }
 .heading h1 {
@@ -583,7 +584,7 @@
     margin-bottom: 0.75rem;
   }
   .heading h1 {
-    font-size: 3.65rem;
+    font-size: min(13vw, 3.65rem);
   }
   .views {
     gap: 1.35rem;

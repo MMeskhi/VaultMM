@@ -120,6 +120,6 @@ export async function POST(request: Request) {
     );
   revalidatePath("/admin");
   revalidatePath("/admin/backup");
-  revalidatePath("/music");
+  revalidatePath("/collection");
   return Response.json({ restored: true });
 }

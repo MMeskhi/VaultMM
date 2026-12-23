@@ -29,7 +29,7 @@ export default function MusicLayout({ children }: { children: ReactNode }) {
     if (!lift) return;
     // Switch routes once the shelf has faded, while the cover is still turning.
     const navigate = window.setTimeout(() => {
-      router.push(`/music/${lift.album.id}`);
+      router.push(`/collection/${lift.album.id}`);
     }, 680);
     const minimum = window.setTimeout(() => setLanded(true), 1100);
     // Also release on a failed navigation or a lost WebGL context.
@@ -58,7 +58,9 @@ export default function MusicLayout({ children }: { children: ReactNode }) {
   return (
     <ShelfLift.Provider value={{ begin, lifting: !!lift }}>
       <ViewerReady.Provider
-        value={lift && path === `/music/${lift.album.id}` ? setStage : null}
+        value={
+          lift && path === `/collection/${lift.album.id}` ? setStage : null
+        }
       >
         {children}
       </ViewerReady.Provider>

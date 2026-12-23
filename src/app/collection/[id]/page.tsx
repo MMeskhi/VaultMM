@@ -6,7 +6,9 @@ import { SpinePreview } from "@/components/player/spine-preview";
 import { Viewer } from "@/components/player/viewer";
 import { getAlbum } from "@/db/catalog";
 
-export default async function AlbumPage({ params }: PageProps<"/music/[id]">) {
+export default async function AlbumPage({
+  params,
+}: PageProps<"/collection/[id]">) {
   const album = await getAlbum((await params).id);
   if (!album) notFound();
   return (

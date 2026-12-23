@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { StatisticsLink } from "@/components/statistics-link";
 import { listAlbums } from "@/db/catalog";
 import { Collection } from "./collection";
 import styles from "./collection.module.css";
 
-export const metadata = { title: "Music · VaultMM" };
+export const metadata = { title: "Collection · VaultMM" };
 
 function ShelfSkeleton() {
   return (
     <div role="status">
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h1>Music</h1>
+          <h1>Collection</h1>
           <span className="label">Loading albums…</span>
         </div>
         <div className={styles.pendingTools} aria-hidden="true" />
@@ -50,22 +51,28 @@ async function Albums() {
     <Collection albums={albums} />
   ) : (
     <>
-      <h1 className="title my-10">Music</h1>
+      <h1 className="title my-10">Collection</h1>
       <p className="text-muted">The first albums are being cataloged.</p>
     </>
   );
 }
 
-export default function Music() {
+export default function CollectionPage() {
   return (
     <main className="@container">
       <div className="mx-auto max-w-page px-margin pt-3 pb-8">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
+        <nav
+          className="flex items-center justify-between font-medium"
+          aria-label="Collection"
         >
-          <span aria-hidden="true">←</span> VaultMM
-        </Link>
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
+          >
+            <span aria-hidden="true">←</span> VaultMM
+          </Link>
+          <StatisticsLink />
+        </nav>
         <Suspense fallback={<ShelfSkeleton />}>
           <Albums />
         </Suspense>

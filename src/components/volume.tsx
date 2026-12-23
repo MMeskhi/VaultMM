@@ -17,7 +17,7 @@ export function Volume({ count }: { count: number }) {
       <div className="col-span-full md:col-span-6">
         <p className="label flex items-center gap-3">
           <span className="h-0.5 w-8 bg-signal" />
-          Vol. 01 <span className="text-muted">/</span> Music
+          Vol. 01 <span className="text-muted">/</span> Collection
         </p>
         <h1 className="display mt-9 -ml-[0.035em] md:mt-12">
           Physical
@@ -26,7 +26,7 @@ export function Volume({ count }: { count: number }) {
           <span className="text-signal">.</span>
         </h1>
         <p className="mt-4 text-lg tracking-tight text-muted md:text-xl">
-          A personal collection of {count} CDs.
+          A personal collection of {count} {count === 1 ? "CD" : "CDs"}.
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-5">
           <Button onClick={openCase} aria-haspopup="dialog">
@@ -44,7 +44,7 @@ export function Volume({ count }: { count: number }) {
             </svg>
           </Button>
           <Link
-            href="/music"
+            href="/collection"
             className="text-sm font-medium underline underline-offset-4"
           >
             Browse albums
@@ -77,7 +77,9 @@ export function Volume({ count }: { count: number }) {
           <div className={styles.booklet}>
             <span className="label">VaultMM / Vol. 01</span>
             <span className="font-display italic">Compact Discs</span>
-            <span className="label">{count} CDs</span>
+            <span className="label">
+              {count} {count === 1 ? "CD" : "CDs"}
+            </span>
           </div>
           <div className={styles.tray}>
             <div className={styles.disc}>

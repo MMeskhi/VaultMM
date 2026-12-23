@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { groupKeys, groups } from "@/catalog/groups";
 import {
   browse,
   moveAlbum,
@@ -33,7 +34,7 @@ function Cards({
     <ol
       className={
         grid
-          ? "grid gap-gutter gap-y-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+          ? "grid gap-gutter gap-y-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
           : ""
       }
     >
@@ -49,7 +50,7 @@ function Cards({
             }
           >
             <Link
-              href={`/music/${album.id}`}
+              href={`/collection/${album.id}`}
               prefetch={false}
               onNavigate={() => remember(album.id)}
               className={`group wrap-anywhere ${grid ? "block" : "flex min-w-0 flex-1 items-center gap-4"}`}
@@ -185,15 +186,28 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
     else url.searchParams.delete("q");
     window.history.replaceState(null, "", url);
   }
+  const group = groupKeys.find((key) => params.has(key));
+  const filter = group && params.get(group);
+  const subset = useMemo(
+    () =>
+      group && filter
+        ? albums.filter((copy) =>
+            groups(copy, group).some(
+              (name) => name.toLowerCase() === filter.toLowerCase(),
+            ),
+          )
+        : albums,
+    [albums, group, filter],
+  );
   const results = useMemo(
-    () => browse(albums, settings, arranging ? "" : query),
-    [albums, settings, query, arranging],
+    () => browse(arranging ? albums : subset, settings, arranging ? "" : query),
+    [albums, subset, settings, query, arranging],
   );
   return (
     <>
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h1>Music</h1>
+          <h1>Collection</h1>
           <span className="label" aria-live="polite">
             {results.length !== albums.length && `${results.length} of `}
             {albums.length} {albums.length === 1 ? "album" : "albums"}
@@ -282,6 +296,18 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
           </>
         )}
       </div>
+      {filter && !arranging && (
+        <Link
+          href={
+            query ? `/collection?q=${encodeURIComponent(query)}` : "/collection"
+          }
+          className="inline-flex min-h-11 items-center gap-3 text-sm hover:text-focus wrap-anywhere"
+          aria-label={`Clear ${group} filter ${filter}`}
+        >
+          <span className="label text-muted">{group}</span>
+          {filter} <span aria-hidden="true">×</span>
+        </Link>
+      )}
       {arranging ? (
         <p className="mb-4 text-muted">
           Move albums up or down.{" "}
@@ -307,7 +333,7 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
               }}
             />
           )}
-          {sort === "Custom" && (
+          {sort === "Custom" && !filter && (
             <button
               type="button"
               className="ml-auto min-h-11 underline underline-offset-4"
@@ -321,13 +347,19 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
       {!results.length ? (
         <div className="border-y border-rule py-16 text-center">
           <h2 className="font-display text-3xl">No matching albums</h2>
-          <button
-            type="button"
-            className="min-h-11 underline underline-offset-4"
-            onClick={() => search("")}
-          >
-            Clear search
-          </button>
+          {filter && !query ? (
+            <Link href="/collection" className="underline underline-offset-4">
+              Show all albums
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="min-h-11 underline underline-offset-4"
+              onClick={() => search("")}
+            >
+              Clear search
+            </button>
+          )}
         </div>
       ) : view === "Shelf" && !arranging ? (
         <Shelf

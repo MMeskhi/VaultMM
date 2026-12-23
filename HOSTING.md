@@ -40,6 +40,6 @@ Deploy the Next.js project on [Vercel](https://vercel.com/new) with the eight ru
 
 - Open `/admin` on your phone. Sign in and check the migrated entries. Better Auth stores sessions in Neon. If an edit runs long, reauthenticate in a new tab and retry the save.
 - Save a draft with a front photo and a private note. Check in a signed-out browser that the draft, photo preview and note are inaccessible.
-- Publish the album, confirm the artwork and tracklist on `/music`, then check that the private note is still absent. Sign out and verify that the editor requires sign-in.
+- Publish the album, confirm the artwork and tracklist on `/collection`, then check that the private note is still absent. Sign out and verify that the editor requires sign-in.
 - Photos are uploaded individually. Choose JPEG, PNG or WebP files up to 12 MB each. Large photos are resized in the browser first. Convert HEIC originals to JPEG if the phone does not do so automatically.
 - Signed image links expire after two minutes. Anyone with a link can use it until it expires. Abandoned uploads stay private. Run `corepack.cmd pnpm db:clean` to remove staged images older than 24 hours. Back up PostgreSQL and R2 independently.

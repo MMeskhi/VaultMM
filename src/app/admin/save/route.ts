@@ -291,7 +291,7 @@ export async function POST(request: Request) {
         console.warn("Unused photo could not be removed", key),
       );
   revalidatePath("/admin");
-  revalidatePath("/music");
-  revalidatePath(`/music/${saved.albumId}`);
+  revalidatePath("/collection");
+  revalidatePath(`/collection/${saved.albumId}`);
   return Response.json({ id: saved.albumId });
 }

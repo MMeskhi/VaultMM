@@ -1,8 +1,11 @@
-import { ArchiveInfo } from "@/components/archive-info";
+import { connection } from "next/server";
+import { StatisticsLink } from "@/components/statistics-link";
 import { Volume } from "@/components/volume";
+import { publishedDiscCount } from "@/db/catalog";
 
-export default function Home() {
-  const cdCount = 27;
+export default async function Home() {
+  await connection();
+  const cdCount = await publishedDiscCount();
 
   return (
     <div className="mx-auto flex min-h-svh max-w-page flex-col px-margin">
@@ -16,7 +19,7 @@ export default function Home() {
           </span>
           VaultMM
         </span>
-        <ArchiveInfo cdCount={cdCount} />
+        <StatisticsLink />
       </header>
       <main className="archive-grid flex-1 items-center gap-y-12 py-12 md:py-20">
         <Volume count={cdCount} />

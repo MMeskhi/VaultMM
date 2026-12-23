@@ -705,8 +705,10 @@ export function Editor({ entry, hosted, copies }: Props) {
                       <>
                         <p>
                           Visitors will see the release details, artwork,
-                          tracklist, review and rating. Your purchase details
-                          and private notes stay private.
+                          tracklist, review and rating. The price contributes to
+                          public spending totals. The acquisition date informs
+                          growth and recent albums. Shops and notes stay
+                          private.
                         </p>
                         {imported && (
                           <label className="mt-5 flex items-start gap-3 text-sm">

@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       { status: 409 },
     );
   revalidatePath("/admin");
-  revalidatePath("/music");
-  for (const copy of copies) revalidatePath(`/music/${copy.id}`);
+  revalidatePath("/collection");
+  for (const copy of copies) revalidatePath(`/collection/${copy.id}`);
   return Response.json({ edited: true });
 }

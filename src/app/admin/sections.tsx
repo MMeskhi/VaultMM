@@ -73,6 +73,7 @@ export function Sections({
         {fields[name]} {required && <span className="text-focus">*</span>}
         <input
           className={styles.input}
+          placeholder={name === "price" ? "e.g. 35 GEL" : undefined}
           name={name}
           value={album[name]}
           required={required}
@@ -300,7 +301,10 @@ export function Sections({
       >
         <summary className={summary}>Private details & notes</summary>
         <p className="mt-2 mb-5 text-sm text-muted">
-          Only visible to you, even after publishing.
+          Prices on published albums count toward public totals by currency.
+          Unmarked amounts are grouped separately. Acquisition dates determine
+          collection growth and recent albums. Exact dates, shops and notes stay
+          private.
         </p>
         <div className={grid}>{personal.map(field)}</div>
         <label className="mt-5 block text-sm">

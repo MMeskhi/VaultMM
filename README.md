@@ -1,6 +1,6 @@
 # VaultMM
 
-Personal, manually curated physical media archive. The homepage shows the owner's physical CD count. The music gallery counts published albums separately. See the [roadmap](ROADMAP.md).
+Personal, manually curated physical media archive. The homepage counts physical discs in published albums. The music gallery counts published albums separately. See the [roadmap](ROADMAP.md).
 
 Starting on a new computer or in a fresh Codex chat? Read [the project context](PROJECT_CONTEXT.md) for the latest milestone, design decisions, implementation map and local data setup.
 
@@ -34,6 +34,8 @@ In **My albums**, resume the latest draft or swipe through recent copies. Search
 To change multiple copies, filter the list, tap **Select**, check the copies and choose **Edit…**. Review their existing genres, record label or country before replacing one field. Changes to published copies are public immediately.
 
 To remove test entries, open **My albums**, tap **Select**, choose up to 50 copies and tap **Delete…**. Check the edition, last edit and publication status before choosing **Delete permanently**. This removes each selected copy, its stored photos and notes, and its unfinished edits in this browser. You can’t undo it. If file removal is interrupted, choose **Retry cleanup** in **My albums**. Your original camera photos are unaffected.
+
+**Collection → Statistics** shows public totals by currency for published copies. Enter a price like `35 GEL` or `$12.50`. Unmarked amounts appear separately. Notes and ambiguous prices are skipped. A single price in a currency can be inferred from its total, as can a price from a change in totals. Only the owner sees the average. Acquisition dates determine the growth chart and the most recent purchases. The page omits exact dates and shops.
 
 **Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.
 
@@ -79,7 +81,7 @@ For a scan with two pages, choose **Split**. Drag the line to the fold or adjust
 
 ## Handling an album
 
-Open [Music](http://127.0.0.1:3000/music) to browse published copies. Shelves fill from the bottom left, one stack at a time. Drag sideways or use the cabinet arrows on desktop. On mobile, swipe between stacks or use the slider and arrows to preview individual albums. With a spine focused, use ↑ and ↓ within a stack or ← and → to move between stacks. Click or tap a spine, press Enter on it or tap the mobile preview to open the viewer. The selected cover lifts out and stays visible while the 3D case prepares. Slow scans can appear first as generated prints. Reduced motion skips the animation.
+Open [Collection](http://127.0.0.1:3000/collection) to browse published copies. Shelves fill from the bottom left, one stack at a time. Drag sideways or use the cabinet arrows on desktop. On mobile, swipe between stacks or use the slider and arrows to preview individual albums. With a spine focused, use ↑ and ↓ within a stack or ← and → to move between stacks. Click or tap a spine, press Enter on it or tap the mobile preview to open the viewer. The selected cover lifts out and stays visible while the 3D case prepares. Slow scans can appear first as generated prints. Reduced motion skips the animation.
 
 Switch to **Grid** for covers or **List** for details. Search by artist, title, year, label, catalog number or packaging and share the resulting URL. Choose **Custom** in the sort menu, then **Arrange** to move albums up or down. Your view, sort and custom order are saved in this browser.
 

@@ -19,7 +19,7 @@ Follow this order across the feature areas below.
 3. **Verify hosted backup and restore.** The local round trip passed. Check a ZIP download on iPhone and restore into a separate empty hosted test catalog, including draft isolation and private photo access.
 4. **Check physical album handling on iPhone.** Try the packaging configurator, booklet reader, reversible cover pulls and disc handling on a multi-disc Digipak and an inward-opening Digisleeve. Check short pulls, flicks, pinch zoom and returning a flipped disc.
 5. **Try the virtual CD shelf on iPhone.** Swipe between stacks, scrub the position slider, tap the preview and try lifting a thin sleeve from its spine. Try a cold load on mobile data, open the case immediately and check the disc and inside prints, then return to the same stack. Check the search field, reduced motion and custom arrangement. The local desktop and emulated touch checks passed.
-6. **Add collection statistics.** Count owned albums, discs and tracks. Show total listening time, most collected artists, breakdowns by release year and genre, and collection growth over time. Include labels, decades, recent acquisitions and ratings. Keep spending totals and average prices visible only to the owner. Replace the manually maintained homepage count with an agreed database count that respects draft privacy.
+6. **Check statistics on iPhone.** Verify album and artist counts, separate currency totals, acquisition history and filtered browsing. Check the owner average disappears after sign-out.
 
 Defer AI recognition of front covers. Barcode testing was successful enough to prioritize the rest of the cataloging experience.
 
@@ -35,7 +35,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Local album list, creation, editing, drafts, publishing and unpublishing.
 - [x] Manually enter identifiers, years, genres, formats, packaging, disc titles and tracklists.
 - [x] Package-specific photo slots, individual disc faces and multiple booklet pages. Process uploaded photos with Sharp.
-- [x] Public review and rating, private acquisition date, shop, price, condition and notes.
+- [x] Public review and rating. Keep the exact acquisition date, shop, condition and notes private. Published prices contribute to public totals.
 - [x] Published gallery and album detail pages with artwork and tracklists.
 - [x] Generate a color-matched spine from cover artwork and edition details across all packaging types. Show an enlarged preview in the editor and on the public album page.
 - [x] Guide camera capture and file cropping with packaging-specific frames. Preview staged photos and adjust crops before saving.
@@ -76,10 +76,10 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 
 - [x] Show published releases in a responsive artwork grid.
 - [x] Browse published copies as generated spines, covers or a compact list. Stack horizontal cases bottom to top, then left to right inside the charcoal cabinet. Share one cover-colored, single-line spine across shelf, opening animation, 3D case and preview. Keep the spine on the left hinge as the case rotates clockwise from the stack into the viewer. Keep the saved capitalization in the left-aligned artist and title, separated by an en dash. Fit them around the right-aligned catalog number and show the label when space permits. Use side arrows on desktop or a tappable preview and slider on mobile. Prefetch on sustained hover, focus or touch. Hold the animated cover until the viewer has a prepared frame, with generated prints for slow or missing scans.
-- [x] Share a search with `/music?q=…` and sort by artist, year, date added or a custom order saved in the current browser.
-- [ ] Add filters and a random album picker.
+- [x] Share a search with `/collection?q=…` and sort by artist, year, date added or a custom order saved in the current browser.
+- [ ] Expand artist, genre and decade filtering with more browsing controls and a random album picker.
 - [x] Tint the album viewer with the cover color and respect reduced motion.
-- [ ] Add statistics for owned copies, physical discs, track counts, playing time, collection growth and artists. Keep physical totals separate from published entries.
+- [x] Show statistics for published albums and distinct artists, public spending by currency, owner-only averages, most collected artists, genres, decades, growth, recent acquisitions and top ratings. Use the published disc count on the homepage.
 
 ## 5. Physical viewer
 

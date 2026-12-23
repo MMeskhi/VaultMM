@@ -45,7 +45,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
         <Link href="/admin" className="text-xl font-semibold tracking-tight">
           VaultMM / Admin
         </Link>
-        <Link href="/music" className="ml-auto text-sm underline">
+        <Link href="/collection" className="ml-auto text-sm underline">
           View collection ↗
         </Link>
         <Link href="/admin/backup" className="text-sm underline">

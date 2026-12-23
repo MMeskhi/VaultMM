@@ -3,8 +3,21 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { AlbumInput } from "../catalog/album";
 import { layoutPlan, slots } from "../catalog/packaging";
+import { statistics } from "../catalog/statistics";
 import { database } from "./connection";
 import { albums, photos } from "./schema";
+
+const publicFields = {
+  id: albums.id,
+  artist: albums.artist,
+  title: albums.title,
+  cover: photos.id,
+  year: sql<string>`coalesce(${albums.details}->>'year','')`,
+  releaseYear: sql<string>`coalesce(nullif(${albums.details}->>'editionYear',''), ${albums.details}->>'year', '')`,
+  genres: sql<string>`coalesce(${albums.details}->>'genres','')`,
+};
+const discCount = sql<number>`jsonb_array_length(${albums.details}->'discs')`;
+const frontCover = and(eq(photos.albumId, albums.id), eq(photos.role, "Front"));
 
 // Keep tracklists and private fields (including exact creation times) server-side.
 // The returned array is already in most-recently-added order.
@@ -14,26 +27,18 @@ export async function listAlbums() {
   const disc = alias(photos, "disc");
   return db
     .select({
-      id: albums.id,
-      artist: albums.artist,
-      title: albums.title,
-      cover: photos.id,
+      ...publicFields,
+      count: discCount,
       back: back.id,
       firstDisc: disc.id,
-      year: sql<string>`${albums.details}->>'year'`,
-      releaseYear: sql<string>`coalesce(nullif(${albums.details}->>'editionYear',''), ${albums.details}->>'year')`,
       label: sql<string>`${albums.details}->>'label'`,
       catalogNumber: sql<string>`${albums.details}->>'catalogNumber'`,
       packaging: sql<AlbumInput["packaging"]>`${albums.details}->>'packaging'`,
       layout: sql<AlbumInput["layout"] | null>`${albums.details}->'layout'`,
-      count: sql<number>`jsonb_array_length(${albums.details}->'discs')`,
       format: sql<string>`case when ${albums.details}->'discs' @> '[{"format":"CD"}]' then 'CD' else 'CD-R' end`,
     })
     .from(albums)
-    .leftJoin(
-      photos,
-      and(eq(photos.albumId, albums.id), eq(photos.role, "Front")),
-    )
+    .leftJoin(photos, frontCover)
     .leftJoin(back, and(eq(back.albumId, albums.id), eq(back.role, "Back")))
     .leftJoin(disc, and(eq(disc.albumId, albums.id), eq(disc.role, "Disc 1")))
     .where(eq(albums.published, true))
@@ -45,6 +50,33 @@ export async function listAlbums() {
     );
 }
 export type PublicAlbum = Awaited<ReturnType<typeof listAlbums>>[number];
+
+export async function collectionStatistics() {
+  const db = await database();
+  const rows = await db
+    .select({
+      ...publicFields,
+      rating: sql<string>`coalesce(${albums.details}->>'rating','')`,
+      price: sql<string>`coalesce(${albums.personal}->>'price','')`,
+      acquired: sql<string>`coalesce(${albums.personal}->>'acquired','')`,
+    })
+    .from(albums)
+    .leftJoin(photos, frontCover)
+    .where(eq(albums.published, true))
+    .orderBy(asc(albums.artist), asc(albums.title), asc(albums.id));
+  return statistics(rows);
+}
+
+export async function publishedDiscCount() {
+  const db = await database();
+  const [row] = await db
+    .select({
+      discs: sql<number>`coalesce(sum(${discCount}), 0)::int`,
+    })
+    .from(albums)
+    .where(eq(albums.published, true));
+  return row.discs;
+}
 
 export async function getAlbum(id: string, includeDrafts = false) {
   if (!z.uuid().safeParse(id).success) return;

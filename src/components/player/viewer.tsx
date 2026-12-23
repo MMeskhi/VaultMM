@@ -164,10 +164,10 @@ export function Viewer({
           </Button>
         ) : (
           <Link
-            href="/music"
+            href="/collection"
             className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
           >
-            <span aria-hidden="true">←</span> Music
+            <span aria-hidden="true">←</span> Collection
           </Link>
         )}
         <p className="label text-right">

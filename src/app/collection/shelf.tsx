@@ -69,14 +69,14 @@ function useShelfOpen(
       if (connection?.saveData || connection?.effectiveType?.includes("2g"))
         return;
       timer.current = window.setTimeout(() => {
-        router.prefetch(`/music/${id}`, { kind: "full" });
+        router.prefetch(`/collection/${id}`, { kind: "full" });
       }, delay);
     },
     [cancel, router],
   );
   const open = useCallback<Open>(
     (event, album) => {
-      const path = `/music/${album.id}`;
+      const path = `/collection/${album.id}`;
       const spine = row.current?.querySelector<HTMLElement>(
         `a[href="${path}"] > span`,
       );
@@ -182,7 +182,7 @@ const Spine = memo(function Spine({
   const { album, jewel, thickness } = item;
   return (
     <Link
-      href={`/music/${album.id}`}
+      href={`/collection/${album.id}`}
       prefetch={false}
       draggable={false}
       aria-label={`Open ${album.title} by ${album.artist}`}
@@ -285,7 +285,7 @@ export function Shelf({
   );
   const stacks = useMemo(() => stackCases(albums.map(dimensions)), [albums]);
   const current = albums[index];
-  const path = `/music/${current.id}`;
+  const path = `/collection/${current.id}`;
   const count = albums.length;
   const row = useRef<HTMLDivElement>(null);
   useShelfPrints(row, albums);

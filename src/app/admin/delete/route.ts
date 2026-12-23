@@ -44,8 +44,8 @@ export async function POST(request: Request) {
     );
 
   revalidatePath("/admin");
-  revalidatePath("/music");
-  for (const { id } of copies) revalidatePath(`/music/${id}`);
+  revalidatePath("/collection");
+  for (const { id } of copies) revalidatePath(`/collection/${id}`);
   // Deletion has committed. A storage outage must never report the albums as unsaved.
   const cleanup = hosted
     ? await cleanDeletedPhotos(db, removePhoto).catch(() => ({
