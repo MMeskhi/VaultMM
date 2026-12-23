@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <title>VaultMM</title>
-  <rect width="32" height="32" rx="6" fill="#201f1c"/>
-  <circle cx="16" cy="16" r="12" fill="#f6f4ee"/>
-  <circle cx="16" cy="16" r="5" fill="#da4425"/>
-  <circle cx="16" cy="16" r="2" fill="#201f1c"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 32"><title>VaultMM</title><path fill="#d6381e" d="M0 3h7l7 18-4 9zm10 0h7l2 5-4 10zm18 0h8L25 30h-8z"/></svg>

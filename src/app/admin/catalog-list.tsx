@@ -189,20 +189,21 @@ export function CatalogList({
 
   return (
     <>
-      <div className="mt-9 mb-7 flex items-end justify-between gap-2 sm:mt-14">
+      <p className="folio mt-7 mb-4 sm:mt-12">
+        <b>{hosted ? "Catalog" : "Local catalog"}</b> {items.length}{" "}
+        {items.length === 1 ? "copy" : "copies"}
+      </p>
+      <div className="mb-6 flex items-center justify-between gap-2">
         <div>
-          <p className="label mb-3 text-muted">
-            {hosted ? "Catalog" : "Local catalog"} · {items.length}{" "}
-            {items.length === 1 ? "copy" : "copies"}
-          </p>
-          <h1 className="title">
+          <h1 className="title max-[23rem]:text-[2.1rem]">
             My <em>albums</em>
+            <span className="text-signal">.</span>
           </h1>
         </div>
         {!selection && (
           <a
             href="/admin?edit=new"
-            className="shrink-0 rounded-full bg-ink px-4 py-3 text-sm text-paper hover:bg-focus sm:px-6 sm:text-base"
+            className="mechanism shrink-0 bg-primary px-3 py-3 min-h-11 text-sm text-paper hover:bg-focus sm:px-6 sm:text-base"
           >
             + Add album
           </a>
@@ -248,7 +249,7 @@ export function CatalogList({
           />
           <Button
             variant="text"
-            className="rounded-full border border-focus px-3 text-focus"
+            className="border border-focus px-3 text-focus"
             disabled={!count}
             onClick={() => {
               setError("");
@@ -334,7 +335,7 @@ export function CatalogList({
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        className="w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-paper p-6 sm:p-8"
+        className="w-[calc(100%-2rem)] max-w-lg bg-paper p-6 sm:p-8"
       >
         <h2 id="delete-title" className="font-display text-3xl tracking-tight">
           Delete {description}?
@@ -369,7 +370,7 @@ export function CatalogList({
           </Button>
           <Button
             variant="text"
-            className="rounded-full bg-focus px-5 text-paper enabled:hover:text-paper enabled:hover:bg-ink"
+            className="bg-focus px-5 text-paper enabled:hover:text-paper enabled:hover:bg-ink"
             disabled={busy}
             onClick={confirmDelete}
           >

@@ -507,6 +507,9 @@ export function Editor({ entry, hosted, copies }: Props) {
           >
             ← {overview || (identify && !canReturn) ? "Catalog" : "Overview"}
           </Button>
+          <span aria-hidden="true" className="hidden sm:block label text-muted">
+            VaultMM / Editor
+          </span>
           <div className="text-right">
             <p className="label">
               <span className="text-signal">●</span> {status}
@@ -616,7 +619,7 @@ export function Editor({ entry, hosted, copies }: Props) {
                   <Duplicates album={album} copies={others} />
                 )}
                 {!overview && (
-                  <h2 className="mb-5 font-display text-4xl tracking-tight">
+                  <h2 className="section-head">
                     {visibility
                       ? album.published
                         ? stagedArchive

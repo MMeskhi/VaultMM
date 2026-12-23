@@ -26,7 +26,10 @@ export default async function Backups() {
           {count === 1 ? "copy" : "copies"}
         </span>
       </header>
-      <h1 className="title mb-5 mt-12">
+      <p className="folio mt-10 mb-6">
+        <b>Admin</b> Data management
+      </p>
+      <h1 className="title mb-5">
         Collection <em>backups</em>
       </h1>
       <p className="mb-8 max-w-xl text-muted">
@@ -41,21 +44,23 @@ export default async function Backups() {
       {count > 0 && (
         <>
           <section className="border-t border-rule py-7">
-            <h2 className="font-display text-3xl">Full backup</h2>
+            <h2 className="font-display text-4xl tracking-tight">
+              Full backup
+            </h2>
             <p className="mb-5 mt-2 text-sm text-muted">
               The ZIP includes your catalog, saved photos and checksums for
               restore. Larger collections take longer to download.
             </p>
             <a
               download
-              className="inline-block rounded-full bg-ink px-6 py-3 text-paper hover:bg-focus"
+              className="inline-block bg-primary px-6 py-3 text-paper hover:bg-focus"
               href="/admin/backup/files?format=zip"
             >
               Download ZIP ↓
             </a>
           </section>
           <section className="border-t border-rule py-7">
-            <h2 className="font-display text-3xl">Data only</h2>
+            <h2 className="font-display text-4xl tracking-tight">Data only</h2>
             <p className="mt-2 text-sm text-muted">
               CSV gives you a spreadsheet row per copy. JSON includes complete
               tracklists and photo references. Neither contains photos.
@@ -80,7 +85,9 @@ export default async function Backups() {
         </>
       )}
       <section className="border-t border-rule py-7">
-        <h2 className="font-display text-3xl">Restore from ZIP</h2>
+        <h2 className="font-display text-4xl tracking-tight">
+          Restore from ZIP
+        </h2>
         <p className="mb-4 mt-2 text-sm text-muted">
           Check a VaultMM ZIP here before relying on it. Restoring requires an
           empty catalog and preserves each copy’s original draft or published

@@ -34,13 +34,16 @@ export default async function Login({
   const { failed } = await searchParams;
   return (
     <main className="mx-auto max-w-md px-6 py-20">
-      <p className="label mb-6">VaultMM / Private catalog</p>
+      <p className="folio mb-10 border-b border-ink pb-5">
+        <span className="mark text-xl" aria-hidden="true" /> VaultMM / Private
+        catalog
+      </p>
       <h1 className="title mb-8">Sign in</h1>
       <form action={login} className="grid gap-6">
         <label>
           Email
           <input
-            className="mt-2 block w-full border border-rule p-3"
+            className="mt-2 block w-full border border-keyline bg-field p-3"
             type="email"
             autoComplete="username"
             name="email"
@@ -50,7 +53,7 @@ export default async function Login({
         <label>
           Password
           <input
-            className="mt-2 block w-full border border-rule p-3"
+            className="mt-2 block w-full border border-keyline bg-field p-3"
             type="password"
             autoComplete="current-password"
             name="password"

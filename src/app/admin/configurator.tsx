@@ -4,7 +4,7 @@ import styles from "./editor.module.css";
 
 type Props = { album: AlbumInput; set: (layout?: Layout) => void };
 const choice =
-  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-rule px-2 text-sm aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper";
+  "flex min-h-11 flex-1 items-center justify-center gap-2 border border-rule px-2 text-sm aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper";
 const colors = { Black: "#353536", White: "#faf9f5", Clear: "#c3d7db" };
 
 export function Configurator({ album, set }: Props) {

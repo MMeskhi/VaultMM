@@ -34,7 +34,7 @@ function Cards({
     <ol
       className={
         grid
-          ? "grid gap-gutter gap-y-10 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+          ? "grid grid-cols-2 gap-gutter gap-y-10 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
           : ""
       }
     >
@@ -46,7 +46,7 @@ function Cards({
             className={
               grid
                 ? "min-w-0"
-                : "flex items-center gap-3 border-b border-rule/60 py-3"
+                : "flex items-center gap-3 border-b border-rule/70 py-3 hover:bg-secondary/50"
             }
           >
             <Link
@@ -55,8 +55,13 @@ function Cards({
               onNavigate={() => remember(album.id)}
               className={`group wrap-anywhere ${grid ? "block" : "flex min-w-0 flex-1 items-center gap-4"}`}
             >
+              {!grid && (
+                <span className="label hidden w-10 text-muted sm:block">
+                  {String(index + 1).padStart(3, "0")}
+                </span>
+              )}
               <div
-                className={`relative grid aspect-square shrink-0 place-items-center bg-ink/5 ${grid ? "mb-5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:-rotate-2" : "size-13"}`}
+                className={`relative grid aspect-square shrink-0 place-items-center bg-secondary/70 ${grid ? "mb-5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:-rotate-2" : "size-13"}`}
               >
                 {scan ? (
                   <Image
@@ -73,29 +78,41 @@ function Cards({
                 {grid && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-4 rounded-full bg-ink px-5 py-3 text-sm text-paper opacity-0 motion-safe:transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                    className="absolute bottom-3 bg-primary px-3 py-2 text-xs text-paper opacity-0 motion-safe:transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
                   >
                     Open album ↗
                   </span>
                 )}
               </div>
               <div className="min-w-0 flex-1">
+                {grid && (
+                  <p className="label mb-3 flex justify-between border-t border-rule pt-2 text-muted">
+                    <span>
+                      {String(index + 1).padStart(3, "0")} / {album.format}
+                    </span>
+                    {album.year || album.releaseYear}
+                  </p>
+                )}
                 <h2
                   className={
                     grid
-                      ? "font-display text-3xl leading-tight tracking-tight"
+                      ? "font-display text-[clamp(1.35rem,2.1vw,2.35rem)] leading-none tracking-tight group-hover:text-focus"
                       : "font-medium group-hover:text-focus"
                   }
                 >
                   {album.title}
                 </h2>
-                <p className={grid ? "text-muted" : "text-sm text-muted"}>
+                <p
+                  className={
+                    grid ? "mt-1 text-sm text-muted" : "text-sm text-muted"
+                  }
+                >
                   {album.artist}
                 </p>
               </div>
               {!grid && (
                 <>
-                  <span className="hidden w-44 text-sm text-muted md:block">
+                  <span className="hidden w-44 text-base font-technical text-muted md:block">
                     {album.packaging} · {album.count}×{album.format}
                   </span>
                   <span className="label text-muted">
@@ -345,7 +362,7 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
         </div>
       )}
       {!results.length ? (
-        <div className="border-y border-rule py-16 text-center">
+        <div className="border-y border-rule bg-secondary/50 py-16 text-center">
           <h2 className="font-display text-3xl">No matching albums</h2>
           {filter && !query ? (
             <Link href="/collection" className="underline underline-offset-4">

@@ -10,17 +10,19 @@
     inset 0 0 0 4px #0007,
     1px 2px 1px #15151399,
     3px 5px 4px #15151344,
-    8px 18px 18px -6px #30291445,
-    16px 38px 48px -16px #30291440;
+    8px 18px 18px -6px #19241445,
+    16px 38px 48px -16px #19241440;
 }
 
 .cover {
   container-type: inline-size;
-  width: 88%;
-  max-width: 36rem;
+  width: 92%;
+  max-width: 41rem;
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
   aspect-ratio: 142 / 125;
   justify-self: center;
-  rotate: 7deg;
+  rotate: 5deg;
   background-image: repeating-linear-gradient(
     90deg,
     #151514,
@@ -75,22 +77,161 @@
     );
 }
 
+.intro {
+  align-self: end;
+}
+.intro h1 {
+  margin: clamp(2.2rem, 3.5vw, 4.2rem) 0 0 -0.04em;
+  font: 400 min(11.65vw, 11.65rem) / 0.82 var(--font-display);
+  letter-spacing: -0.075em;
+}
+.intro em {
+  letter-spacing: -0.065em;
+}
+.actions {
+  align-self: start;
+  margin-top: 1.5rem;
+}
+.actions p {
+  color: var(--color-muted);
+  font-size: clamp(1rem, 1.4vw, 1.375rem);
+  letter-spacing: -0.025em;
+}
+.actions strong {
+  font-weight: 560;
+  color: var(--color-ink);
+}
+.actions div {
+  margin-top: 2rem;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.35vw, 3rem);
+  flex-wrap: wrap;
+}
+.actions a,
+.actions button {
+  min-height: 3.15rem;
+  display: inline-flex;
+  align-items: center;
+  font: 540 1rem var(--font-sans);
+  letter-spacing: -0.025em;
+  gap: 0.6rem;
+}
+.actions a {
+  background: var(--color-primary);
+  color: var(--color-paper);
+  padding: 0.65rem 1.3rem;
+  gap: 1.8rem;
+}
+.actions a:hover {
+  background: var(--color-ink);
+}
+.actions button:hover {
+  color: var(--color-focus);
+}
 .imprint {
   position: absolute;
-  inset: auto 6% 6% 17%;
-  color: var(--color-paper);
+  bottom: 7%;
+  left: 20%;
+  right: 6%;
   display: flex;
+  gap: 0.22em;
   align-items: baseline;
-  justify-content: space-between;
-  font: 600 4.6cqw / 1 var(--font-sans);
-  letter-spacing: -0.06em;
+  color: var(--color-paper);
+  text-shadow: 0 1px 3px #17191660;
+  font: 400 5.5cqw / 1 var(--font-display);
+  letter-spacing: -0.04em;
 }
-
-.imprint span {
-  font: 2.4cqw / 1 var(--font-mono);
+.imprint small {
+  margin-left: auto;
+  font: 2.3cqw var(--font-mono);
   letter-spacing: 0.06em;
 }
-
+.obi {
+  position: absolute;
+  inset: -.2% auto -.25% 1.6%;
+  width: 14.8%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 3.2% 0 2%;
+  background:
+    linear-gradient(90deg, #1719162e, transparent 5% 96%, #17191620),
+    var(--color-paper) url("../assets/grain.svg");
+  box-shadow:
+    2px 2px 3px #17191666,
+    0 1px 2px #17191680;
+  font-size: 6cqw;
+}
+.obi b,
+.vertical {
+  writing-mode: vertical-rl;
+}
+.obi b {
+  font: 760 6.4cqw / 1 var(--font-sans);
+  letter-spacing: -0.08em;
+  margin-top: 3.6cqw;
+}
+.vertical {
+  font: 600 2.15cqw / 1 var(--font-technical);
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+  margin-top: 2.2cqw;
+}
+.obi strong {
+  margin-top: auto;
+  font: 560 8cqw / 1 var(--font-technical);
+  letter-spacing: -0.05em;
+  color: var(--color-signal);
+  border-top: 1px solid var(--color-ink);
+  padding-top: 0.7cqw;
+}
+.obi small {
+  font: 1.4cqw / 2 var(--font-mono);
+}
+.obi i {
+  width: 10cqw;
+  height: 4.7cqw;
+}
+.cover::after {
+  z-index: 1;
+  pointer-events: none;
+}
+.obi {
+  z-index: 2;
+}
+@media (width < 48rem) {
+  .intro h1 {
+    margin-top: 1.5rem;
+    font-size: 13.65vw;
+  }
+  .intro h1 br {
+    display: none;
+  }
+  .intro h1 em {
+    margin-left: 0.18em;
+  }
+  .cover {
+    grid-area: 2 / 1;
+    width: min(87%, 25rem);
+    margin: 2.25rem auto 1.4rem;
+  }
+  .actions {
+    text-align: center;
+  }
+  .actions div {
+    justify-content: center;
+    margin-top: 1.1rem;
+  }
+  .actions a,
+  .actions button {
+    font-size: 0.9rem;
+  }
+  .actions a {
+    gap: 0.7rem;
+    padding-inline: 0.9rem;
+  }
+}
 .spread {
   display: flex;
   width: min(86vw, 70rem, 140svh);
@@ -108,14 +249,23 @@
 
 .booklet {
   transform-origin: right;
-  background:
-    radial-gradient(circle, var(--color-signal) 42%, transparent 42.3%),
-    var(--color-paper);
-  border: 6px double #a7a79e;
+  background: var(--color-paper);
+  padding: 0 0 3%;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  gap: clamp(0.4rem, 1.2vw, 1rem);
+  border: 6px double var(--color-rule);
 }
 
-.booklet span:nth-child(2) {
-  font-size: 12cqw;
+.inlay {
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+  height: 100%;
+  object-position: 50% 57%;
+}
+.booklet .inlayTitle {
+  font-size: 10cqw;
+  line-height: 0.95;
   letter-spacing: -0.05em;
 }
 

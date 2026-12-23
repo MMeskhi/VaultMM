@@ -77,7 +77,7 @@ export function Restore({ empty }: { empty: boolean }) {
       <input
         type="file"
         accept=".zip,application/zip"
-        className="block w-full text-sm file:mr-3 file:rounded-full file:border file:border-rule file:px-4 file:py-3"
+        className="block w-full text-sm file:mr-3 file:border file:border-keyline file:px-4 file:py-3"
         aria-label="Choose VaultMM ZIP"
         disabled={busy}
         onChange={(e) => {

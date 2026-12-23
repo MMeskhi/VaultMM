@@ -61,7 +61,7 @@ export function Cover({
         </span>
       </button>
       <div className="min-w-0 md:mt-6">
-        <p className="label mb-2 text-focus">
+        <p className="label mb-3 text-muted md:border-t md:border-keyline md:pt-4">
           {[
             album.year,
             album.discs.length > 1
@@ -142,7 +142,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-3xl tracking-tight">
+        <h2 className="font-display text-4xl tracking-tight">
           {photos.reviewing ? "Review photos" : "Artwork"}
         </h2>
         <Button
@@ -189,7 +189,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
                 <span
                   aria-hidden="true"
                   className={
-                    "mb-1.5 grid aspect-square place-items-center border border-dashed border-rule bg-black/3 text-2xl font-light " +
+                    "mb-1.5 grid aspect-square place-items-center border border-dashed border-rule bg-ink/3 text-2xl font-light " +
                     (role.startsWith("Disc ") ? "rounded-full" : "")
                   }
                 >
@@ -209,7 +209,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
       </div>
       {missing.length > 0 && !auto.loading && (
         <Button
-          className="mb-3 w-full border border-rule px-3 rounded-full"
+          className="mb-3 w-full border border-rule px-3"
           variant="text"
           onClick={() => {
             photos.guide(roles);
@@ -247,7 +247,7 @@ export function Overview({ album, photos, go, addNext, auto }: Props) {
             : [];
         })}
       />
-      <div className="border-b border-rule">
+      <div className="border-t border-primary border-b border-rule">
         {sections.map((name, i) => (
           <button
             className={styles.row}

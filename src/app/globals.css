@@ -12,13 +12,17 @@
 }
 
 @theme {
-  --color-paper: #f7f5ee;
-  --color-ink: #1b1b19;
-  --color-muted: #595954;
-  --color-rule: #b7b6ad;
-  --color-signal: #f34b23;
-  --color-focus: #ad3213;
-
+  --color-paper: #eeede3;
+  --color-ink: #171916;
+  --color-primary: #343b32;
+  --color-secondary: #d5d8ca;
+  --color-signal: #d6381e;
+  --color-muted: #52594e;
+  --color-rule: #a4a89a;
+  --color-keyline: #74796b;
+  --color-focus: #9b2916;
+  --color-field: #f5f4ec;
+  --font-technical: "Roboto Condensed", "Arial Narrow", sans-serif;
   --font-sans: "Geist Variable", Arial, sans-serif;
   --font-display: "Newsreader Variable", Georgia, serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
@@ -34,7 +38,8 @@
 
 @layer base {
   body {
-    background: var(--color-paper);
+    background: var(--color-paper) url("../assets/grain.svg");
+    accent-color: var(--color-focus);
     color: var(--color-ink);
   }
 
@@ -66,8 +71,7 @@
   }
 
   dialog::backdrop {
-    background: rgb(25 23 17 / 55%);
-    backdrop-filter: blur(8px);
+    background: rgb(20 26 19 / 79%);
   }
 }
 
@@ -99,7 +103,7 @@
   .label {
     font: 500 var(--text-label) / 1.5 var(--font-mono);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.065em;
   }
 
   @media (width >= 48rem) {
@@ -108,6 +112,203 @@
     }
     .display {
       font-size: var(--text-display);
+    }
+  }
+}
+
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-muted);
+  }
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mechanism {
+      transition:
+        background-color 0.16s,
+        color 0.16s,
+        translate 0.12s;
+    }
+    .mechanism:active:not(:disabled) {
+      translate: 0 1px;
+    }
+  }
+}
+@layer components {
+  .mast,
+  .colophon,
+  .mast nav,
+  .mast a,
+  .folio {
+    display: flex;
+    align-items: center;
+  }
+  .mast,
+  .colophon {
+    justify-content: space-between;
+  }
+  .mast {
+    padding-block: clamp(0.75rem, 1.6vw, 1.65rem);
+    border-bottom: 1px solid var(--color-ink);
+  }
+  .mast a {
+    min-height: 44px;
+    gap: 0.6rem;
+  }
+  .wordmark {
+    font: 760 clamp(1.38rem, 2.35vw, 2.25rem) / 1 var(--font-sans);
+    letter-spacing: -0.08em;
+  }
+  .mark {
+    display: inline-block;
+    width: 1.23em;
+    aspect-ratio: 1.22;
+    background: var(--color-signal);
+    clip-path: polygon(
+      0 0,
+      21% 0,
+      42% 67%,
+      32% 100%,
+      0 0,
+      30% 0,
+      51% 0,
+      57% 19%,
+      46.5% 52%,
+      30% 0,
+      78% 0,
+      100% 0,
+      67% 100%,
+      45% 100%,
+      78% 0
+    );
+  }
+  .mast nav {
+    gap: clamp(1rem, 3.4vw, 3.75rem);
+    font-size: clamp(0.85rem, 1.14vw, 1.0625rem);
+    font-weight: 520;
+    letter-spacing: -0.025em;
+  }
+  .mast nav a {
+    position: relative;
+  }
+  .mast nav [aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    height: 2px;
+    background: var(--color-signal);
+  }
+  .mast a:focus-visible {
+    outline-offset: 2px;
+  }
+  .mast a:hover {
+    color: var(--color-focus);
+  }
+  .colophon {
+    padding-block: 1.45rem;
+    border-top: 1px solid var(--color-ink);
+    color: var(--color-primary);
+  }
+  .register {
+    width: 1.1rem;
+    aspect-ratio: 1;
+    display: inline-block;
+    background:
+      linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
+      linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+      radial-gradient(
+        circle,
+        transparent 34%,
+        currentColor 36% 42%,
+        transparent 44%
+      );
+  }
+  .barcode {
+    width: 6rem;
+    height: 1.6rem;
+    background: repeating-linear-gradient(
+      90deg,
+      currentColor 0 2px,
+      transparent 2px 4px,
+      currentColor 4px 5px,
+      transparent 5px 6px,
+      currentColor 6px 10px,
+      transparent 10px 13px,
+      currentColor 13px 14px,
+      transparent 14px 17px
+    );
+  }
+  .folio {
+    gap: 0.8rem;
+    font: 600 0.88rem / 1.2 var(--font-technical);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .folio b {
+    background: var(--color-primary);
+    color: var(--color-paper);
+    padding: 0.32rem 0.52rem;
+    font: 500 0.75rem / 1 var(--font-mono);
+    letter-spacing: 0.05em;
+  }
+  .folio::after {
+    content: "";
+    height: 1px;
+    width: 3.5rem;
+    background: var(--color-keyline);
+  }
+  .opening {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 49% 51%;
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding-block: clamp(3rem, 6.2vw, 7rem);
+  }
+  .section-head {
+    font: 400 clamp(2rem, 3.3vw, 3.25rem) / 1 var(--font-display);
+    letter-spacing: -0.05em;
+    border-top: 2px solid var(--color-primary);
+    padding-top: 1.2rem;
+    margin-bottom: 1.35rem;
+  }
+  .section-head::before {
+    content: "";
+    display: inline-block;
+    width: 0.21em;
+    aspect-ratio: 1;
+    background: var(--color-signal);
+    vertical-align: 0.22em;
+    margin-right: 0.35em;
+  }
+  @media (width < 48rem) {
+    .opening {
+      grid-template-columns: 100%;
+      grid-template-rows: auto auto auto;
+      padding-block: 2rem;
+    }
+    .mast nav svg {
+      display: none;
+    }
+    .mast a {
+      gap: 0.38rem;
+    }
+    .colophon.label {
+      font-size: 0.675rem;
+    }
+  }
+  @media (width < 23rem) {
+    .mast nav {
+      gap: 0.65rem;
+      font-size: 0.78rem;
+    }
+    .wordmark {
+      font-size: 1.18rem;
     }
   }
 }

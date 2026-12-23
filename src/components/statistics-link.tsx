@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-export function StatisticsLink() {
+export function StatisticsLink({ current }: { current: boolean }) {
   return (
     <Link
       href="/collection/statistics"
       prefetch={false}
-      className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
+      aria-current={current ? "page" : undefined}
     >
       <svg
         aria-hidden="true"

@@ -2,12 +2,11 @@
   max-width: none;
   max-height: none;
   width: min(94vw, 68rem);
-  border-radius: 0.75rem;
-  box-shadow: 0 2rem 6rem #17140e55;
+  border-radius: 1px;
+  box-shadow: 0 2rem 6rem #17191655;
 }
 .reader::backdrop {
-  background: #191811ab;
-  backdrop-filter: blur(12px);
+  background: #171916cb;
 }
 .sheet {
   display: grid;
@@ -26,13 +25,13 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: 50%;
+  border-radius: 1px;
   flex: none;
   padding: 0;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-keyline);
 }
 .close {
-  background: var(--color-ink);
+  background: var(--color-primary);
   color: var(--color-paper);
   border-color: transparent;
 }
@@ -45,8 +44,8 @@
 .mount {
   position: relative;
   overflow: hidden;
-  background: #eae7dd;
-  border-radius: 0.25rem;
+  background: var(--color-secondary);
+  border-radius: 1px;
 }
 .wash {
   object-fit: cover;

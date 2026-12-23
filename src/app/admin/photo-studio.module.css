@@ -7,7 +7,7 @@
   overscroll-behavior: contain;
 }
 .stage {
-  background: #272724;
+  background: var(--color-primary);
   position: relative;
   display: grid;
   place-items: center;
@@ -79,6 +79,8 @@
   border-bottom: 1px solid var(--color-rule);
 }
 .toolbar button {
+  font-family: var(--font-technical);
+  font-size: 1rem;
   min-height: 2.75rem;
   min-width: 2.25rem;
 }
@@ -93,7 +95,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: #272724;
+  background: var(--color-primary);
   container-type: size;
   z-index: 1;
   border: 24px solid transparent;
@@ -125,7 +127,7 @@
   border: 3px solid white;
   box-shadow: 0 1px 6px #0009;
   border-radius: 100%;
-  background: #f34b23;
+  background: var(--color-signal);
 }
 .lens {
   position: absolute;

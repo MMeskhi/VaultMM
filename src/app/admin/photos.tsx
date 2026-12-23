@@ -410,8 +410,7 @@ export function Photos({
   const undo = existing.filter(
     (p) => p.role === role && removed.includes(p.id),
   );
-  const action =
-    "min-h-11 rounded-full border border-rule px-4 text-sm hover:border-ink";
+  const action = "min-h-11 border border-rule px-4 text-sm hover:border-ink";
   return (
     <>
       {split && (
@@ -511,7 +510,7 @@ export function Photos({
         )}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Drag and drop supplements the keyboard-accessible file picker. */}
         <div
-          className={`border border-dashed p-4 text-center ${over ? "border-focus bg-signal/10" : "border-rule bg-white/40"}`}
+          className={`border border-dashed p-4 text-center ${over ? "border-focus bg-signal/10" : "border-rule bg-field"}`}
           onDragOver={(e) => {
             e.preventDefault();
             setOver(canAdd);
@@ -609,7 +608,7 @@ export function Photos({
                               <button
                                 type="button"
                                 key={step}
-                                className="grid size-11 place-items-center rounded-full hover:bg-ink/5 disabled:opacity-25"
+                                className="grid size-11 place-items-center hover:bg-ink/5 disabled:opacity-25"
                                 disabled={!current[i + step]}
                                 aria-label={`Move page ${i + 1} ${step === -1 ? "earlier" : "later"}`}
                                 onClick={(e) => {

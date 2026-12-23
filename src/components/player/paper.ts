@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { stock } from "./stock";
 import type { Parts } from "./structure";
 
 // A paper insert for surfaces that haven't been photographed.
@@ -10,11 +11,9 @@ export function insert(side: string, title: string, artist: string) {
   sheet.height = 1024;
   const ctx = sheet.getContext("2d");
   if (!ctx) throw new Error("Unable to print album insert");
-  const ink = "#1b1b19";
-  const signal = "#f34b23";
-  const paper = "#f7f5ee";
+  const { ink, paper, signal } = stock;
   const dark = side === "Back";
-  ctx.fillStyle = dark ? ink : paper;
+  ctx.fillStyle = dark ? stock.primary : paper;
   ctx.fillRect(0, 0, sheet.width, sheet.height);
   ctx.fillStyle = dark ? paper : ink;
   const front = side === "Front";
@@ -24,9 +23,9 @@ export function insert(side: string, title: string, artist: string) {
   ctx.fillText("COMPACT DISC", 968, 74);
   ctx.fillRect(52, 98, 916, 3);
   ctx.textAlign = "left";
-  ctx.font = "bold 48px sans-serif";
+  ctx.font = 'bold 48px "Roboto Condensed", sans-serif';
   ctx.fillText(artist, 52, front ? 179 : 857, 916);
-  ctx.font = "italic 112px Georgia, serif";
+  ctx.font = 'italic 112px "Newsreader Variable", Georgia, serif';
   ctx.fillText(title, 45, front ? 294 : 972, 923);
   ctx.translate(512, front ? 829 : 454);
   ctx.fillStyle = signal;

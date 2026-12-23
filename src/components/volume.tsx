@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
-import cover from "@/assets/volume-01.png";
-import { Button } from "./ui/button";
+import cover from "@/assets/platform-1999.webp";
 import { Dialog } from "./ui/dialog";
 import styles from "./volume.module.css";
+
+const sleeveSizes = "(max-width: 767px) 78vw, (max-width: 1600px) 38vw, 600px";
 
 export function Volume({ count }: { count: number }) {
   const viewer = useRef<HTMLDialogElement>(null);
@@ -14,41 +15,56 @@ export function Volume({ count }: { count: number }) {
 
   return (
     <>
-      <div className="col-span-full md:col-span-6">
-        <p className="label flex items-center gap-3">
-          <span className="h-0.5 w-8 bg-signal" />
-          Vol. 01 <span className="text-muted">/</span> Collection
+      <div className={styles.intro}>
+        <p className="folio">
+          <b>Vol. 01</b> Compact discs
         </p>
-        <h1 className="display mt-9 -ml-[0.035em] md:mt-12">
-          Physical
+        <h1 aria-label="Analog Archive">
+          Analog
           <br />
-          <em>Media</em>
+          <em>Archive</em>
           <span className="text-signal">.</span>
         </h1>
-        <p className="mt-4 text-lg tracking-tight text-muted md:text-xl">
-          A personal collection of {count} {count === 1 ? "CD" : "CDs"}.
+      </div>
+      <div className={styles.actions}>
+        <p>
+          A personal collection of{" "}
+          <strong>
+            {count} {count === 1 ? "CD" : "CDs"}
+          </strong>
+          .
         </p>
-        <div className="mt-7 flex flex-wrap items-center gap-5">
-          <Button onClick={openCase} aria-haspopup="dialog">
-            Open case
+        <div>
+          <Link className="mechanism" href="/collection">
+            Browse collection
             <svg
               aria-hidden="true"
-              width="22"
-              height="18"
-              viewBox="0 0 22 18"
+              width="24"
+              height="16"
+              viewBox="0 0 24 16"
+              fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
-              fill="none"
             >
-              <path d="M1 9H20M13 2L20 9L13 16" />
+              <path d="M0 8h22m-7-7 7 7-7 7" />
             </svg>
-          </Button>
-          <Link
-            href="/collection"
-            className="text-sm font-medium underline underline-offset-4"
-          >
-            Browse albums
           </Link>
+          <button type="button" onClick={openCase} aria-haspopup="dialog">
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            >
+              <circle cx="10" cy="10" r="8.6" />
+              <circle cx="10" cy="10" r="2.1" />
+              <path d="m5 10a5 5 0 0 1 5-5" />
+            </svg>
+            Open case
+          </button>
         </div>
       </div>
       <button
@@ -56,16 +72,25 @@ export function Volume({ count }: { count: number }) {
         onClick={openCase}
         aria-haspopup="dialog"
         aria-label="Open the Volume 01 jewel case"
-        className={`${styles.cover} col-span-full md:col-span-6`}
+        className={styles.cover}
       >
         <Image
           src={cover}
-          alt="A vermilion sun over layered mountain ridges"
-          sizes="(max-width: 767px) 80vw, (max-width: 1600px) 36vw, 580px"
+          alt="A lone figure facing a passing train at dusk"
+          sizes={sleeveSizes}
           preload
         />
-        <span className={styles.imprint}>
-          VaultMM <span>VOL. 01</span>
+        <span className={styles.imprint} aria-hidden="true">
+          Analog <em>Archive</em>
+          <small>1999</small>
+        </span>
+        <span className={styles.obi} aria-hidden="true">
+          <span className="mark" />
+          <b>VaultMM</b>
+          <span className={styles.vertical}>Compact Disc Archive</span>
+          <strong>01</strong>
+          <small>VMM-CD-001</small>
+          <i className="barcode" />
         </span>
       </button>
       <Dialog
@@ -75,8 +100,17 @@ export function Volume({ count }: { count: number }) {
       >
         <div className={styles.spread}>
           <div className={styles.booklet}>
-            <span className="label">VaultMM / Vol. 01</span>
-            <span className="font-display italic">Compact Discs</span>
+            <Image
+              src={cover}
+              alt=""
+              sizes={sleeveSizes}
+              loading="eager"
+              className={styles.inlay}
+            />
+            <span className="label">VMM-CD-001 / 1999</span>
+            <span className={`font-display italic ${styles.inlayTitle}`}>
+              Analog Archive
+            </span>
             <span className="label">
               {count} {count === 1 ? "CD" : "CDs"}
             </span>

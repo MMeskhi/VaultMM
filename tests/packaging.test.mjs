@@ -11,7 +11,7 @@ import { spineSize } from "../src/components/player/spine.ts";
 const hooks = registerHooks({
   resolve(name, context, next) {
     return next(
-      /^\.\/(paper|studio)$/.test(name) ? `${name}.ts` : name,
+      /^\.\/(paper|stock|studio)$/.test(name) ? `${name}.ts` : name,
       context,
     );
   },

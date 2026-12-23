@@ -18,7 +18,7 @@ Follow this order across the feature areas below.
 2. **Verify the redesigned dashboard on iPhone.** Try resuming a draft, checking missing views and reviewing a bulk edit. Keep optional trash and restore separate from permanent deletion.
 3. **Verify hosted backup and restore.** The local round trip passed. Check a ZIP download on iPhone and restore into a separate empty hosted test catalog, including draft isolation and private photo access.
 4. **Check physical album handling on iPhone.** Try the packaging configurator, booklet reader, reversible cover pulls and disc handling on a multi-disc Digipak and an inward-opening Digisleeve. Check short pulls, flicks, pinch zoom and returning a flipped disc.
-5. **Try the virtual CD shelf on iPhone.** Swipe between stacks, scrub the position slider, tap the preview and try lifting a thin sleeve from its spine. Try a cold load on mobile data, open the case immediately and check the disc and inside prints, then return to the same stack. Check the search field, reduced motion and custom arrangement. The local desktop and emulated touch checks passed.
+5. **Try the new opening spread and virtual CD shelf on iPhone.** Swipe between stacks, scrub the position slider, tap the preview and try lifting a thin sleeve from its spine. Try a cold load on mobile data, open the case immediately and check the disc and inside prints, then return to the same stack. Check the search field, reduced motion and custom arrangement. The local desktop and emulated touch checks passed.
 6. **Check statistics on iPhone.** Verify album and artist counts, separate currency totals, acquisition history and filtered browsing. Check the owner average disappears after sign-out.
 
 Defer AI recognition of front covers. Barcode testing was successful enough to prioritize the rest of the cataloging experience.
@@ -27,7 +27,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 
 - [x] Next.js App Router, strict TypeScript, Tailwind CSS, pnpm and Biome.
 - [x] Separate packaging from form validation, defer photo and backup tools, share shelf visibility tracking and reuse public spine colors. Fetch the album manifest and dashboard in one query each.
-- [x] [Visual identity](DESIGN.md), responsive homepage and interactive CSS case preview.
+- [x] [Analog Archive — 1999](DESIGN.md) across the responsive opening spread, collection, statistics, album viewer, reader and owner tools.
 
 ## 2. Local catalog
 

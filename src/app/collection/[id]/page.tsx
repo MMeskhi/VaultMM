@@ -21,9 +21,9 @@ export default async function AlbumPage({
           artwork: album.artwork,
         }}
       />
-      <div className="mx-auto grid max-w-[86rem] gap-10 px-margin py-10 md:grid-cols-[2fr_3fr] md:gap-16 md:py-14">
+      <div className="mx-auto grid max-w-page gap-10 px-margin py-10 md:grid-cols-[2fr_3fr] md:gap-16 md:py-14">
         <section aria-label="Release and artwork">
-          <h2 className="font-display text-3xl">Release details</h2>
+          <h2 className="section-head">Release details</h2>
           <SpinePreview
             details={spineDetails(album)}
             count={album.discs.length}
@@ -59,20 +59,21 @@ export default async function AlbumPage({
                     className="flex justify-between gap-4 border-t border-rule py-3"
                   >
                     <dt className="label">{key}</dt>
-                    <dd>{value}</dd>
+                    <dd className="text-right">{value}</dd>
                   </div>
                 ),
             )}
           </dl>
         </section>
         <section aria-label="Tracklist and review">
+          <h2 className="section-head">Tracklist</h2>
           {Array.from(album.discs.entries(), ([i, disc]) => (
             <div key={`disc-${i + 1}`} className="mb-8">
-              <h2 className="mb-5 font-display text-3xl">
+              <h3 className="mb-2 bg-secondary px-3 py-2 font-technical text-base tracking-wide uppercase">
                 {disc.name
                   ? `${i + 1}. ${disc.name}`
                   : `${disc.format} ${i + 1}`}
-              </h2>
+              </h3>
               <ol className="pl-1">
                 {Array.from(disc.tracks.entries(), ([index, track]) => (
                   <li
@@ -85,7 +86,7 @@ export default async function AlbumPage({
                       </span>
                     )}
                     {track.title}
-                    <span className="ml-auto shrink-0 tabular-nums text-muted">
+                    <span className="ml-auto shrink-0 font-mono text-sm text-muted">
                       {track.duration}
                     </span>
                   </li>
@@ -93,7 +94,14 @@ export default async function AlbumPage({
               </ol>
             </div>
           ))}
-          <p className="whitespace-pre-wrap leading-relaxed">{album.review}</p>
+          {album.review && (
+            <>
+              <h2 className="section-head">Review</h2>
+              <p className="whitespace-pre-wrap font-display text-2xl leading-relaxed">
+                {album.review}
+              </p>
+            </>
+          )}
         </section>
       </div>
     </main>

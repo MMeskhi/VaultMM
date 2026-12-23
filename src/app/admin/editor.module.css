@@ -1,5 +1,5 @@
 .shell {
-  width: min(100% - 2.25rem, 59rem);
+  width: min(100% - 2.25rem, 66rem);
   margin-inline: auto;
   outline: none;
   padding-bottom: 1rem;
@@ -13,7 +13,7 @@
   padding-block: 0.65rem;
 }
 .header {
-  border-bottom: 1px solid var(--color-rule);
+  border-bottom: 1px solid var(--color-ink);
 }
 .footer {
   position: sticky;
@@ -22,7 +22,7 @@
   background: var(--color-paper);
   border-top: 1px solid var(--color-rule);
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
-  box-shadow: 0 -8px 16px var(--color-paper);
+  box-shadow: 0 -6px 10px var(--color-paper);
 }
 .shell > fieldset {
   display: flex;
@@ -45,15 +45,15 @@
 .recent {
   padding: 0.75rem 1rem;
   border-left: 2px solid var(--color-signal);
-  background: #f34b2310;
+  background: var(--color-secondary);
   overflow-wrap: anywhere;
 }
 .input {
   display: block;
   margin-top: 0.5rem;
-  border: 1px solid var(--color-rule);
+  border: 1px solid var(--color-keyline);
   padding: 0.65rem 0.75rem;
-  background: #ffffff80;
+  background: var(--color-field);
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -65,19 +65,20 @@
 }
 .tab {
   min-height: 2.75rem;
-  border-bottom: 2px solid transparent;
-  font-size: 0.9rem;
+  flex: 1;
+  font: 550 1rem var(--font-technical);
+  letter-spacing: 0.02em;
 }
 .tab[aria-pressed="true"] {
-  border-color: var(--color-signal);
-  color: var(--color-focus);
+  background: var(--color-primary);
+  color: var(--color-paper);
 }
 .scan {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
-  background: #eae7dd;
+  background: var(--color-secondary);
   padding: 1.75rem 1rem 1rem;
 }
 .bars {
@@ -137,7 +138,7 @@
   aspect-ratio: 1;
   top: 50%;
   translate: 0 -50%;
-  box-shadow: 1cqw 3cqw 4cqw #30241340;
+  box-shadow: 1cqw 3cqw 4cqw #18201340;
 }
 .disc {
   left: 24%;
@@ -155,7 +156,7 @@
 }
 .sleeve {
   left: 0;
-  background: var(--color-signal);
+  background: var(--color-secondary);
   overflow: hidden;
 }
 .sleeve::after {
@@ -178,6 +179,7 @@
   justify-content: space-between;
   padding: 4cqw 4cqw 0 6cqw;
   font: bold 3cqw var(--font-mono);
+  color: var(--color-primary);
 }
 .print::after {
   content: "";
@@ -189,7 +191,7 @@
   border-radius: 50%;
   background: repeating-radial-gradient(
     circle,
-    var(--color-ink) 0 1.3cqw,
+    var(--color-signal) 0 1.3cqw,
     transparent 1.4cqw 2.1cqw
   );
 }

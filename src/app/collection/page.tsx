@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { StatisticsLink } from "@/components/statistics-link";
+import { ArchiveHeader, Colophon } from "@/components/archive-header";
 import { listAlbums } from "@/db/catalog";
 import { Collection } from "./collection";
 import styles from "./collection.module.css";
@@ -52,7 +51,9 @@ async function Albums() {
   ) : (
     <>
       <h1 className="title my-10">Collection</h1>
-      <p className="text-muted">The first albums are being cataloged.</p>
+      <p className="bg-secondary border-l-4 border-primary px-6 py-12">
+        The first albums are being cataloged.
+      </p>
     </>
   );
 }
@@ -60,22 +61,17 @@ async function Albums() {
 export default function CollectionPage() {
   return (
     <main className="@container">
-      <div className="mx-auto max-w-page px-margin pt-3 pb-8">
-        <nav
-          className="flex items-center justify-between font-medium"
-          aria-label="Collection"
-        >
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
-          >
-            <span aria-hidden="true">←</span> VaultMM
-          </Link>
-          <StatisticsLink />
-        </nav>
+      <div className="mx-auto max-w-page px-margin">
+        <ArchiveHeader page="collection" />
+        <p className="folio mt-4 md:mt-7">
+          <b>Vol. 01</b> Compact discs
+        </p>
         <Suspense fallback={<ShelfSkeleton />}>
           <Albums />
         </Suspense>
+        <div className="mt-12">
+          <Colophon index="VMM-CD-001" />
+        </div>
       </div>
     </main>
   );

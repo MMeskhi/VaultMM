@@ -1,11 +1,10 @@
 import type { ComponentProps } from "react";
 
 const variants = {
-  primary:
-    "rounded-full bg-ink text-paper px-6 py-3.5 gap-6 enabled:hover:bg-focus",
+  primary: "bg-primary text-paper px-5 py-3 gap-5 enabled:hover:bg-ink",
   text: "gap-2 enabled:hover:text-focus",
   light:
-    "rounded-full bg-paper text-ink px-5 gap-3 enabled:hover:bg-ink enabled:hover:text-paper focus-visible:outline-paper",
+    "bg-paper text-ink px-5 gap-3 enabled:hover:bg-ink enabled:hover:text-paper focus-visible:outline-paper",
 };
 
 type ButtonProps = ComponentProps<"button"> & {
@@ -20,7 +19,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`inline-flex min-h-control items-center justify-center text-[0.9375rem] font-medium tracking-tight motion-safe:transition-colors ${variants[variant]} ${className}`}
+      className={`mechanism inline-flex min-h-control items-center justify-center text-[0.9375rem] font-medium tracking-tight motion-safe:transition-colors ${variants[variant]} ${className}`}
       {...props}
     />
   );

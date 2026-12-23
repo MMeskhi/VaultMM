@@ -157,7 +157,7 @@ export function Viewer({
       className={styles.table}
       style={tint ? ({ "--art": tint } as CSSProperties) : undefined}
     >
-      <header className="mx-auto flex max-w-page items-center justify-between gap-4 px-margin pt-4 sm:pt-6">
+      <header className={styles.index}>
         {closePreview ? (
           <Button variant="text" onClick={closePreview}>
             ← Back to editor
@@ -171,6 +171,9 @@ export function Viewer({
           </Link>
         )}
         <p className="label text-right">
+          <span className="hidden sm:inline">
+            {copy.catalogNumber && <>{copy.catalogNumber} / </>}
+          </span>
           {packaging}
           {packaging === "Digipak" && copy.layout?.panels
             ? ` · ${copy.layout.panels} panels`
@@ -178,9 +181,9 @@ export function Viewer({
           · {count} {count === 1 ? "disc" : "discs"}
         </p>
       </header>
-      <div className="px-margin text-center">
-        <p className="label mb-2">{artist}</p>
-        <h1 className="font-display text-[clamp(2rem,4.5vw,4rem)] leading-none tracking-[-.055em]">
+      <div className={styles.credit}>
+        <p>{artist}</p>
+        <h1 className="font-display text-[clamp(2.35rem,5.1vw,5rem)] leading-[.98] tracking-[-.055em]">
           {title}
         </h1>
       </div>
@@ -304,7 +307,7 @@ export function Viewer({
             3D viewing is unavailable in this browser.
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 sm:gap-x-7">
+        <div className={styles.transport}>
           {ready && (
             <>
               {open && count > 2 && !multiple && (

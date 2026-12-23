@@ -1,47 +1,43 @@
-# VaultMM design system
+# VaultMM · Analog Archive — 1999
 
-Use the structure of a printed catalog. Give the object room, set its name in large type and let the artwork provide most of the color. Reserve plastic, foil, reflections and cast shadows for physical objects.
+VaultMM is Mikheil Meskhi’s personal archive of physical media. The opening spread takes its cues from imported CD sleeves, Japanese record catalogs and late 1990s hi-fi controls. A train passing at dusk sets the mood. The rest of the archive gives each physical copy the foreground.
 
-## Color
+## Ink and stock
 
-The Tailwind theme in [globals.css](src/app/globals.css) is the source of truth.
+[Global styles](src/app/globals.css) define the semantic tokens. Aim for roughly 75% paper, 15% ink and primary, 7% secondary and 3% signal. Actual photographs and materials have their own colors.
 
-| Token  | Value   | Use                                          |
-| ------ | ------- | -------------------------------------------- |
-| paper  | #F7F5EE | Page, inserts and light surfaces             |
-| ink    | #1B1B19 | Titles, body text and primary controls       |
-| muted  | #595954 | Secondary copy and catalog metadata          |
-| rule   | #B7B6AD | Decorative dividers                          |
-| signal | #F34B23 | Disc hub, section mark and punctuation       |
-| focus  | #AD3213 | Keyboard outline and hover emphasis on paper |
+| Token     | Value   | Use                                                    |
+| --------- | ------- | ------------------------------------------------------ |
+| paper     | #EEEDE3 | Warm stock, reversed text                              |
+| ink       | #171916 | Body, headlines and print rules                        |
+| primary   | #343B32 | Hardware, primary controls and reversed labels         |
+| secondary | #D5D8CA | Mounts, totals and grouping                            |
+| signal    | #D6381E | Mark, large punctuation and small graphical indicators |
+| muted     | #52594E | Secondary copy on paper or sage                        |
+| focus     | #9B2916 | Interactive emphasis, errors and keyboard focus        |
+| rule      | #A4A89A | Decorative dividers                                    |
+| keyline   | #74796B | Control boundaries on paper                            |
+| field     | #F5F4EC | Input stock                                            |
 
-Keep small text in ink or muted on paper. Preserve readable text and a visible outline when adding artwork-based backgrounds. Use a label or shape alongside a color to convey state.
+Use the darker focus token for small red text. Pair color with shape, position or wording. The small static [grain tile](src/assets/grain.svg) sits on the page background, behind all content. Never put a noise layer or color filter over scans, covers or the WebGL canvas. The [canvas palette](src/components/player/stock.ts) mirrors the four print colors for generated inserts and disc labels when scans are missing.
 
-## Type
+## Typesetting and identity
 
-Newsreader and Geist are bundled locally through Fontsource. Use the system monospace stack for catalog identifiers.
+- The [masthead and colophon](src/components/archive-header.tsx) carry the folded vermilion V, tight Geist wordmark, current section and volume identifier. Keep navigation visible at phone widths. The small registration cross and barcode belong to the printed footer. The bars are decorative and do not encode a release barcode.
+- Set expressive titles in Newsreader. Use italic for a second voice, with a single vermilion full stop. Use Geist for the controls, instructions and reading text.
+- Roboto Condensed sets technical headings, sleeve copy and selectors. Use the system monospace stack for numbers, dates, status and identifiers. Preserve artist and release capitalization in the catalog and physical spine.
+- The public column is centered at a maximum of 100rem with fluid margins. Use thin rules and open space between sections. Only the physical objects cast substantial shadows.
 
-| Class              | Size                                                               | Role                                               |
-| ------------------ | ------------------------------------------------------------------ | -------------------------------------------------- |
-| display            | 21vw up to 8rem on phones, 10.7vw up to 10.75rem on larger screens | Short volume titles, optionally italicize one word |
-| title              | 2.5–5rem                                                           | Section headings and dialog titles                 |
-| text-base          | 1rem                                                               | Geist reading text                                 |
-| text-lg md:text-xl | 1.125–1.25rem                                                      | Short introductions                                |
-| label              | 0.75rem                                                            | Uppercase numbers, formats and metadata            |
+## Surfaces
 
-## Layout and spacing
+- The [opening spread](src/components/volume.tsx) pairs a two-line title with a tilted jewel case and a typeset obi. On phones the title becomes one line above the case and the actions follow it. [Platform 1999](src/assets/platform-1999.webp) is an original AI-generated photograph-style illustration for this volume. The case and inlay reuse one image source. The previous mountain asset is retained. Keep volume imagery separate from album artwork.
+- The [collection](src/app/collection/collection.tsx) uses a pressed selector over a charcoal-olive cabinet, indexed cover grid or ruled list. A skeleton uses the same case dimensions as a loaded spine. Keep the film of light subtle and the release scan unaltered.
+- The [statistics spread](src/app/collection/statistics/page.tsx) leads with a fan of covers and a sage totals strip. Use ruled rows for linked breakdowns and vermilion for yearly additions.
+- The [viewer](src/components/player/viewer.tsx) uses a lightly tinted work surface, corner marks, a vertical zoom bank and transport controls. On phones the zoom bank moves below the object. Catalog metadata and tracklists sit under the physical model. Preserve the shelf lift, canvas alignment and the first prepared frame.
+- The owner’s catalog uses a recent-copies strip, compact publication tabs and labeled fields. The editor keeps the copy visible alongside form sections on larger screens and keeps save controls within reach on phones. Leave cropping guides and photo processing independent of the page texture.
 
-Use `mx-auto max-w-page px-margin` for a centered page up to 100rem. The margin grows from 1.25rem to 6rem. Inside `archive-grid`, span four columns on phones and twelve from 48rem. Gutters grow from 1rem to 2rem. A two-part spread uses `col-span-full md:col-span-6` per side.
+## Interaction and checks
 
-Use Tailwind's 4px spacing increments. Start with 8px between an icon and text, 16px between related items, 24px around controls, and 48–80px between sections.
+Use rectangular controls, a 44px primary target and a visible focus outline. Keep circles for physical discs, registration and direct manipulation. Dialogs have a visible close action, Escape dismissal and focus return. Respect reduced motion for the cover, shelf, arrival and viewer. Keep the shelf usable before scans have finished loading.
 
-## Interaction
-
-- [Button](src/components/ui/button.tsx) uses primary for the main action, text for secondary actions and light on dark surfaces. Keep a 44px minimum height and use descriptive text.
-- [Dialog](src/components/ui/dialog.tsx) wraps a native modal. Supply a label and ref, call `showModal()` from a button with `aria-haspopup="dialog"`, and keep a visible close action. Test Escape and focus restoration for each trigger.
-- Keep the 3px focus outline clear of clipped edges. Use paper on dark backdrops.
-- The [volume cover](src/components/volume.tsx) and Open case button share a dialog. Below 40rem, show the disc alone to keep it legible. Skip the tilt and hinge animation when reduced motion is requested.
-
-## Artwork
-
-The generated mountain sleeve in `src/assets/volume-01.png` identifies the archive's music volume. Keep it separate from individual release covers. The homepage uses a CSS illustration. The [album viewer](src/components/player/viewer.tsx) uses Three.js with each copy's photos and a paper background tinted by the front cover. A missing scan gets a VaultMM insert or label. Keep the reflective underside consistent across discs.
+Check the homepage, open case, collection views, search, statistics, album reader, editor and empty states at narrow phone, tablet and desktop widths. Verify keyboard navigation, long titles, missing art and draft privacy. Run the [project checks](README.md#verification) with a separate test catalog.

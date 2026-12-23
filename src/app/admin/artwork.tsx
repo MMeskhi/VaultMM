@@ -330,7 +330,7 @@ export function Archive({
                   {item.types.join(", ") || "Other"}
                   {used.has(item.id) && (
                     <span
-                      className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-ink text-paper"
+                      className="absolute top-1 right-1 grid size-6 place-items-center bg-ink text-paper"
                       title={used.get(item.id)?.join(", ")}
                     >
                       ✓

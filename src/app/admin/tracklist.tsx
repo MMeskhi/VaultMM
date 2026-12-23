@@ -4,7 +4,7 @@ import { type KeyboardEvent, memo, useRef, useState } from "react";
 import { type Disc, parseTracks } from "@/catalog/album";
 
 const empty = { title: "", duration: "" };
-const input = "min-w-0 w-full border border-rule bg-white/50 p-2.5 text-base";
+const input = "min-w-0 w-full border border-rule bg-field p-2.5 text-base";
 const row =
   "grid grid-cols-[2rem_minmax(0,1fr)_5rem_2.75rem] items-center gap-1 sm:gap-3";
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { stock } from "./stock";
 import { acrylic, studio } from "./studio";
 
 export function printedLabel(
@@ -13,11 +14,11 @@ export function printedLabel(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   ctx.scale(canvas.width / 120, canvas.height / 120);
-  ctx.fillStyle = "#f7f5ee";
+  ctx.fillStyle = stock.paper;
   ctx.fillRect(0, 0, 120, 120);
-  ctx.fillStyle = "#f34b23";
+  ctx.fillStyle = stock.signal;
   ctx.fillRect(0, 34, 120, 52);
-  ctx.strokeStyle = ctx.fillStyle = "#1b1b19";
+  ctx.strokeStyle = ctx.fillStyle = stock.ink;
   for (let r = 16; r <= 26; r += 2) {
     ctx.beginPath();
     ctx.arc(60, 60, r, 0, 2 * Math.PI);

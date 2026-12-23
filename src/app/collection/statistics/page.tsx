@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { isOwner } from "@/app/admin/access";
 import type { Group } from "@/catalog/groups";
+import { ArchiveHeader, Colophon } from "@/components/archive-header";
 import { collectionStatistics } from "@/db/catalog";
 import styles from "./statistics.module.css";
 
@@ -201,18 +202,12 @@ export default async function Statistics() {
   await connection();
   const [stats, owner] = await Promise.all([collectionStatistics(), isOwner()]);
   return (
-    <main className="mx-auto max-w-page px-margin pt-3 pb-16">
-      <Link
-        href="/collection"
-        className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
-      >
-        <span aria-hidden="true">←</span> Collection
-      </Link>
+    <main className="mx-auto max-w-page px-margin">
+      <ArchiveHeader page="statistics" />
       <header className={styles.masthead}>
         <div>
-          <p className="label flex items-center gap-3 mb-5">
-            <span className="h-0.5 w-8 bg-signal" />
-            Vol. 01 / Collection
+          <p className="folio mb-6">
+            <b>Vol. 01</b> Collection report
           </p>
           <h1>
             Statistics<span className="text-signal">.</span>
@@ -251,6 +246,9 @@ export default async function Statistics() {
           Statistics will appear when the first album is published.
         </p>
       )}
+      <div className="mt-14">
+        <Colophon index="VMM-CD-001" />
+      </div>
     </main>
   );
 }

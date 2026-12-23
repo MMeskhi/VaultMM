@@ -23,7 +23,7 @@ export function Cover({
   ) : (
     <span
       aria-hidden="true"
-      className={`${size} grid shrink-0 place-items-center bg-[#e9e6dc] text-muted`}
+      className={`${size} grid shrink-0 place-items-center bg-secondary text-muted`}
     >
       <svg
         aria-hidden="true"
@@ -63,7 +63,7 @@ export const Recent = memo(function Recent({
   return (
     <section
       aria-label="Recent albums"
-      className="mb-7 flex snap-x gap-5 overflow-x-auto py-2 sm:gap-8"
+      className="mb-7 flex snap-x gap-4 overflow-x-auto bg-secondary/55 border-y border-rule px-4 py-4 sm:gap-6"
     >
       {cards.map((a) => (
         <a
@@ -115,14 +115,14 @@ export function Tools({
   const counts = [items.length, items.length - published, published];
   return (
     <>
-      <div className="flex items-center justify-between border-y border-rule">
-        <div className="flex gap-4 sm:gap-8">
+      <div className="flex items-center justify-between border-t-2 border-primary border-b border-b-rule">
+        <div className="flex gap-2 sm:gap-8">
           {statuses.map((s, i) => (
             <button
               key={s}
               type="button"
               aria-pressed={options.status === s}
-              className="border-b-2 border-transparent py-4 text-sm text-muted aria-pressed:border-focus aria-pressed:text-ink sm:text-base"
+              className="border-b-2 border-transparent py-4 font-technical text-sm uppercase sm:tracking-wide text-muted aria-pressed:border-focus aria-pressed:text-ink sm:text-base"
               onClick={() => change({ ...options, status: s })}
             >
               {s} <span className="font-mono text-xs">{counts[i]}</span>
@@ -139,7 +139,7 @@ export function Tools({
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2 pt-5 sm:flex sm:gap-3">
-        <label className="col-span-2 flex min-h-12 min-w-0 items-center gap-3 rounded-full border border-rule px-4 focus-within:border-focus sm:flex-1">
+        <label className="col-span-2 flex min-h-12 min-w-0 items-center gap-3 border border-keyline px-4 bg-field focus-within:outline-2 focus-within:outline-focus sm:flex-1">
           <svg
             aria-hidden="true"
             width="20"
@@ -166,7 +166,7 @@ export function Tools({
             key={field}
             aria-label={field === "filter" ? "Filter albums" : "Sort albums"}
             value={options[field]}
-            className="min-h-11 min-w-0 rounded-full border border-rule bg-paper px-3 text-sm"
+            className="min-h-11 min-w-0 border border-keyline bg-field px-3 text-sm"
             onChange={(e) => change({ ...options, [field]: e.target.value })}
           >
             {Object.entries(field === "filter" ? filters : sorts).map(

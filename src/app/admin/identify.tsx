@@ -157,7 +157,7 @@ function Edition({
           </span>
         )}
         <span className="flex items-start gap-3">
-          <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-rule bg-black/5 text-xs text-muted">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-rule bg-ink/5 text-xs text-muted">
             {info?.cover && !failedCover ? (
               <Image
                 unoptimized
@@ -198,7 +198,7 @@ function Edition({
                   </span>
                 )}
                 {info.complete && pack && (
-                  <span className="ml-2 text-xs font-medium text-emerald-800">
+                  <span className="ml-2 text-xs font-medium text-primary">
                     All views listed
                   </span>
                 )}
@@ -206,7 +206,7 @@ function Edition({
                   {info.groups.map(({ label, total, count: n }) => (
                     <span
                       key={label}
-                      className={`rounded px-2 py-1 ${n === total ? "bg-emerald-900/10 text-emerald-900" : "bg-black/5 text-muted"}`}
+                      className={`rounded px-2 py-1 ${n === total ? "bg-secondary text-primary" : "bg-ink/5 text-muted"}`}
                     >
                       {n === total ? "✓" : "–"} {label}
                       {total > 1 && pack ? ` ${n}/${total}` : ""}
@@ -436,6 +436,9 @@ export function Identify({
     <div className={styles.identify}>
       {!search && (
         <>
+          <p className="folio mb-6">
+            <b>CD</b> Identification
+          </p>
           <h1 className="title mb-3">
             {another ? "Next" : "Add an"} <em>album</em>
             {another ? "?" : ""}
@@ -443,7 +446,7 @@ export function Identify({
           <p className="mb-6 text-muted">
             Start with the back of the CD or search by name.
           </p>
-          <div className="mb-6 flex gap-6 border-b border-rule">
+          <div className="mb-4 flex gap-0 border border-keyline p-0.5">
             <button
               className={styles.tab}
               type="button"
@@ -458,7 +461,7 @@ export function Identify({
               aria-pressed={mode === "text"}
               onClick={() => changeMode("text")}
             >
-              Search without a barcode
+              Search by name
             </button>
           </div>
           {mode === "scan" ? (

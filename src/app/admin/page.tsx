@@ -41,14 +41,26 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   ]);
   return (
     <main className="mx-auto max-w-[76rem] px-5 pb-20 sm:px-10">
-      <header className="flex flex-wrap gap-4 items-center justify-between border-b border-rule py-6">
-        <Link href="/admin" className="text-xl font-semibold tracking-tight">
-          VaultMM / Admin
+      <header className="flex flex-wrap gap-x-5 gap-y-0 items-center justify-between border-b border-ink py-2 sm:py-4">
+        <Link
+          href="/admin"
+          className="wordmark flex items-center gap-2 min-h-11 max-sm:w-full"
+        >
+          <span className="mark" aria-hidden="true" /> VaultMM{" "}
+          <span className="label ml-2 border-l border-keyline pl-3 text-muted">
+            Admin
+          </span>
         </Link>
-        <Link href="/collection" className="ml-auto text-sm underline">
+        <Link
+          href="/collection"
+          className="sm:ml-auto inline-flex min-h-11 items-center text-sm font-medium hover:text-focus"
+        >
           View collection ↗
         </Link>
-        <Link href="/admin/backup" className="text-sm underline">
+        <Link
+          href="/admin/backup"
+          className="inline-flex min-h-11 items-center text-sm font-medium hover:text-focus"
+        >
           Backups
         </Link>
         {hosted && (
@@ -59,7 +71,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
               redirect("/admin/login");
             }}
           >
-            <button type="submit" className="text-sm underline">
+            <button type="submit" className="min-h-11 text-sm underline">
               Sign out
             </button>
           </form>
