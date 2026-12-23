@@ -27,6 +27,14 @@
 .heading span {
   white-space: nowrap;
 }
+.pendingTools {
+  width: min(20rem, 100%);
+  height: 44px;
+  background:
+    linear-gradient(var(--color-rule) 0 0) left center / 46% 9px no-repeat,
+    linear-gradient(var(--color-rule) 0 0) right center / 24% 9px no-repeat;
+  opacity: 0.48;
+}
 .views {
   gap: clamp(1rem, 2.5vw, 3rem);
 }
@@ -209,7 +217,7 @@
   display: block;
   position: relative;
   flex: none;
-  height: max(2.125rem, calc(var(--thickness) * 0.72cqw));
+  height: max(2.125rem, calc(var(--thickness, 13) * 0.72cqw));
   -webkit-tap-highlight-color: transparent;
   color: inherit;
   outline-color: var(--color-paper);
@@ -249,6 +257,54 @@
   width: 100%;
   height: min(100%, 7.5cqw);
   transform-origin: left center;
+}
+/* The placeholder shares the real case's rim, thickness and reflections. */
+.binding:not([data-painted]) .print {
+  background: #3c3d3e;
+}
+.binding:not([data-painted]) .print::before {
+  content: "";
+  position: absolute;
+  inset: 39% 4%;
+  background: linear-gradient(
+    90deg,
+    #dedbd136 var(--credit, 20%),
+    transparent var(--credit, 20%) calc(var(--credit, 20%) + 3%),
+    #dedbd124 calc(var(--credit, 20%) + 3%) var(--end, 56%),
+    transparent var(--end, 56%) 91%,
+    #dedbd124 91%
+  );
+}
+.slot:nth-child(3n + 1) .print {
+  --credit: 14%;
+  --end: 43%;
+}
+.slot:nth-child(3n + 2) .print {
+  --credit: 23%;
+  --end: 65%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .binding[data-loading]:not([data-painted]) .print::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 28%,
+      #fff2,
+      transparent 72%
+    );
+    animation: sleeveLight 1.65s ease-in-out infinite;
+  }
+}
+@keyframes sleeveLight {
+  from {
+    transform: translateX(-100%);
+  }
+  85%,
+  to {
+    transform: translateX(100%);
+  }
 }
 @keyframes readSpine {
   0% {

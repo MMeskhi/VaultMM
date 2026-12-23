@@ -35,6 +35,15 @@ function paint(
   );
   if (artwork) binding.style.setProperty("--art", `url("${artwork}")`);
   else binding.style.removeProperty("--art");
+  binding.setAttribute("data-painted", "");
+  binding.removeAttribute("data-loading");
+}
+
+// An early click still needs a printed edge for the lift animation.
+export function liftPrint(binding: HTMLElement, album: PublicAlbum) {
+  const canvas = binding.querySelector("canvas");
+  if (canvas && !canvas.width) paint(binding, canvas, album, neutral);
+  return canvas;
 }
 
 async function render(
@@ -46,16 +55,30 @@ async function render(
   const front = spineThumbnail(album.cover);
   const back = spineThumbnail(album.back);
   const cached = cachedSpine(front || back);
-  // Keep names readable while new artwork loads.
-  paint(binding, canvas, album, cached ?? neutral);
   const fonts = loadSpineFonts();
-  if (!fonts && (cached || (!front && !back))) return;
-  const [, print] = await Promise.all([
-    fonts,
-    spineArtwork(front, back, signal),
-  ]);
-  if (!signal.aborted && (fonts || print))
-    paint(binding, canvas, album, print ?? neutral);
+  if (cached || (!front && !back)) {
+    paint(binding, canvas, album, cached ?? neutral);
+    if (!fonts) return;
+    await fonts;
+    if (!signal.aborted) paint(binding, canvas, album, cached ?? neutral);
+    return;
+  }
+
+  binding.setAttribute("data-loading", "");
+  // Keep slow connections usable. A late scan can still replace the neutral print.
+  const fallback = window.setTimeout(() => {
+    if (!signal.aborted && !canvas.width)
+      paint(binding, canvas, album, neutral);
+  }, 1400);
+  try {
+    const [, print] = await Promise.all([
+      fonts,
+      spineArtwork(front, back, signal),
+    ]);
+    if (!signal.aborted) paint(binding, canvas, album, print ?? neutral);
+  } finally {
+    clearTimeout(fallback);
+  }
 }
 
 export function useShelfPrints(
@@ -79,6 +102,8 @@ export function useShelfPrints(
           requests.get(target)?.abort();
           if (!isIntersecting) {
             requests.delete(target);
+            target.removeAttribute("data-loading");
+            target.removeAttribute("data-painted");
             // Free the backing store without retaining decoded images.
             if (canvas.width) canvas.width = 0;
             continue;

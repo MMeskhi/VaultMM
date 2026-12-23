@@ -20,7 +20,7 @@ import { closedHeight } from "@/components/player/render-budget";
 import { spineSize } from "@/components/player/spine";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
-import { useShelfPrints } from "./use-shelf-prints";
+import { liftPrint, useShelfPrints } from "./use-shelf-prints";
 
 function dimensions(album: PublicAlbum) {
   const [, depth] = spineSize(
@@ -143,7 +143,7 @@ function useShelfOpen(
       begin({
         album,
         jewel,
-        print: spine.querySelector("canvas"),
+        print: liftPrint(spine, album),
         style: {
           "--size": `${size}px`,
           "--height": `${height}px`,
