@@ -152,7 +152,8 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
 
   useEffect(() => {
     try {
-      setSettings(preferences(JSON.parse(localStorage.getItem(key) || "null")));
+      const saved = localStorage.getItem(key);
+      if (saved) setSettings(preferences(JSON.parse(saved)));
       select(sessionStorage.getItem(key) || "");
     } catch {
       setTemporary(true);

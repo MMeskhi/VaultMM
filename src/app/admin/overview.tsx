@@ -1,6 +1,7 @@
 import Image from "next/image";
-import { type AlbumInput, slots } from "@/catalog/album";
+import type { AlbumInput } from "@/catalog/album";
 import { trackCount } from "@/catalog/editor";
+import { slots } from "@/catalog/packaging";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";
 import { Button } from "@/components/ui/button";

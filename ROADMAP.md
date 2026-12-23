@@ -26,6 +26,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 ## 1. Foundation
 
 - [x] Next.js App Router, strict TypeScript, Tailwind CSS, pnpm and Biome.
+- [x] Separate packaging from form validation, defer photo and backup tools, share shelf visibility tracking and reuse public spine colors. Fetch the album manifest and dashboard in one query each.
 - [x] [Visual identity](DESIGN.md), responsive homepage and interactive CSS case preview.
 
 ## 2. Local catalog

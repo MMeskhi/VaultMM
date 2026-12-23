@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { albumInput, slots } from "@/catalog/album";
+import { albumInput } from "@/catalog/album";
 import { bookletPositions } from "@/catalog/booklet";
-import { database } from "@/db/catalog";
+import { slots } from "@/catalog/packaging";
+import { database } from "@/db/connection";
 import { albums, photos } from "@/db/schema";
 import { removePhoto } from "@/db/storage";
 import { hosted, isOwner, sameOrigin } from "../access";

@@ -3,9 +3,9 @@ import {
   type Disc,
   type Layout,
   packages,
-  slots,
 } from "@/catalog/album";
 import { blankDisc } from "@/catalog/editor";
+import { slots } from "@/catalog/packaging";
 import { Button } from "@/components/ui/button";
 import { Configurator } from "./configurator";
 import styles from "./editor.module.css";

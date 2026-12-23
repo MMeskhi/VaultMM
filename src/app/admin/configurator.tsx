@@ -1,4 +1,5 @@
-import { type AlbumInput, type Layout, layoutPlan } from "@/catalog/album";
+import type { AlbumInput, Layout } from "@/catalog/album";
+import { layoutPlan } from "@/catalog/packaging";
 import styles from "./editor.module.css";
 
 type Props = { album: AlbumInput; set: (layout?: Layout) => void };

@@ -17,16 +17,10 @@ import { shelfScrollLeft, stackCases } from "@/catalog/shelf";
 import { ShelfLift } from "@/components/player/arrival";
 import { textureUrl } from "@/components/player/artwork";
 import { closedHeight } from "@/components/player/render-budget";
-import {
-  coverPalette,
-  drawSpine,
-  loadSpineFonts,
-  spineImage,
-  spineSize,
-  spineThumbnail,
-} from "@/components/player/spine";
+import { spineSize } from "@/components/player/spine";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
+import { useShelfPrints } from "./use-shelf-prints";
 
 function dimensions(album: PublicAlbum) {
   const [, depth] = spineSize(
@@ -42,64 +36,11 @@ function dimensions(album: PublicAlbum) {
 }
 
 function Binding({ album }: { album: PublicAlbum }) {
-  const print = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = print.current;
-    const binding = canvas?.closest<HTMLElement>("[data-binding]");
-    if (!canvas || !binding) return;
-    let request: AbortController | undefined;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        request?.abort();
-        if (!entry.isIntersecting) {
-          // Release offscreen backing stores on large shelves.
-          canvas.width = 0;
-          return;
-        }
-        request = new AbortController();
-        const { signal } = request;
-        const paint = (image?: HTMLImageElement) => {
-          if (signal.aborted) return;
-          const { base, ink, fit } = drawSpine(
-            canvas,
-            { ...album, layout: album.layout ?? undefined },
-            album.count,
-            coverPalette(image),
-            true,
-          );
-          binding.style.setProperty("--print-base", base);
-          binding.style.setProperty("--print-ink", ink);
-          binding.toggleAttribute("data-dense", fit < 0.72);
-          binding.style.setProperty("--spread", String(1 / fit));
-          binding.style.setProperty(
-            "--read-time",
-            `${Math.max(3, (1 / fit - 1) * 8)}s`,
-          );
-          if (image) binding.style.setProperty("--art", `url("${image.src}")`);
-        };
-        paint();
-        void Promise.all([
-          loadSpineFonts(),
-          spineImage(
-            spineThumbnail(album.cover),
-            spineThumbnail(album.back),
-            signal,
-          ),
-        ]).then(([, image]) => paint(image));
-      },
-      { root: binding.closest("[data-spines]"), rootMargin: "120px" },
-    );
-    observer.observe(binding);
-    return () => {
-      request?.abort();
-      observer.disconnect();
-    };
-  }, [album]);
   return (
-    <span className={styles.binding} data-binding="">
+    <span className={styles.binding} data-binding={album.id}>
       <span className={styles.topFace} aria-hidden="true" />
       <span className={styles.print} aria-hidden="true">
-        <canvas ref={print} width={0} height={0} />
+        <canvas width={0} height={0} />
       </span>
     </span>
   );
@@ -347,6 +288,7 @@ export function Shelf({
   const path = `/music/${current.id}`;
   const count = albums.length;
   const row = useRef<HTMLDivElement>(null);
+  useShelfPrints(row, albums);
   const { open, lifting, predict, cancel } = useShelfOpen(row, remember);
   const [edges, setEdges] = useState({ left: false, right: false });
 

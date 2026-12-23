@@ -1,0 +1,5 @@
+# Match Biome's line endings on Windows and Unix checkouts.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.woff2 binary

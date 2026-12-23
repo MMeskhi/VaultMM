@@ -1,14 +1,22 @@
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { type AlbumInput, layoutPlan } from "@/catalog/album";
+import type { AlbumInput } from "@/catalog/album";
+import { layoutPlan } from "@/catalog/packaging";
 import { photoFrame } from "@/catalog/photo-frame";
 import { Reader, type ReaderHandle } from "@/components/player/reader";
 import { Button } from "@/components/ui/button";
 import type { Entry } from "@/db/catalog";
 import { captureQueue } from "./capture";
 import { PhotoGuide } from "./photo-guide";
-import { type FramedPhoto, PhotoStudio } from "./photo-studio";
-import { SplitBooklet } from "./split-booklet";
+import type { FramedPhoto } from "./photo-studio";
+
+const PhotoStudio = dynamic(() =>
+  import("./photo-studio").then((m) => m.PhotoStudio),
+);
+const SplitBooklet = dynamic(() =>
+  import("./split-booklet").then((m) => m.SplitBooklet),
+);
 
 export type Source = { release: string; image: string };
 // A single-surface removal protects the whole slot. Booklet pages are

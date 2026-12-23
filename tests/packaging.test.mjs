@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { Raycaster, Texture, Vector3 } from "three";
-import { packages, slots } from "../src/catalog/album.ts";
+import { packages } from "../src/catalog/album.ts";
+import { slots } from "../src/catalog/packaging.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
 import { spineSize } from "../src/components/player/spine.ts";
 

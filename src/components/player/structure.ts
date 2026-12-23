@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import type { AlbumInput, LayoutPlan } from "@/catalog/album";
+import type { AlbumInput } from "@/catalog/album";
+import type { LayoutPlan } from "@/catalog/packaging";
 
 export const actions = {
   "Jewel case": ["Open case", "Close case"],

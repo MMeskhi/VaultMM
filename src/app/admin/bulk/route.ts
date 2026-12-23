@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { albumInput } from "@/catalog/album";
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { editAlbums } from "@/db/delete-albums";
 import { isOwner, sameOrigin } from "../access";
 

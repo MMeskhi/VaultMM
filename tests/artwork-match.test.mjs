@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { slots } from "../src/catalog/album.ts";
 import {
   leftPanel,
   matchArtwork,
   rimZoom,
 } from "../src/catalog/artwork-match.ts";
+import { slots } from "../src/catalog/packaging.ts";
 
 const art = (id, types, comment = "") => ({
   id: String(id),

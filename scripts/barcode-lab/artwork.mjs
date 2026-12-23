@@ -1,4 +1,5 @@
-import { packages, slots } from "../../src/catalog/album.ts";
+import { packages } from "../../src/catalog/album.ts";
+import { slots } from "../../src/catalog/packaging.ts";
 import { cropDialog } from "./crop-dialog.mjs";
 
 export function suggestedRole(types, roles) {

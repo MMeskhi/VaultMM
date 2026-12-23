@@ -5,7 +5,6 @@ import {
   framingHint,
   qualityHints,
 } from "../src/app/admin/capture.ts";
-import { slots } from "../src/catalog/album.ts";
 import { artworkCoverage } from "../src/catalog/artwork-match.ts";
 import {
   closestEdition,
@@ -13,6 +12,7 @@ import {
   matchingImprint,
   sameAlbum,
 } from "../src/catalog/edition.ts";
+import { slots } from "../src/catalog/packaging.ts";
 
 const cd = {
   title: "This Is Happening",

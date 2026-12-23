@@ -7,7 +7,7 @@ import {
   drawSpine,
   loadSpineFonts,
   type SpineDetails,
-  spineImage,
+  spineArtwork,
   spineThumbnail,
 } from "./spine";
 
@@ -34,9 +34,10 @@ export function SpinePreview({ details, count, artwork, editor }: Props) {
     const controller = new AbortController();
     void Promise.all([
       loadSpineFonts(),
-      spineImage(front, back, controller.signal),
-    ]).then(([, image]) => {
-      if (!controller.signal.aborted) setColors(coverPalette(image));
+      spineArtwork(front, back, controller.signal),
+    ]).then(([, print]) => {
+      if (!controller.signal.aborted)
+        setColors(print?.colors ?? coverPalette());
     });
     return () => controller.abort();
   }, [front, back]);

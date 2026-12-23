@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { albums } from "@/db/schema";
 import { hosted, isOwner } from "../access";
 import { Restore } from "./restore";

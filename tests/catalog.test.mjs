@@ -3,7 +3,8 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { albumInput, parseTracks, slots } from "../src/catalog/album.ts";
+import { albumInput, parseTracks } from "../src/catalog/album.ts";
+import { slots } from "../src/catalog/packaging.ts";
 import { albums, photos } from "../src/db/schema.ts";
 
 test("parses track lines and keeps titles and duplicates in order", () => {

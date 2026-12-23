@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { layoutPlan } from "@/catalog/album";
+import { layoutPlan } from "@/catalog/packaging";
 import { type Photo, textureUrl } from "./artwork";
 import { makeBox } from "./box";
 import { makeCase } from "./case";
@@ -9,11 +9,12 @@ import { insert } from "./paper";
 import { makeSleeve } from "./sleeve";
 import { wrap } from "./slipcase";
 import {
+  cachedSpine,
   coverPalette,
   drawSpine,
   loadSpineFonts,
   type SpineDetails,
-  spineImage,
+  spineArtwork,
   spineSize,
   spineThumbnail,
 } from "./spine";
@@ -131,7 +132,13 @@ export function buildModel(
   signal.throwIfAborted();
   const maps = new Map<string, THREE.Texture>();
   const binding = document.createElement("canvas");
-  let printColors = coverPalette();
+  const cover = photos.get("Front");
+  const back = photos.get("Back");
+  const preview = cover?.preview || back?.preview;
+  const frontUrl = !preview ? spineThumbnail(cover?.id) : undefined;
+  const backUrl = !preview ? spineThumbnail(back?.id) : undefined;
+  const cached = cachedSpine(frontUrl || backUrl);
+  let printColors = cached?.colors ?? coverPalette();
   drawSpine(binding, copy, copy.discNames.length, printColors);
   const spine = texture(binding);
   maps.set("Spine", spine);
@@ -170,10 +177,8 @@ export function buildModel(
   // Decode only the surfaces in this model. Compilation can run in parallel.
   const jobs: Promise<void>[] = [];
   const pending = new Map<THREE.Texture, () => void>();
-  const cover = photos.get("Front");
-  const back = photos.get("Back");
-  function paintSpine(image?: HTMLImageElement | HTMLCanvasElement) {
-    if (image) printColors = coverPalette(image);
+  function paintSpine(colors = printColors) {
+    printColors = colors;
     drawSpine(binding, copy, copy.discNames.length, printColors);
     spine.needsUpdate = true;
     redraw(spine);
@@ -182,16 +187,12 @@ export function buildModel(
     if (!signal.aborted) paintSpine();
   });
   // Match the shelf's thumbnail palette without blocking the first frame.
-  let printed = false;
-  if ((cover || back) && !cover?.preview && !back?.preview) {
-    void spineImage(
-      spineThumbnail(cover?.id),
-      spineThumbnail(back?.id),
-      signal,
-    ).then((image) => {
-      if (image && !signal.aborted) {
+  let printed = Boolean(cached);
+  if (!printed && (frontUrl || backUrl)) {
+    void spineArtwork(frontUrl, backUrl, signal).then((print) => {
+      if (print && !signal.aborted) {
         printed = true;
-        paintSpine(image);
+        paintSpine(print.colors);
       }
     });
   }
@@ -221,7 +222,7 @@ export function buildModel(
       if (!scan) return print();
       if (photo.role === "Front" || (!front && photo.role === "Back")) {
         front = scan;
-        if (!printed) paintSpine(scan);
+        if (!printed) paintSpine(coverPalette(scan));
       }
       apply(scan);
     });

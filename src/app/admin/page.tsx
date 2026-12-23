@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { dashboardCopies, database, getAlbum, ownedCopies } from "@/db/catalog";
+import { dashboardCopies, getAlbum, ownedCopies } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { pendingCleanup } from "@/db/delete-albums";
 import { authClient, hosted, isOwner } from "./access";
 import { CatalogList } from "./catalog-list";
@@ -18,21 +19,26 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
     notFound();
   }
   const { edit } = await searchParams;
-  const current =
-    typeof edit === "string" && edit !== "new"
-      ? await getAlbum(edit, true)
-      : undefined;
-  if (edit && edit !== "new" && !current) notFound();
-  if (edit)
+  if (edit) {
+    if (typeof edit !== "string") notFound();
+    const [current, copies] = await Promise.all([
+      edit === "new" ? undefined : getAlbum(edit, true),
+      ownedCopies(),
+    ]);
+    if (edit !== "new" && !current) notFound();
     return (
       <Editor
         key={current?.id ?? "new"}
         entry={current}
         hosted={hosted}
-        copies={await ownedCopies()}
+        copies={copies}
       />
     );
-  const items = await dashboardCopies();
+  }
+  const [items, pending] = await Promise.all([
+    dashboardCopies(),
+    hosted ? database().then(pendingCleanup) : 0,
+  ]);
   return (
     <main className="mx-auto max-w-[76rem] px-5 pb-20 sm:px-10">
       <header className="flex flex-wrap gap-4 items-center justify-between border-b border-rule py-6">
@@ -59,11 +65,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
           </form>
         )}
       </header>
-      <CatalogList
-        items={items}
-        hosted={hosted}
-        pending={hosted ? await pendingCleanup(await database()) : 0}
-      />
+      <CatalogList items={items} hosted={hosted} pending={pending} />
     </main>
   );
 }

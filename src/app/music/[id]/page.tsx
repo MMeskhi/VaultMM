@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { layoutPlan } from "@/catalog/album";
+import { layoutPlan } from "@/catalog/packaging";
 import { ArtworkGrid } from "@/components/player/reader";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";

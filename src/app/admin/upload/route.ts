@@ -1,4 +1,4 @@
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { photos } from "@/db/schema";
 import { putPhoto, removePhoto, StorageError } from "@/db/storage";
 import { hosted, isOwner, sameOrigin } from "../access";

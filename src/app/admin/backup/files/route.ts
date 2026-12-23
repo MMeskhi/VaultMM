@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { catalog, csv } from "@/catalog/backup";
 import { archive, digest, restore, snapshot } from "@/db/backup";
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { cleanDeletedPhotos } from "@/db/delete-albums";
 import { albums, photos } from "@/db/schema";
 import { putPhoto, readPhoto, removePhoto } from "@/db/storage";

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type AlbumInput, layoutPlan, slots } from "@/catalog/album";
+import type { AlbumInput } from "@/catalog/album";
 import {
   type Art,
   leftPanel,
@@ -8,6 +8,7 @@ import {
   rimZoom,
   type Sample,
 } from "@/catalog/artwork-match";
+import { layoutPlan, slots } from "@/catalog/packaging";
 import { photoFrame } from "@/catalog/photo-frame";
 import { cropPhoto, fitZoom } from "./crop";
 import { artworkKey, type Source, type Staged, type usePhotos } from "./photos";

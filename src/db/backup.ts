@@ -2,10 +2,9 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { strToU8, Zip, ZipPassThrough } from "fflate";
 import { type Catalog, catalog, csv } from "../catalog/backup";
-import type { database } from "./catalog";
+import type { Database as DB } from "./connection";
 import { albums, photos } from "./schema";
 
-type DB = Awaited<ReturnType<typeof database>>;
 export async function snapshot(db: DB) {
   return db.transaction(
     async (tx) => {

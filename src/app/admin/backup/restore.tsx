@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { inspect } from "@/catalog/check-backup";
+import type { inspect } from "@/catalog/check-backup";
 import { Button } from "@/components/ui/button";
 import type { Staged } from "@/db/backup";
 
@@ -24,6 +24,7 @@ export function Restore({ empty }: { empty: boolean }) {
     setBusy(true);
     setMessage("Checking ZIP…");
     try {
+      const { inspect } = await import("@/catalog/check-backup");
       const result = await inspect(file, setMessage);
       setBackup(result);
       setMessage("Backup verified. All file checksums match.");

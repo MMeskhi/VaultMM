@@ -1,16 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import {
-  type AlbumInput,
-  albumInput,
-  layoutPlan,
-  slots,
-} from "@/catalog/album";
+import { type AlbumInput, albumInput } from "@/catalog/album";
 import { initialAlbum, type Release } from "@/catalog/editor";
+import { layoutPlan, slots } from "@/catalog/packaging";
 import type { Copy } from "@/components/player/model";
 import { spineDetails } from "@/components/player/spine";
-import { Viewer } from "@/components/player/viewer";
 import { Button } from "@/components/ui/button";
 import type { Entry, OwnedCopy } from "@/db/catalog";
 import { Archive, BackLookup } from "./artwork";
@@ -23,6 +19,17 @@ import { artworkKey, Photos, usePhotos } from "./photos";
 import { useRecovery, useSession } from "./recovery";
 import { type Section, Sections } from "./sections";
 import { uploadPhoto } from "./upload-photo";
+
+const Viewer = dynamic(
+  () => import("@/components/player/viewer").then((m) => m.Viewer),
+  {
+    loading: () => (
+      <p className="bg-paper p-6" role="status">
+        Preparing preview...
+      </p>
+    ),
+  },
+);
 
 type Screen = Section | "Overview" | "Identify" | "Artwork" | "Visibility";
 type Action = "save" | "next" | "publish" | "unpublish";
@@ -73,13 +80,18 @@ export function Editor({ entry, hosted, copies }: Props) {
     if (queued && !auto.loading) resumeSave(queued);
   }, [queued, auto.loading]);
   const updated = entry?.updated.toISOString();
+  const initialJSON = useMemo(() => JSON.stringify(initial), [initial]);
+  const changed = useMemo(
+    () => initial !== album && initialJSON !== JSON.stringify(album),
+    [initial, initialJSON, album],
+  );
   const dirty = Boolean(
     swapped ||
       pageOrder.length ||
       pictures.length ||
       removed.length ||
       scanFile ||
-      JSON.stringify(initial) !== JSON.stringify(album),
+      changed,
   );
   const snapshot = useMemo(
     () => ({
@@ -109,9 +121,11 @@ export function Editor({ entry, hosted, copies }: Props) {
     dirty,
   );
   const session = useSession();
-  const recent = session.ids.flatMap((id) =>
-    copies.filter((c) => c.id === id && !c.published),
+  const drafts = useMemo(
+    () => new Map(copies.filter((c) => !c.published).map((c) => [c.id, c])),
+    [copies],
   );
+  const recent = session.ids.flatMap((id) => drafts.get(id) ?? []);
   const others = useMemo(
     () => copies.filter((c) => c.id !== entry?.id),
     [copies, entry],

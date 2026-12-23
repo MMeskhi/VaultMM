@@ -56,12 +56,37 @@ function normalize(s: string) {
     .replace(/\p{M}/gu, "")
     .replace(/[\s-]+/g, "");
 }
+// Server snapshots are immutable. Normalize each row only when first searched.
+const index = new WeakMap<DashboardCopy, string>();
+function searchText(a: DashboardCopy) {
+  const cached = index.get(a);
+  if (cached !== undefined) return cached;
+  const text = normalize(
+    [
+      a.artist,
+      a.title,
+      a.country,
+      a.catalogNumber,
+      a.barcode,
+      a.label,
+      a.genres,
+      a.year,
+      a.editionYear,
+      a.packaging,
+    ].join("|"),
+  );
+  index.set(a, text);
+  return text;
+}
+
+const titles = new Intl.Collator("en", { numeric: true });
+
 export function results(
   items: DashboardCopy[],
   matches: Map<string, string>,
   { query, status, filter, sort }: Options,
 ) {
-  const terms = query.trim().split(/\s+/).map(normalize);
+  const terms = query.trim().split(/\s+/).filter(Boolean).map(normalize);
   const rows = items.filter((a) => {
     if (status !== "All" && a.published !== (status === "Published"))
       return false;
@@ -70,28 +95,13 @@ export function results(
     if (filter === "cover" && a.cover) return false;
     if (filter === "details" && a.year && a.label && a.genres) return false;
     if (filter === "duplicates" && !matches.has(a.id)) return false;
-    if (!query.trim()) return true;
-    const text = normalize(
-      [
-        a.artist,
-        a.title,
-        a.country,
-        a.catalogNumber,
-        a.barcode,
-        a.label,
-        a.genres,
-        a.year,
-        a.editionYear,
-        a.packaging,
-      ].join("|"),
-    );
+    if (!terms.length) return true;
+    const text = searchText(a);
     return terms.every((t) => text.includes(t));
   });
   switch (sort) {
     case "title":
-      return rows.sort((a, b) =>
-        a.title.localeCompare(b.title, "en", { numeric: true }),
-      );
+      return rows.sort((a, b) => titles.compare(a.title, b.title));
     case "year":
       return rows.sort((a, b) => Number(b.year) - Number(a.year));
     case "edited":

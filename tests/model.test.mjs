@@ -3,7 +3,8 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { Group, Raycaster, Scene, Vector3 } from "three";
-import { albumInput, layoutPlan, slots } from "../src/catalog/album.ts";
+import { albumInput } from "../src/catalog/album.ts";
+import { layoutPlan, slots } from "../src/catalog/packaging.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
 import { lightStudio } from "../src/components/player/studio.ts";
 

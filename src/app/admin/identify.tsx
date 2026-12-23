@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type AlbumInput, packages, slots } from "@/catalog/album";
+import { type AlbumInput, packages } from "@/catalog/album";
 import { type Art, artworkCoverage } from "@/catalog/artwork-match";
 import { canonicalBarcode } from "@/catalog/barcode.mjs";
 import { commonRelease } from "@/catalog/compare-releases.mjs";
@@ -16,6 +16,7 @@ import {
   type Release,
   suggestion,
 } from "@/catalog/editor";
+import { slots } from "@/catalog/packaging";
 import { Button } from "@/components/ui/button";
 import type { OwnedCopy } from "@/db/catalog";
 import { Duplicates } from "./duplicates";

@@ -7,7 +7,6 @@ export type SpineDetails = Pick<
   label?: string;
   catalogNumber?: string;
   releaseYear?: string;
-  format?: string;
 };
 
 export function spineDetails(
@@ -21,7 +20,6 @@ export function spineDetails(
     | "catalogNumber"
     | "editionYear"
     | "year"
-    | "discs"
   >,
 ): SpineDetails {
   return {
@@ -32,7 +30,6 @@ export function spineDetails(
     label: album.label.trim(),
     catalogNumber: album.catalogNumber.trim(),
     releaseYear: album.editionYear || album.year,
-    format: album.discs.every((d) => d.format === "CD-R") ? "CD-R" : "CD",
   };
 }
 
@@ -121,7 +118,7 @@ export function palette(data: ArrayLike<number>, width: number) {
       accent = color;
     }
   }
-  return { base, ink, accent, stamp: legible(accent) };
+  return { base, ink, accent };
 }
 
 export function coverPalette(image?: HTMLCanvasElement | HTMLImageElement) {
@@ -142,25 +139,40 @@ function css(color: RGB) {
 }
 
 // Canvas text does not reflow when a webfont finishes downloading.
-let fonts: Promise<unknown> | undefined;
+let fonts: Promise<void> | undefined;
+let fontsReady = false;
 export function loadSpineFonts() {
-  if (!document.fonts) return;
+  if (fontsReady || !document.fonts) return;
   fonts ??= Promise.allSettled([
     document.fonts.load('600 80px "Roboto Condensed"'),
     document.fonts.load('600 80px "Geist Variable"'),
     document.fonts.load('600 80px "Newsreader Variable"'),
     document.fonts.load('italic 460 80px "Newsreader Variable"'),
-  ]);
+  ]).then(() => {
+    fontsReady = true;
+  });
   return fonts;
 }
 
-// Sample the same lightweight print source on the shelf, in the enlarged
-// preview and on the model. A different resize can change the dominant color.
-export async function spineImage(
+// Public photo IDs change on replacement. Keep only the sampled colors,
+// never decoded pixels, private previews, blob URLs or failed requests.
+export type SpinePrint = {
+  colors: ReturnType<typeof coverPalette>;
+  artwork?: string;
+};
+const thumbnails = new Map<string, SpinePrint>();
+export function cachedSpine(url?: string) {
+  return url ? thumbnails.get(url) : undefined;
+}
+
+export async function spineArtwork(
   front: string | undefined,
   back: string | undefined,
   signal: AbortSignal,
 ) {
+  if (signal.aborted || (!front && !back)) return;
+  const cached = cachedSpine(front || back);
+  if (cached) return cached;
   const image = new Image();
   const cancel = () => image.removeAttribute("src");
   signal.addEventListener("abort", cancel, { once: true });
@@ -170,7 +182,16 @@ export async function spineImage(
       image.src = url;
       try {
         await image.decode();
-        if (!signal.aborted) return image;
+        if (signal.aborted) return;
+        const print = { colors: coverPalette(image), artwork: url };
+        if (url.startsWith("/artwork/") && url.endsWith("?thumb")) {
+          if (thumbnails.size >= 256) {
+            const oldest = thumbnails.keys().next().value;
+            if (oldest) thumbnails.delete(oldest);
+          }
+          thumbnails.set(url, print);
+        }
+        return print;
       } catch {
         // Try the other side if the first scan is missing.
       }

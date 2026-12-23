@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { cleanDeletedPhotos, deleteAlbums } from "@/db/delete-albums";
 import { removePhoto } from "@/db/storage";
 import { hosted, isOwner, sameOrigin } from "../access";

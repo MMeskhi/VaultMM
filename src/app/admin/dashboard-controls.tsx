@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { memo, useMemo } from "react";
 import type { DashboardCopy } from "@/db/catalog";
 import { defaults, filters, type Options, sorts, statuses } from "./dashboard";
 
@@ -42,7 +43,11 @@ export function Cover({
   );
 }
 
-export function Recent({ items }: { items: DashboardCopy[] }) {
+export const Recent = memo(function Recent({
+  items,
+}: {
+  items: DashboardCopy[];
+}) {
   const recent = [...items].sort(
     (a, b) => b.updated.getTime() - a.updated.getTime(),
   );
@@ -86,7 +91,7 @@ export function Recent({ items }: { items: DashboardCopy[] }) {
       ))}
     </section>
   );
-}
+});
 
 export function Tools({
   items,
@@ -103,7 +108,10 @@ export function Tools({
   select: () => void;
   disabled: boolean;
 }) {
-  const published = items.filter((a) => a.published).length;
+  const published = useMemo(
+    () => items.filter((a) => a.published).length,
+    [items],
+  );
   const counts = [items.length, items.length - published, published];
   return (
     <>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { packages, slots } from "../src/catalog/album.ts";
+import { packages } from "../src/catalog/album.ts";
+import { slots } from "../src/catalog/packaging.ts";
 import { photoFrame } from "../src/catalog/photo-frame.ts";
 
 test("every photo slot has a guide and a positive crop size", () => {

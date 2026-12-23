@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { memo, useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { DashboardCopy } from "@/db/catalog";
 import { BulkEdit } from "./bulk-edit";
@@ -11,7 +11,7 @@ import { editionLine } from "./duplicates";
 import { forgetCopies } from "./recovery";
 import { RecoveryLinks } from "./recovery-links";
 
-function Copy({
+const Copy = memo(function Copy({
   album,
   selecting,
   reason,
@@ -88,7 +88,7 @@ function Copy({
       </span>
     </>
   );
-}
+});
 
 async function post(body: object) {
   const response = await fetch("/admin/delete", {
@@ -122,6 +122,10 @@ export function CatalogList({
   const visible = useMemo(
     () => results(items, matches, options),
     [items, matches, options],
+  );
+  const selectedIds = useMemo(
+    () => new Set(selection?.map((copy) => copy.id)),
+    [selection],
   );
   const count = selection?.length ?? 0;
   const description = count === 1 ? "1 album" : `${count} albums`;
@@ -287,7 +291,7 @@ export function CatalogList({
         </p>
       )}
       {visible.map((album) => {
-        const checked = selection?.some((copy) => copy.id === album.id);
+        const checked = selectedIds.has(album.id);
         return selection ? (
           <label
             key={album.id}

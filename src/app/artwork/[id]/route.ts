@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import sharp from "sharp";
 import { z } from "zod";
 import { isOwner } from "@/app/admin/access";
-import { database } from "@/db/catalog";
+import { database } from "@/db/connection";
 import { albums, photos } from "@/db/schema";
 import { readPhoto } from "@/db/storage";
 

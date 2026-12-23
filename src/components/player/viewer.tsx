@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { layoutPlan } from "@/catalog/album";
 import { bookletPages } from "@/catalog/booklet";
+import { layoutPlan } from "@/catalog/packaging";
 import { Button } from "@/components/ui/button";
 import { ViewerReady } from "./arrival";
 import { textureUrl } from "./artwork";

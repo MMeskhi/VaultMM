@@ -1,4 +1,5 @@
-import type { AlbumInput, LayoutPlan } from "./album";
+import type { AlbumInput } from "./album";
+import type { LayoutPlan } from "./packaging";
 
 type Packaging = AlbumInput["packaging"];
 

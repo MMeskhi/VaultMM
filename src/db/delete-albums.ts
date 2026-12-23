@@ -1,8 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import type { database } from "./catalog";
+import type { Database } from "./connection";
 import { albums, photos } from "./schema";
-
-type Database = Awaited<ReturnType<typeof database>>;
 
 type Copies = { id: string; updated: string }[];
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

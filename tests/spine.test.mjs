@@ -1,13 +1,55 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { packages, slots } from "../src/catalog/album.ts";
+import { packages } from "../src/catalog/album.ts";
+import { slots } from "../src/catalog/packaging.ts";
 import {
+  cachedSpine,
   contrast,
   drawSpine,
   palette,
+  spineArtwork,
   spineDetails,
   spineSize,
 } from "../src/components/player/spine.ts";
+
+test("spine colors reuse public thumbnails without retaining previews or failed scans", async (t) => {
+  const decodes = [];
+  globalThis.Image = class {
+    async decode() {
+      decodes.push(this.src);
+      if (this.src.includes("missing")) throw Error("No scan");
+    }
+  };
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () => ({
+        drawImage() {},
+        getImageData: () => ({ data: [30, 60, 90, 255] }),
+      }),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.Image;
+    delete globalThis.document;
+  });
+  const { signal } = new AbortController();
+  const front = "/artwork/missing?thumb";
+  const back = "/artwork/back?thumb";
+  const print = await spineArtwork(front, back, signal);
+  assert.deepEqual(print.colors.base, [30, 60, 90]);
+  assert.equal(print.artwork, back);
+  assert.equal(cachedSpine(front), undefined);
+  assert.equal(await spineArtwork(back, undefined, signal), print);
+  assert.equal(
+    await spineArtwork(back, undefined, AbortSignal.abort()),
+    undefined,
+  );
+  assert.deepEqual(decodes, [front, back]);
+  for (const url of ["blob:preview", "/artwork/private?texture&preview"]) {
+    assert.equal((await spineArtwork(url, undefined, signal)).artwork, url);
+    assert.equal(cachedSpine(url), undefined);
+  }
+});
 
 const release = {
   artist: "Magdalena Bay",
@@ -38,11 +80,10 @@ test("artwork colors favor the binding edge and ignore transparent pixels", () =
   assert.deepEqual(colors.accent, yellow.slice(0, 3));
   assert.deepEqual(palette([80, 0, 0, 0], 1), palette([], 1));
 });
-test("monochrome covers always produce readable ink and format stamps", () => {
+test("monochrome covers always produce readable ink", () => {
   for (let v = 0; v < 256; v++) {
     const colors = palette([v, v, v, 255], 1);
     assert.ok(contrast(colors.base, colors.ink) >= 4.5);
-    assert.ok(contrast(colors.accent, colors.stamp) >= 4.5);
   }
 });
 test("edition metadata keeps catalog zeros, prefers edition year and excludes personal fields", () => {
@@ -53,10 +94,6 @@ test("edition metadata keeps catalog zeros, prefers edition year and excludes pe
   assert.equal(
     spineDetails({ ...release, editionYear: "" }).releaseYear,
     "1998",
-  );
-  assert.equal(
-    spineDetails({ ...release, discs: [{ format: "CD-R" }] }).format,
-    "CD-R",
   );
 });
 function printed(details, shelf = false) {
