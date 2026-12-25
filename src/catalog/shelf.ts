@@ -10,7 +10,7 @@ export type Preferences = {
 
 export function preferences(value?: Partial<Preferences> | null): Preferences {
   return {
-    view: value?.view && views.includes(value.view) ? value.view : "Shelf",
+    view: "Shelf",
     sort: value?.sort && sorts.includes(value.sort) ? value.sort : "Artist",
     order: Array.isArray(value?.order)
       ? value.order.filter((id) => typeof id === "string")
@@ -29,7 +29,7 @@ const byArtist = (a: PublicAlbum, b: PublicAlbum) =>
 
 export function browse(
   albums: PublicAlbum[],
-  { sort, order }: Preferences,
+  { sort, order }: Pick<Preferences, "sort" | "order">,
   query: string,
 ) {
   const words = query.toLowerCase().trim().split(/\s+/);

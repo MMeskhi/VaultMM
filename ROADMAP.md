@@ -79,7 +79,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Phase 1. Build the floating Volume 01 scene, responsive layout, self-settling idle motion, reduced motion and printed case fallback.
 - [x] Phase 2. Assemble the disc and booklet in the hinged case. Hold for inspection, reverse on another activation or Escape, and close before navigating from Browse collection.
 - [x] Refine the fixed-width obi, hinge clearance, sleeve textures and contact shadows through the full turn.
-- [x] Phase 3. Browse collection lands Volume 01 on the first stack of the stationary shelf. Sweep the poster into paper and reverse the movement from Shelf when using Volume 01, the logo or browser Back. Keep saved view preferences for ordinary collection links.
+- [x] Phase 3. Browse collection lands Volume 01 on the first stack of the stationary shelf. Sweep the poster into paper and reverse the movement from Shelf when using Volume 01, the logo or browser Back. Use the same handoff for the homepage Collection link. Crossfade archive sections and views, sweep ink on all homepage transitions, and default to Shelf on every visit.
 - [x] Extend the neo-Swiss poster typography across the archive and owner tools. Feature Browse collection and let the case itself handle opening and closing.
 - [x] Phase 4. Load Volume 01 into a silent top-loading hi-fi deck. Keep the player grounded, press or turn the jog dial, open and close the smoked lid, eject the disc or continue to the shelf.
 
@@ -100,7 +100,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Follow cover pulls and disc drags, slide discs out of their pockets, return them by the center and slow rotation naturally after a flick.
 - [x] Light the case, inserts and discs together with clear acrylic highlights, angle-dependent rainbow reflections, paper and cardboard grain and moving contact shadows.
 - [x] Use the uploaded case and disc photos. Add a separate reader for artwork and booklet pages.
-- [x] Open album thumbnails in the photo reader with in-place zoom, panning and numbered booklet pages.
+- [x] Inspect artwork directly on the 3D model with zoom, panning and numbered booklet pages in the reader. Keep Photos in the owner preview only.
 - [x] Treat the inside of a jewel lid as the reverse of its removable booklet. Hide Digisleeve booklets inside the left panel and slide them out sideways.
 - [x] Lift and return a booklet. Turn single pages or spreads, drag with touch or mouse, jump to a page and zoom into individual scans.
 - [x] Preview, reorder, replace and remove saved and new booklet pages together, including draft recovery.

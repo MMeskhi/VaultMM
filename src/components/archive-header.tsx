@@ -1,11 +1,16 @@
-import Link from "next/link";
+import type { ComponentProps } from "react";
+import { ArchiveLink } from "./archive-motion";
 import { HomeLink } from "./ritual/home-link";
 import { StatisticsLink } from "./statistics-link";
 
+export const shelfEntry = "/collection?view=shelf";
+
 export function ArchiveHeader({
   page,
+  onBrowse,
 }: {
   page?: "collection" | "statistics";
+  onBrowse?: ComponentProps<typeof ArchiveLink>["onNavigate"];
 }) {
   return (
     <header className="mast">
@@ -14,8 +19,9 @@ export function ArchiveHeader({
         VaultMM
       </HomeLink>
       <nav aria-label="Archive">
-        <Link
-          href="/collection"
+        <ArchiveLink
+          href={onBrowse ? shelfEntry : "/collection"}
+          onNavigate={onBrowse}
           aria-current={page === "collection" ? "page" : undefined}
         >
           <svg
@@ -30,7 +36,7 @@ export function ArchiveHeader({
             <path d="M2 1v14M6 1v14M10 1v14M13 1l3 14" />
           </svg>
           Collection
-        </Link>
+        </ArchiveLink>
         <StatisticsLink current={page === "statistics"} />
       </nav>
     </header>

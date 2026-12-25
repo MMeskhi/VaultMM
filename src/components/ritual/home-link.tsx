@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ComponentProps, useLayoutEffect } from "react";
+import { crossfadeRoute } from "../archive-motion";
 import { liftVolume } from "./return";
 
 export function HomeLink({
@@ -23,7 +24,9 @@ export function HomeLink({
       {...props}
       href="/"
       onNavigate={(event) => {
-        if (!liftVolume(() => router.push("/"))) return;
+        if (location.pathname === "/") return;
+        const home = () => router.push("/");
+        if (!liftVolume(home) && !crossfadeRoute(home)) return;
         event.preventDefault();
         router.prefetch("/");
       }}

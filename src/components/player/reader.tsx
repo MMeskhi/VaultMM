@@ -60,37 +60,6 @@ function ordered(artwork: Photo[]) {
     }));
 }
 
-export function ArtworkGrid(album: Album) {
-  const reader = useRef<ReaderHandle>(null);
-  if (!album.artwork.length) return null;
-  return (
-    <>
-      <div className="mt-5 grid grid-cols-3 gap-4 sm:grid-cols-4">
-        {ordered(album.artwork).map((photo) => (
-          <button
-            type="button"
-            key={photo.id}
-            aria-haspopup="dialog"
-            className="group flex flex-col items-start text-left text-muted hover:text-focus"
-            onClick={() => reader.current?.open(photo.id)}
-          >
-            <Image
-              unoptimized
-              src={textureUrl(photo)}
-              width={180}
-              height={180}
-              alt=""
-              className="mb-1 aspect-square w-full cursor-zoom-in bg-ink/5 object-contain motion-safe:transition-transform group-hover:-translate-y-1"
-            />
-            <span className="label">{photo.label}</span>
-          </button>
-        ))}
-      </div>
-      <Reader {...album} ref={reader} />
-    </>
-  );
-}
-
 function Print({
   photo,
   title,

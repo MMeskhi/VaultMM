@@ -1,3 +1,5 @@
+import { warmGraphics } from "../player/graphics";
+
 // Hold only the physical spine across navigation. The homepage supplies its
 // own renderer once the cover, booklet and shaders are ready.
 type Lift = {
@@ -33,6 +35,7 @@ export function liftVolume(home?: () => void) {
   print.append(binding.cloneNode(true));
   const ctx = print.querySelector("canvas")?.getContext("2d");
   if (!ctx || !ink.width) return false;
+  void warmGraphics();
   ctx.drawImage(ink, 0, 0);
   Object.assign(print.style, {
     position: "absolute",

@@ -83,13 +83,13 @@ For a scan with two pages, choose **Split**. Drag the line to the fold or adjust
 
 Open [Collection](http://127.0.0.1:3000/collection) to browse published copies. Shelves fill from the bottom left, one stack at a time. Drag sideways or use the cabinet arrows on desktop. On mobile, swipe between stacks or use the slider and arrows to preview individual albums. With a spine focused, use ↑ and ↓ within a stack or ← and → to move between stacks. Click or tap a spine, press Enter on it or tap the mobile preview to open the viewer. The selected cover lifts out and stays visible while the 3D case prepares. Slow scans can appear first as generated prints. Reduced motion skips the animation.
 
-Switch to **Grid** for covers or **List** for details. Search by artist, title, year, label, catalog number or packaging and share the resulting URL. Choose **Custom** in the sort menu, then **Arrange** to move albums up or down. Your view, sort and custom order are saved in this browser.
+Switch to **Grid** for covers or **List** for details. Search by artist, title, year, label, catalog number or packaging and share the resulting URL. Choose **Custom** in the sort menu, then **Arrange** to move albums up or down. Each visit starts on Shelf. This browser remembers your sort and custom order.
 
 In the album viewer, tap the cover or pull its right edge left to open it. Pull the left edge right to close. A short, slow pull settles back. A flick can finish the movement. Drag the case to rotate and tap to stop it coasting.
 
 Tap a disc or drag it upward to lift it. On a sleeve you can also pull the exposed disc toward the pocket opening. Drag the face to tilt, tap to flip, or flick the rim to spin. Tap to stop the spin. Pull the center down to return the disc to its own tray or pocket. The case returns to the angle and zoom you were using.
 
-Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Photos opens the scans and booklet pages.
+Pinch or use the zoom buttons for a closer look. The focused viewer also accepts arrow keys to turn, F to flip, Enter to open or pick up, and Escape to return. Inspect the printed surfaces on the model. Open the case to read an available booklet.
 
 Tilt a jewel case to catch the light on its clear lid, or flip a disc and tilt it to move the rainbow reflections. The lid and disc cast shadows as you lift them. Paper grain and lighting appear only in the 3D viewer and editor preview. The photo reader shows the original scans.
 

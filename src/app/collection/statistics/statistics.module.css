@@ -80,6 +80,7 @@
   );
 }
 .chart {
+  position: relative;
   display: flex;
   height: 13rem;
   gap: clamp(0.5rem, 1vw, 1rem);

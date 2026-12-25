@@ -16,6 +16,7 @@ import { photoFrame } from "@/catalog/photo-frame";
 import { shelfScrollLeft, stackCases } from "@/catalog/shelf";
 import { ShelfLift } from "@/components/player/arrival";
 import { textureUrl } from "@/components/player/artwork";
+import { warmGraphics } from "@/components/player/graphics";
 import { closedHeight } from "@/components/player/render-budget";
 import { spineSize } from "@/components/player/spine";
 import { archivePrint } from "@/components/ritual/archive-print";
@@ -142,6 +143,7 @@ function useShelfOpen(
           fetchPriority: "low",
         });
       }
+      void warmGraphics();
       void import("@/components/player/scene").catch(() => {
         // The viewer handles unavailable 3D with its static cover.
       });
@@ -311,7 +313,7 @@ function Arrow({ next = false }: { next?: boolean }) {
   );
 }
 
-export function Shelf({
+export const Shelf = memo(function Shelf({
   albums,
   selected,
   select,
@@ -322,11 +324,17 @@ export function Shelf({
   select: (id: string) => void;
   remember: (id: string) => void;
 }) {
-  const index = Math.max(
-    0,
-    albums.findIndex((a) => a.id === selected),
-  );
-  const stacks = useMemo(() => stackCases(albums.map(dimensions)), [albums]);
+  const { stacks, positions } = useMemo(() => {
+    const stacks = stackCases(albums.map(dimensions));
+    const positions = new Map<string, { index: number; column: number }>();
+    let index = 0;
+    for (const [column, stack] of stacks.entries()) {
+      for (const { album } of stack)
+        positions.set(album.id, { index: index++, column });
+    }
+    return { stacks, positions };
+  }, [albums]);
+  const { index, column } = positions.get(selected) ?? { index: 0, column: 0 };
   const current = albums[index];
   const path = `/collection/${current.id}`;
   const count = albums.length;
@@ -381,9 +389,6 @@ export function Shelf({
 
   useEffect(() => {
     const shelf = row.current;
-    const column = stacks.findIndex((stack) =>
-      stack.some((item) => item.album === current),
-    );
     const item = shelf?.children[column];
     if (!shelf || !(item instanceof HTMLElement)) return;
 
@@ -425,7 +430,7 @@ export function Shelf({
       window.removeEventListener("resize", reveal);
       shelf.removeEventListener("scroll", scrolled);
     };
-  }, [stacks, current, select]);
+  }, [stacks, column, select]);
 
   function move(event: PointerEvent<HTMLDivElement>) {
     const start = drag.current;
@@ -599,4 +604,4 @@ export function Shelf({
       </div>
     </section>
   );
-}
+});

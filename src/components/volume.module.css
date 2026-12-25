@@ -185,6 +185,9 @@
   margin-top: 1rem;
 }
 .actions a {
+  --tab: clamp(3.8rem, 5.5vw, 5rem);
+  overflow: hidden;
+  isolation: isolate;
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -201,7 +204,8 @@
   font: italic 500 1em var(--font-display);
 }
 .actions svg {
-  width: clamp(3.8rem, 5.5vw, 5rem);
+  position: relative;
+  width: var(--tab);
   height: auto;
   aspect-ratio: 1;
   padding: 0.7em;
@@ -217,10 +221,75 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .actions path {
-    transition: transform 220ms var(--ease-turn);
+    transition: transform 260ms var(--ease-turn);
   }
-  .actions a:hover path {
+  .actions a:is(:hover, :focus-visible) path {
     transform: translateX(5px);
+  }
+  /* The vermilion tab acts as the sleeve for a miniature pressed disc. */
+  .token {
+    position: absolute;
+    right: calc(0.13 * var(--tab));
+    width: calc(0.74 * var(--tab));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle,
+        var(--color-ink) 10%,
+        #c9c9bd 11% 15%,
+        #53564f 16% 18%,
+        var(--color-signal) 19% 30%,
+        transparent 31% 64%,
+        #41443f 65% 66%,
+        #eeede3 67%
+      ),
+      conic-gradient(
+        from 25deg,
+        #777c75,
+        #eeede3 12%,
+        #b8d7cf 14%,
+        #b4b1aa 18%,
+        #f8e2c6 24%,
+        #767873 39%,
+        #eeede3 60%,
+        #acd0cb 65%,
+        #c9c4b5 69%,
+        #f8efe1 74%,
+        #777c75
+      );
+    transition: transform 540ms var(--ease-turn);
+  }
+  .actions a:is(:hover, :focus-visible) .token {
+    transform: translateX(-87%) rotate(-115deg);
+  }
+  .actions a[aria-busy="true"] .token {
+    animation: load-disc 680ms var(--ease-turn) both;
+  }
+  .actions a[aria-busy="true"] path {
+    animation: feed 580ms var(--ease-turn) both;
+  }
+}
+@keyframes load-disc {
+  30% {
+    transform: translateX(-87%) rotate(-130deg);
+  }
+  100% {
+    transform: translateX(9%) rotate(145deg);
+  }
+}
+@keyframes feed {
+  38% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+  39% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
   }
 }
 .imprint {
@@ -333,6 +402,95 @@
   .actions a {
     width: min(100%, 24rem);
     font-size: clamp(1.25rem, 6vw, 1.6rem);
+  }
+}
+@media (width < 48rem) and (height <= 50rem) {
+  .edition {
+    top: var(--spread-space);
+  }
+  .index {
+    margin-top: 0.75rem;
+  }
+  .actions {
+    margin-top: 1rem;
+  }
+  .scene {
+    margin-top: 0.45rem;
+  }
+  .transport {
+    bottom: -0.9rem;
+  }
+  .actions div {
+    margin-top: 0.6rem;
+  }
+}
+@media (width < 48rem) and (height < 41rem) {
+  .intro h1 {
+    font-size: min(17vw, 9svh);
+  }
+  .index {
+    font-size: 0.68rem;
+  }
+  .scene {
+    width: min(104%, 46svh);
+  }
+  .actions a {
+    --tab: 3.25rem;
+  }
+}
+@media (orientation: landscape) and (height <= 34rem) {
+  .intro {
+    position: static;
+  }
+  .intro h1 {
+    font-size: min(10vw, 17svh);
+  }
+  .index {
+    margin-top: 0.6rem;
+    font-size: 0.68rem;
+  }
+  .edition {
+    top: var(--spread-space);
+    font-size: 1.4rem;
+  }
+  .actions {
+    margin-top: 0.75rem;
+    text-align: left;
+  }
+  .actions div {
+    margin-top: 0.5rem;
+  }
+  .actions p {
+    font-size: 0.92rem;
+  }
+  .actions a {
+    --tab: 3rem;
+    width: min(94%, 21rem);
+    font-size: 1.15rem;
+  }
+  .scene {
+    grid-area: 1 / 2 / 3 / 3;
+    width: min(112%, 82svh);
+    margin: 0;
+  }
+  .transport {
+    bottom: -0.9rem;
+    right: 0;
+  }
+  .transport span {
+    display: none;
+  }
+}
+@media (48rem <= width <= 64rem) and (orientation: portrait) and (
+    height <= 66rem
+  ) {
+  .scene {
+    width: min(110%, 51svh);
+  }
+}
+@media (width >= 95rem) {
+  .actions a {
+    width: min(95%, 28rem);
   }
 }
 .spread {

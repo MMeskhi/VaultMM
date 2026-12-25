@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { gestures, type Hit } from "./gestures";
 import { buildModel, type Copy, dispose } from "./model";
+import { prepareScene } from "./prepare";
 import {
   closedHeight,
   motionBudget,
@@ -732,19 +733,9 @@ export async function createScene(
   await yieldToPage(signal);
   // Keep the static cover visible and the page responsive while the GPU
   // links programs. Secondary scans may finish decoding during this wait.
-  pivot.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    for (const material of Array.isArray(node.material)
-      ? node.material
-      : [node.material]) {
-      if (material.map?.image) pendingTextures.add(material.map);
-      if (material.bumpMap) pendingTextures.add(material.bumpMap);
-    }
-  });
   await Promise.all([
     model.prepareArtwork(),
-    renderer.compileAsync(scene, camera),
-    uploadReady(pendingTextures, (map) => renderer.initTexture(map), signal),
+    prepareScene(renderer, scene, camera, signal, pendingTextures),
   ]);
   // Upload scans and fallback prints that arrived while compiling.
   if (pendingTextures.size)

@@ -39,6 +39,16 @@ const ids = (rows) => rows.map((album) => album.id);
 const sorted = (sort, order) =>
   ids(browse(albums, preferences({ sort, order }), ""));
 
+test("saved views never override Shelf, but custom order survives", () => {
+  for (const view of ["List", "Grid"]) {
+    assert.deepEqual(preferences({ view, sort: "Custom", order: ["b", "a"] }), {
+      view: "Shelf",
+      sort: "Custom",
+      order: ["b", "a"],
+    });
+  }
+});
+
 test("shelf defaults to artist and keeps the server's date-added order intact", () => {
   assert.deepEqual(preferences(), { sort: "Artist", view: "Shelf", order: [] });
   assert.deepEqual(sorted("Artist"), ["b", "a", "d", "c"]);

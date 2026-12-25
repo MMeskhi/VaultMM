@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { dispose } from "../player/dispose";
+import { warmGraphics } from "../player/graphics";
+import { prepareScene } from "../player/prepare";
+import { yieldToPage } from "../player/render-budget";
 import { lightStudio } from "../player/studio";
 import {
   assembly,
@@ -38,21 +41,16 @@ function shadow(width: number, depth: number, opacity: number) {
   return mesh;
 }
 
-export function mount(
+export async function mount(
   host: HTMLSpanElement,
   photo: HTMLImageElement,
   sheet: HTMLImageElement,
   dialog: HTMLDialogElement,
+  signal: AbortSignal,
   failed: () => void,
 ) {
   const canvas = document.createElement("canvas");
   const opening = host.closest("main")?.parentElement;
-  const context = canvas.getContext("webgl2", {
-    alpha: true,
-    antialias: true,
-    powerPreference: "low-power",
-  });
-  if (!context) return null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(18, 1, 10, 1300);
   camera.position.z = 800;
@@ -71,6 +69,16 @@ export function mount(
   paper.position.set(84, -120, -45);
   ambient.position.set(2, -107, -45);
 
+  // Build the physical scene in parallel with graphics startup, then yield
+  // before touching the GPU. The worker is shared with the album viewer.
+  await Promise.all([warmGraphics(), yieldToPage(signal)]);
+  signal.throwIfAborted();
+  const context = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "low-power",
+  });
+  if (!context) return null;
   const renderer = new THREE.WebGLRenderer({
     canvas,
     context,
@@ -79,7 +87,7 @@ export function mount(
   });
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  let lift = returningVolume();
+  let lift: ReturnType<typeof returningVolume>;
   let unfolding = false;
   let sweepStart = 0;
   let time = 0,
@@ -163,6 +171,7 @@ export function mount(
     }
   }
   let atRest = false;
+  let lastIdle = 0;
   function draw() {
     const running = loaded && !held && !motion.matches;
     // Once seated, only the disc and readout move until the pointer moves.
@@ -239,7 +248,6 @@ export function mount(
         base.scale.set(lerp(0.9, 1.38, weight), 1.7, 1);
         base.material.uniforms.strength.value = lerp(0.09, 0, weight);
         ambient.material.uniforms.strength.value *= 1 - weight;
-        ambient.material.uniforms.strength.value = lerp(0.15, 0.23, weight);
         paper.material.uniforms.strength.value *=
           1 - smoothstep(travel, 0, 0.34);
       }
@@ -268,7 +276,7 @@ export function mount(
         host.append(canvas);
         disc.visible = true;
         ambient.material.uniforms.strength.value = 0.15;
-        resize();
+        sync();
       },
       { once: true },
     );
@@ -303,6 +311,25 @@ export function mount(
   function tick(now: number) {
     frame = 0;
     if (!active() || motion.matches) return;
+    // Preserve native refresh for gestures and transfers. The idle float and
+    // steady spindle need no more than 60 renders/s on high-refresh displays.
+    const steady =
+      !navigate &&
+      position === destination &&
+      !pressTime &&
+      !knobTime &&
+      lid === lidTarget &&
+      travel === (loaded ? 1 : 0) &&
+      Math.abs(x - aimX) + Math.abs(y - aimY) < 0.001;
+    const interval = 1000 / 60;
+    if (steady && last && now - lastIdle < interval - 0.5) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    lastIdle =
+      steady && last
+        ? Math.min(now, Math.max(now - interval, lastIdle + interval))
+        : now;
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
     const dt = Math.min(0.05, elapsed);
     // Park at the open case before either disc transfer. Use only the remaining
@@ -350,9 +377,13 @@ export function mount(
     }
     last = now;
     time = Math.min(4.8, time + dt);
-    if (pixelBudget > 500_000 && time > 1) {
-      slowFrames = dt > 0.034 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames >= 20) {
+    if (
+      pixelBudget > 500_000 &&
+      canvas.width * canvas.height > 510_000 &&
+      time > 0.3
+    ) {
+      slowFrames = dt > 0.025 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 7) {
         pixelBudget = 500_000;
         resize();
         return;
@@ -413,7 +444,15 @@ export function mount(
       2,
       Math.sqrt(pixelBudget / (w * h)),
     );
-    renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false);
+    const width = Math.round(w * ratio);
+    const height = Math.round(h * ratio);
+    if (
+      canvas.width === width &&
+      canvas.height === height &&
+      camera.aspect === w / h
+    )
+      return;
+    renderer.setSize(width, height, false);
     camera.aspect = w / h;
     camera.fov = THREE.MathUtils.radToDeg(
       2 * Math.atan(Math.max(274, 345 / camera.aspect) / 1600),
@@ -442,6 +481,7 @@ export function mount(
     wake();
   }
   const observer = new IntersectionObserver(([entry]) => {
+    if (visible === entry.isIntersecting) return;
     visible = entry.isIntersecting;
     sync();
   });
@@ -466,6 +506,7 @@ export function mount(
     canvas.remove();
     dispose(scene);
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   }
   function stop() {
     if (closed) return;
@@ -479,6 +520,12 @@ export function mount(
     failed();
   }
   try {
+    // Keep the printed case usable while shaders compile and scans upload.
+    await yieldToPage(signal);
+    await prepareScene(renderer, scene, camera, signal);
+    if (context.isContextLost())
+      throw new Error("WebGL context lost during setup");
+    lift = returningVolume();
     resetPoster();
     host.append(canvas);
     resize();
@@ -530,7 +577,8 @@ export function mount(
       const next = Math.max(0, seconds + delta);
       deck.turn(next - seconds);
       seconds = next;
-      draw();
+      if (motion.matches) draw();
+      else wake();
     },
     controlAt(clientX: number, clientY: number) {
       if (!deck || travel < 1) return false;

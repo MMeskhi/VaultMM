@@ -34,8 +34,15 @@ export async function GET(
     if (!(await isOwner())) notFound();
   }
   // Both WebGL and the owner's split canvas need same-origin pixels.
-  if (split || options.has("texture") || options.has("thumb")) {
-    const size = options.has("thumb") ? 192 : 1280;
+  // Grid covers rarely exceed 256 CSS pixels. Reserve the full texture for 3D.
+  const size = options.has("thumb")
+    ? 192
+    : options.has("cover")
+      ? 512
+      : options.has("texture")
+        ? 1280
+        : 0;
+  if (split || size) {
     let bytes = row.image;
     if (row.objectKey) {
       const photo = await fetch(await readPhoto(row.objectKey), {

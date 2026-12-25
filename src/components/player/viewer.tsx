@@ -13,6 +13,7 @@ import { layoutPlan } from "@/catalog/packaging";
 import { Button } from "@/components/ui/button";
 import { ViewerReady } from "./arrival";
 import { textureUrl } from "./artwork";
+import { warmGraphics } from "./graphics";
 import type { Copy } from "./model";
 import { Reader, type ReaderHandle } from "./reader";
 import type { Mode, Player } from "./scene";
@@ -122,8 +123,8 @@ export function Viewer({
       setStatus("static");
     }
     element.addEventListener("webglcontextlost", fallback, { signal });
-    import("./scene")
-      .then(async ({ createScene }) => {
+    Promise.all([import("./scene"), warmGraphics()])
+      .then(async ([{ createScene }]) => {
         if (signal.aborted) return;
         const scene = await createScene(
           element,
@@ -392,7 +393,7 @@ export function Viewer({
               Read booklet
             </Button>
           )}
-          {artwork.length > 0 && (
+          {closePreview && artwork.length > 0 && (
             <Button
               aria-haspopup="dialog"
               variant="text"

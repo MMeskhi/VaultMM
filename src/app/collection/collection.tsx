@@ -3,7 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import { groupKeys, groups } from "@/catalog/groups";
 import {
   browse,
@@ -19,7 +28,7 @@ import { Shelf } from "./shelf";
 
 const key = "vaultmm.music.v1";
 
-function Cards({
+const Cards = memo(function Cards({
   albums,
   grid,
   move,
@@ -66,9 +75,9 @@ function Cards({
                 {scan ? (
                   <Image
                     unoptimized
-                    src={`/artwork/${scan}?${grid ? "texture" : "thumb"}`}
-                    width={grid ? 500 : 52}
-                    height={grid ? 500 : 52}
+                    src={`/artwork/${scan}?${grid ? "cover" : "thumb"}`}
+                    width={grid ? 512 : 52}
+                    height={grid ? 512 : 52}
                     className="aspect-square w-full object-contain"
                     alt=""
                   />
@@ -149,7 +158,7 @@ function Cards({
       })}
     </ol>
   );
-}
+});
 
 export function Collection({ albums }: { albums: PublicAlbum[] }) {
   const [restored, setRestored] = useState(false);
@@ -158,13 +167,34 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   const [selected, select] = useState("");
   const [temporary, setTemporary] = useState(false);
   const params = useSearchParams();
-  // Consume the opening spread's destination once, without changing the
-  // visitor's default view for ordinary archive links.
+  // The homepage handoff needs the first stack, not the last visited copy.
   const [fromVolume] = useState(() => params.get("view") === "shelf");
   const [query, setQuery] = useState(params.get("q") || "");
-  const { view, sort } = settings;
+  const { view, sort, order } = settings;
+  const deferredQuery = useDeferredValue(query);
   const [searchOpen, setSearchOpen] = useState(Boolean(query));
   const searchInput = useRef<HTMLInputElement>(null);
+  const resultsPanel = useRef<HTMLDivElement>(null);
+  function switchView(name: Preferences["view"]) {
+    if (name === view) return;
+    const panel = resultsPanel.current;
+    const direction = views.indexOf(name) > views.indexOf(view) ? 1 : -1;
+    const apply = () => change({ view: name });
+    if (!panel || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return apply();
+    if (document.startViewTransition) {
+      document.startViewTransition(() => flushSync(apply));
+      return;
+    }
+    apply();
+    panel.animate(
+      [
+        { opacity: 0, transform: `translateX(${direction * 18}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 330, easing: "cubic-bezier(.2,.7,.25,1)" },
+    );
+  }
   const searchToggle = useRef<HTMLButtonElement>(null);
   function toggleSearch() {
     if (searchOpen) {
@@ -177,10 +207,7 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(key);
-      const savedSettings = preferences(saved ? JSON.parse(saved) : null);
-      setSettings(
-        fromVolume ? { ...savedSettings, view: "Shelf" } : savedSettings,
-      );
+      setSettings(preferences(saved ? JSON.parse(saved) : null));
       if (!fromVolume) select(sessionStorage.getItem(key) || "");
     } catch {
       setTemporary(true);
@@ -195,9 +222,13 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   function change(update: Partial<Preferences>) {
     const next = { ...settings, ...update };
     setSettings(next);
-    if (update.sort || update.order) remember("");
+    if (!update.sort && !update.order) return;
+    remember("");
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(
+        key,
+        JSON.stringify({ sort: next.sort, order: next.order }),
+      );
     } catch {
       setTemporary(true);
     }
@@ -232,8 +263,13 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
     [albums, group, filter],
   );
   const results = useMemo(
-    () => browse(arranging ? albums : subset, settings, arranging ? "" : query),
-    [albums, subset, settings, query, arranging],
+    () =>
+      browse(
+        arranging ? albums : subset,
+        { sort, order },
+        arranging ? "" : deferredQuery,
+      ),
+    [albums, subset, sort, order, deferredQuery, arranging],
   );
   return (
     <>
@@ -263,7 +299,7 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
                   key={name}
                   type="button"
                   aria-pressed={view === name}
-                  onClick={() => change({ view: name })}
+                  onClick={() => switchView(name)}
                 >
                   {name}
                 </button>
@@ -378,42 +414,44 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
           )}
         </div>
       )}
-      {!results.length ? (
-        <div className="border-y border-rule bg-secondary/50 py-16 text-center">
-          <h2 className="font-display text-3xl">No matching albums</h2>
-          {filter && !query ? (
-            <Link href="/collection" className="underline underline-offset-4">
-              Show all albums
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="min-h-11 underline underline-offset-4"
-              onClick={() => search("")}
-            >
-              Clear search
-            </button>
-          )}
-        </div>
-      ) : view === "Shelf" && !arranging ? (
-        <Shelf
-          albums={results}
-          selected={selected}
-          select={select}
-          remember={remember}
-        />
-      ) : (
-        <Cards
-          albums={results}
-          grid={view === "Grid" && !arranging}
-          remember={remember}
-          move={
-            arranging
-              ? (from, to) => change({ order: moveAlbum(results, from, to) })
-              : undefined
-          }
-        />
-      )}
+      <div ref={resultsPanel}>
+        {!results.length ? (
+          <div className="border-y border-rule bg-secondary/50 py-16 text-center">
+            <h2 className="font-display text-3xl">No matching albums</h2>
+            {filter && !query ? (
+              <Link href="/collection" className="underline underline-offset-4">
+                Show all albums
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="min-h-11 underline underline-offset-4"
+                onClick={() => search("")}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+        ) : view === "Shelf" && !arranging ? (
+          <Shelf
+            albums={results}
+            selected={selected}
+            select={select}
+            remember={remember}
+          />
+        ) : (
+          <Cards
+            albums={results}
+            grid={view === "Grid" && !arranging}
+            remember={remember}
+            move={
+              arranging
+                ? (from, to) => change({ order: moveAlbum(results, from, to) })
+                : undefined
+            }
+          />
+        )}
+      </div>
     </>
   );
 }

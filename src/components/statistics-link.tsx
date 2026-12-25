@@ -1,8 +1,8 @@
-import Link from "next/link";
+import { ArchiveLink } from "./archive-motion";
 
 export function StatisticsLink({ current }: { current: boolean }) {
   return (
-    <Link
+    <ArchiveLink
       href="/collection/statistics"
       prefetch={false}
       aria-current={current ? "page" : undefined}
@@ -19,6 +19,6 @@ export function StatisticsLink({ current }: { current: boolean }) {
         <path d="M3 16V9m6 7V2m6 14V6" />
       </svg>
       Statistics
-    </Link>
+    </ArchiveLink>
   );
 }

@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import { layoutPlan } from "@/catalog/packaging";
-import { ArtworkGrid } from "@/components/player/reader";
 import { spineDetails } from "@/components/player/spine";
 import { SpinePreview } from "@/components/player/spine-preview";
 import { Viewer } from "@/components/player/viewer";
@@ -22,20 +20,11 @@ export default async function AlbumPage({
         }}
       />
       <div className="mx-auto grid max-w-page gap-10 px-margin py-10 md:grid-cols-[2fr_3fr] md:gap-16 md:py-14">
-        <section aria-label="Release and artwork">
+        <section aria-label="Release details">
           <h2 className="section-head">Release details</h2>
           <SpinePreview
             details={spineDetails(album)}
             count={album.discs.length}
-            artwork={album.artwork}
-          />
-          <ArtworkGrid
-            jewelInsert={
-              layoutPlan(album.packaging, album.discs.length, album.layout)
-                .jewelInsert
-            }
-            title={album.title}
-            artist={album.artist}
             artwork={album.artwork}
           />
           <dl className="mt-6">
@@ -56,7 +45,7 @@ export default async function AlbumPage({
                 value && (
                   <div
                     key={key}
-                    className="flex justify-between gap-4 border-t border-rule py-3"
+                    className="flex justify-between gap-20 border-t border-rule py-3"
                   >
                     <dt className="label">{key}</dt>
                     <dd className="text-right">{value}</dd>
