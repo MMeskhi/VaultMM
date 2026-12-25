@@ -33,7 +33,7 @@ export default async function Login({
   if (await isOwner()) redirect("/admin");
   const { failed } = await searchParams;
   return (
-    <main className="mx-auto max-w-md px-6 py-20">
+    <main className="workbench mx-auto max-w-md px-6 py-20">
       <p className="folio mb-10 border-b border-ink pb-5">
         <span className="mark text-xl" aria-hidden="true" /> VaultMM / Private
         catalog

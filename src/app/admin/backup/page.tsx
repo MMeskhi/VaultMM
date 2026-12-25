@@ -16,7 +16,7 @@ export default async function Backups() {
   }
   const count = await (await database()).$count(albums);
   return (
-    <main className="mx-auto max-w-3xl px-5 pb-20 sm:px-10">
+    <main className="workbench mx-auto max-w-3xl px-5 pb-20 sm:px-10">
       <header className="flex items-center justify-between gap-4 border-b border-rule py-6">
         <Link href="/admin" className="font-medium hover:text-focus">
           ← My albums

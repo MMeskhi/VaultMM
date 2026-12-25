@@ -2,6 +2,20 @@ import { MathUtils } from "three";
 
 const { smoothstep, lerp } = MathUtils;
 
+// Share one sweep across the route boundary. At the cut the vermilion
+// band is still visible above the case, on both the page and the overlay.
+export const lidShare = 0.62;
+export function wash(progress: number) {
+  return String(smoothstep(progress, 0, 1));
+}
+
+export function washTransfer(layer: HTMLElement, elapsed: number) {
+  layer.style.setProperty(
+    "--wash",
+    wash(lerp(lidShare, 1, MathUtils.clamp(elapsed / 700, 0, 1))),
+  );
+}
+
 // The shelf restores its view and horizontal scroll after hydration. Only
 // measure a visible stack, never a skeleton or a column outside the cabinet.
 function destination(waited: number) {
@@ -90,6 +104,7 @@ export function carry(
     const elapsed = now - start;
     if (location.pathname !== "/" && location.pathname !== "/collection")
       return end();
+    washTransfer(layer, elapsed);
     const turn = smoothstep(elapsed, 0, 620);
     if (elapsed >= 210 && target === undefined) {
       target = destination(elapsed);

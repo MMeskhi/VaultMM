@@ -96,7 +96,7 @@ function Cards({
                 <h2
                   className={
                     grid
-                      ? "font-display text-[clamp(1.35rem,2.1vw,2.35rem)] leading-none tracking-tight group-hover:text-focus"
+                      ? "font-medium text-[clamp(1.25rem,1.85vw,2rem)] leading-none tracking-tight group-hover:text-focus"
                       : "font-medium group-hover:text-focus"
                   }
                 >
@@ -104,7 +104,9 @@ function Cards({
                 </h2>
                 <p
                   className={
-                    grid ? "mt-1 text-sm text-muted" : "text-sm text-muted"
+                    grid
+                      ? "mt-1 font-display text-sm text-muted"
+                      : "text-sm text-muted"
                   }
                 >
                   {album.artist}
@@ -240,7 +242,6 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
         data-collection-view={restored ? view : undefined}
       >
         <div className={styles.heading}>
-          <h1>Collection</h1>
           <span className="label" aria-live="polite">
             {results.length !== albums.length && `${results.length} of `}
             {albums.length} {albums.length === 1 ? "album" : "albums"}

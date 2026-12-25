@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 
 const variants = {
-  primary: "bg-primary text-paper px-5 py-3 gap-5 enabled:hover:bg-ink",
+  primary: "bg-ink text-paper px-5 py-3 gap-5 enabled:hover:bg-focus",
   text: "gap-2 enabled:hover:text-focus",
   light:
     "bg-paper text-ink px-5 gap-3 enabled:hover:bg-ink enabled:hover:text-paper focus-visible:outline-paper",

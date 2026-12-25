@@ -17,6 +17,13 @@ export function Volume({ count }: { count: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const [lidClosed, setLidClosed] = useState(false);
+  const drag = useRef<{
+    id: number;
+    origin: number;
+    last: number;
+    moved: boolean;
+  } | null>(null);
   const [held, setHeld] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -26,7 +33,6 @@ export function Volume({ count }: { count: number }) {
   const [stage, setStage] = useState<ReturnType<
     typeof import("./ritual/stage").mount
   > | null>(null);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const surface = host.current;
@@ -79,17 +85,19 @@ export function Volume({ count }: { count: number }) {
   function togglePlayer() {
     if (leaving || !stage) return;
     setHeld(false);
+    setLidClosed(false);
     stage.load(!playing);
     setPlaying(!playing);
   }
+  function toggleLid() {
+    if (!stage || leaving) return;
+    stage.closeLid(!lidClosed);
+    setLidClosed(!lidClosed);
+  }
   function togglePause() {
-    if (playing && !paused) {
-      stage?.hold(!held);
-      setHeld(!held);
-      return;
-    }
-    stage?.pause(!paused);
-    setPaused(!paused);
+    if (leaving) return;
+    stage?.hold(!held);
+    setHeld(!held);
   }
   function toggleCase() {
     if (leaving) return;
@@ -121,16 +129,22 @@ export function Volume({ count }: { count: number }) {
 
   return (
     <>
+      <span aria-hidden="true" className={styles.edition}>
+        01
+      </span>
       <div className={styles.intro}>
-        <p className="folio">
-          <b>Vol. 01</b> Compact discs
-        </p>
         <h1 aria-label="Analog Archive">
           Analog
           <br />
           <em>Archive</em>
-          <span className="text-signal">.</span>
         </h1>
+        <p className={styles.index}>
+          Volume 01
+          <br />
+          Compact discs
+          <br />
+          VMM-CD-001
+        </p>
       </div>
       <div className={styles.actions}>
         <p>
@@ -138,7 +152,6 @@ export function Volume({ count }: { count: number }) {
           <strong>
             {count} {count === 1 ? "CD" : "CDs"}
           </strong>
-          .
         </p>
         <div>
           <Link
@@ -156,65 +169,107 @@ export function Volume({ count }: { count: number }) {
               router.prefetch(shelfEntry);
             }}
           >
-            Browse collection
+            <span>
+              Browse <em>collection</em>
+            </span>
             <svg
               aria-hidden="true"
-              width="24"
-              height="16"
-              viewBox="0 0 24 16"
+              width="42"
+              height="32"
+              viewBox="0 0 42 32"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.5"
+              strokeWidth="2.5"
             >
-              <path d="M0 8h22m-7-7 7 7-7 7" />
+              <path d="M1 16h38M25 2l14 14-14 14" />
             </svg>
           </Link>
-          <button
-            type="button"
-            onClick={toggleCase}
-            aria-disabled={leaving}
-            aria-haspopup={stage ? undefined : "dialog"}
-            aria-expanded={stage ? open : undefined}
-          >
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-            >
-              <circle cx="10" cy="10" r="8.6" />
-              <circle cx="10" cy="10" r="2.1" />
-              <path d="m5 10a5 5 0 0 1 5-5" />
-            </svg>
-            {inspecting ? "Close case" : "Open case"}
-          </button>
         </div>
       </div>
       <div className={styles.scene} data-ready={Boolean(stage)}>
         <button
           type="button"
+          data-player={playing || undefined}
+          title={
+            playing
+              ? "Press the knob to play or pause. Drag to seek."
+              : undefined
+          }
+          onKeyDown={(event) => {
+            if (!playing || leaving) return;
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              event.preventDefault();
+              stage?.seek(event.key === "ArrowRight" ? 5 : -5);
+            }
+          }}
+          onPointerDown={(event) => {
+            drag.current = null;
+            if (!playing || leaving || !event.isPrimary || event.button !== 0)
+              return;
+            if (stage?.controlAt(event.clientX, event.clientY) !== "knob")
+              return;
+            const origin = event.clientX - event.clientY;
+            drag.current = {
+              id: event.pointerId,
+              origin,
+              last: origin,
+              moved: false,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!playing || leaving || !stage) return;
+            const d = drag.current;
+            if (d && event.pointerId === d.id && event.buttons) {
+              const pos = event.clientX - event.clientY;
+              if (!d.moved && Math.abs(pos - d.origin) < 4) return;
+              d.moved = true;
+              stage.seek((pos - d.last) * 0.5);
+              d.last = pos;
+              event.currentTarget.style.cursor = "grabbing";
+            } else if (event.pointerType === "mouse") {
+              const control = stage.controlAt(event.clientX, event.clientY);
+              event.currentTarget.style.cursor =
+                control === "knob" ? "grab" : control ? "pointer" : "default";
+            }
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+          }}
+          onPointerUp={(e) => {
+            e.currentTarget.style.removeProperty("cursor");
+          }}
           onClick={(event) => {
             if (!playing) toggleCase();
-            else if (reduced || stage?.ejectAt(event.clientX, event.clientY))
-              togglePlayer();
-            else togglePause();
+            else if (!event.detail) reduced ? toggleLid() : togglePause();
+            else if (!drag.current?.moved) {
+              const control = stage?.controlAt(event.clientX, event.clientY);
+              if (control === "eject") togglePlayer();
+              if (control === "lid") toggleLid();
+              if (control === "knob" && !reduced) togglePause();
+            }
+            drag.current = null;
           }}
           aria-disabled={leaving}
           aria-haspopup={stage ? undefined : "dialog"}
           aria-expanded={stage && !playing ? open : undefined}
           aria-label={
             playing && reduced
-              ? "Return disc to case"
+              ? lidClosed
+                ? "Open player lid"
+                : "Close player lid"
               : playing
-                ? paused || held
+                ? held
                   ? "Resume the CD player"
                   : "Pause the CD player"
                 : inspecting
                   ? "Close the Volume 01 jewel case"
                   : "Open the Volume 01 jewel case"
+          }
+          aria-description={
+            playing
+              ? "Drag the knob or use the left and right arrows to seek."
+              : undefined
           }
           className={styles.object}
         >
@@ -244,9 +299,14 @@ export function Volume({ count }: { count: number }) {
         {inspecting && !leaving && (
           <div className={styles.transport}>
             {playing && (
-              <span className="label" role="status">
-                Silent demo
-              </span>
+              <>
+                <span className="label" role="status">
+                  {held ? "Paused" : "Silent demo"}
+                </span>
+                <button type="button" className="mechanism" onClick={toggleLid}>
+                  {lidClosed ? "Open lid" : "Close lid"}
+                </button>
+              </>
             )}
             <button type="button" className="mechanism" onClick={togglePlayer}>
               <svg
@@ -263,38 +323,6 @@ export function Volume({ count }: { count: number }) {
               {playing ? "Eject disc" : "Load player"}
             </button>
           </div>
-        )}
-        {stage && !leaving && (
-          <button
-            className={styles.motion}
-            type="button"
-            aria-label={
-              playing
-                ? paused || held
-                  ? "Resume disc"
-                  : "Pause disc"
-                : paused
-                  ? "Resume motion"
-                  : "Pause motion"
-            }
-            onClick={togglePause}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-              fill="currentColor"
-            >
-              <path
-                d={
-                  paused || (playing && held)
-                    ? "M4 2L14 8 4 14Z"
-                    : "M4 2h3v12H4zM9 2h3v12H9z"
-                }
-              />
-            </svg>
-          </button>
         )}
       </div>
       <Dialog

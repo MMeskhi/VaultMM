@@ -19,7 +19,7 @@ import { textureUrl } from "@/components/player/artwork";
 import { closedHeight } from "@/components/player/render-budget";
 import { spineSize } from "@/components/player/spine";
 import { archivePrint } from "@/components/ritual/archive-print";
-import { liftVolume } from "@/components/ritual/return";
+import { HomeLink } from "@/components/ritual/home-link";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
 import { liftPrint, useShelfPrints } from "./use-shelf-prints";
@@ -38,8 +38,6 @@ function dimensions(album: PublicAlbum) {
 }
 
 function ArchiveCase() {
-  const router = useRouter();
-  const link = useRef<HTMLAnchorElement>(null);
   const print = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = print.current;
@@ -61,15 +59,8 @@ function ArchiveCase() {
     return () => observer.disconnect();
   }, []);
   return (
-    <Link
-      href="/"
-      ref={link}
-      onNavigate={(event) => {
-        if (link.current && liftVolume(link.current, () => router.push("/"))) {
-          event.preventDefault();
-          router.prefetch("/");
-        }
-      }}
+    <HomeLink
+      spine
       aria-label="Return to VaultMM, Volume 01"
       title="Return to VaultMM · Volume 01"
       className={styles.slot}
@@ -83,7 +74,7 @@ function ArchiveCase() {
           <canvas ref={print} width={1440} height={100} />
         </span>
       </span>
-    </Link>
+    </HomeLink>
   );
 }
 

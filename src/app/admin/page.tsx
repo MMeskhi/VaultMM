@@ -40,7 +40,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
     hosted ? database().then(pendingCleanup) : 0,
   ]);
   return (
-    <main className="mx-auto max-w-[76rem] px-5 pb-20 sm:px-10">
+    <main className="workbench mx-auto max-w-[76rem] px-5 pb-20 sm:px-10">
       <header className="flex flex-wrap gap-x-5 gap-y-0 items-center justify-between border-b border-ink py-2 sm:py-4">
         <Link
           href="/admin"

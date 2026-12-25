@@ -12,6 +12,14 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: min(92dvh, 60rem, 118vw + 9rem);
+  border-top: 5px solid;
+  border-image: linear-gradient(
+      105deg,
+      var(--color-ink),
+      var(--color-signal),
+      #ffbb99
+    )
+    1;
   background: var(--color-paper);
   padding-inline: clamp(0.875rem, 2vw, 1.75rem);
 }

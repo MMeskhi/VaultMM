@@ -9,7 +9,7 @@ import {
   turnToShelf,
 } from "./assembly";
 import { player } from "./deck";
-import { carry } from "./handoff";
+import { carry, lidShare, wash, washTransfer } from "./handoff";
 import { objects } from "./objects";
 import { returningVolume } from "./return";
 
@@ -81,11 +81,11 @@ export function mount(
 
   let lift = returningVolume();
   let unfolding = false;
+  let sweepStart = 0;
   let time = 0,
     last = 0,
     frame = 0,
     visible = true,
-    paused = false,
     closed = false;
   let x = 0,
     y = 0,
@@ -99,6 +99,10 @@ export function mount(
   let held = false;
   let travel = 0;
   let seconds = 0;
+  let lid = 0;
+  let lidTarget = 0;
+  let pressTime = 0;
+  let knobTime = 0;
   let position = 0,
     destination = 0;
   let navigate: (() => void) | undefined;
@@ -126,6 +130,10 @@ export function mount(
     };
   }
 
+  function resetPoster() {
+    opening?.style.removeProperty("--departure");
+    opening?.style.removeProperty("--wash");
+  }
   function finish(transfer = false) {
     const next = navigate;
     navigate = undefined;
@@ -136,7 +144,6 @@ export function mount(
         transfer &&
         active() &&
         !motion.matches &&
-        !paused &&
         !renderer.getContext().isContextLost()
       ) {
         const pose = shelfPose();
@@ -146,7 +153,7 @@ export function mount(
           // If navigation is still pending after an interruption, leave
           // the original printed homepage usable until the route commits.
           if (host.isConnected) {
-            opening?.style.removeProperty("--departure");
+            resetPoster();
             failed();
           }
         });
@@ -157,11 +164,12 @@ export function mount(
   }
   let atRest = false;
   function draw() {
-    const running = loaded && !held && !paused && !motion.matches;
+    const running = loaded && !held && !motion.matches;
     // Once seated, only the disc and readout move until the pointer moves.
     if (
       deck &&
       atRest &&
+      lid === lidTarget &&
       travel === 1 &&
       Math.abs(x - aimX) + Math.abs(y - aimY) < 0.001
     ) {
@@ -169,19 +177,24 @@ export function mount(
       renderer.render(scene, camera);
       return;
     }
-    atRest = travel === 1;
+    atRest = travel === 1 && lid === lidTarget;
     const settled = assemble(position, time, x, y, motion.matches);
     const { lerp, smoothstep } = THREE.MathUtils;
     const shut = smoothstep(position, openTime, closedTime);
-    if ((navigate || unfolding) && position >= openTime) {
+    if (navigate || unfolding) {
+      const progress = Math.max(
+        0,
+        (position - sweepStart) / (closedTime - sweepStart),
+      );
+      opening?.style.setProperty("--wash", wash(progress * lidShare));
       opening?.style.setProperty(
         "--departure",
-        String(1 - smoothstep(shut, 0.52, 1)),
+        String(1 - smoothstep(progress, 0.22, 0.59)),
       );
-    }
-    if (unfolding && position < openTime) {
-      opening?.style.removeProperty("--departure");
-      if (position === 0) unfolding = false;
+      if (unfolding && position === 0) {
+        unfolding = false;
+        resetPoster();
+      }
     }
     const spread = settled * (1 - shut);
     const lift = book.root.position.y + 65;
@@ -220,11 +233,12 @@ export function mount(
       jewel.visible = true;
       if (travel > 0) {
         const weight = smoothstep(travel, 0.48, 0.84);
-        deck.pose(travel, seconds, running, x, y);
+        deck.pose(travel, seconds, running, lid);
         base.position.x = lerp(base.position.x, 0, weight);
         base.position.y = lerp(base.position.y, -101, weight);
         base.scale.set(lerp(0.9, 1.38, weight), 1.7, 1);
-        base.material.uniforms.strength.value = lerp(0.09, 0.63, weight);
+        base.material.uniforms.strength.value = lerp(0.09, 0, weight);
+        ambient.material.uniforms.strength.value *= 1 - weight;
         ambient.material.uniforms.strength.value = lerp(0.15, 0.23, weight);
         paper.material.uniforms.strength.value *=
           1 - smoothstep(travel, 0, 0.34);
@@ -261,6 +275,7 @@ export function mount(
 
     function rise(now: number) {
       const ms = now - start;
+      washTransfer(source.layer, 740 - ms);
       const glide = smoothstep(ms, 30, 740);
       const turn = 1 - smoothstep(ms, 100, 740);
       const x = lerp(
@@ -287,20 +302,38 @@ export function mount(
   }
   function tick(now: number) {
     frame = 0;
-    if (!active() || paused || motion.matches) return;
+    if (!active() || motion.matches) return;
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
     const dt = Math.min(0.05, elapsed);
     // Park at the open case before either disc transfer. Use only the remaining
     // frame time on the second movement, even after a slow frame.
     let remaining = elapsed;
-    if (!loaded && travel > 0) {
+    if (!loaded) lidTarget = 0;
+    if (knobTime > 0 && deck) {
+      knobTime = Math.max(0, knobTime - elapsed);
+      deck.pushDial(Math.sin((Math.PI * knobTime) / 0.18));
+    }
+    if (pressTime > 0 && deck) {
+      pressTime = Math.max(0, pressTime - elapsed);
+      deck.press(Math.sin((Math.PI * pressTime) / 0.2));
+    }
+    if (lid !== lidTarget && (!loaded || travel === 1)) {
+      const step = Math.min(remaining, Math.abs(lidTarget - lid) * 0.62);
+      lid += THREE.MathUtils.clamp(lidTarget - lid, -step / 0.62, step / 0.62);
+      if (Math.abs(lid - lidTarget) < 0.0001) lid = lidTarget;
+      atRest = false;
+      if (!loaded) remaining -= step;
+    }
+    if (!loaded && travel > 0 && lid === 0 && !pressTime) {
       const ejectTime = travel * 1.25;
       const step = Math.min(remaining, ejectTime);
       travel = (ejectTime - step) / 1.25;
       remaining -= step;
       if (travel === 0) seconds = 0;
     }
-    const rate = unfolding && destination < position ? 1.5 : 1;
+    if (!loaded && travel > 0) remaining = 0;
+    // Even from the already-open case, give the print time to clear.
+    const rate = navigate ? Math.min(1, (closedTime - sweepStart) / 1.1) : 1;
     const shift = THREE.MathUtils.clamp(
       destination - position,
       -remaining * rate,
@@ -316,7 +349,7 @@ export function mount(
       } else travel += Math.max(0, remaining) / 1.35;
     }
     last = now;
-    time += dt;
+    time = Math.min(4.8, time + dt);
     if (pixelBudget > 500_000 && time > 1) {
       slowFrames = dt > 0.034 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
       if (slowFrames >= 20) {
@@ -335,9 +368,12 @@ export function mount(
     }
     // Nothing moves in the inspection pose until the pointer moves again.
     if (
+      lid === lidTarget &&
+      !pressTime &&
+      !knobTime &&
       ((!loaded && travel === 0) || (held && travel === 1)) &&
-      position === openTime &&
-      destination === openTime &&
+      (position === openTime || (position === 0 && time >= 4.8)) &&
+      destination === position &&
       Math.abs(x - aimX) + Math.abs(y - aimY) < 0.001
     ) {
       last = 0;
@@ -349,9 +385,15 @@ export function mount(
     if (lift) return;
     cancelAnimationFrame(frame);
     frame = last = 0;
-    if (!active() || motion.matches || paused) {
+    if (!active() || motion.matches) {
       position = destination;
       travel = loaded ? 1 : 0;
+      lid = lidTarget = loaded ? lidTarget : 0;
+      atRest = false;
+      pressTime = 0;
+      deck?.press(0);
+      knobTime = 0;
+      deck?.pushDial(0);
       if (!loaded) seconds = 0;
       finish();
     }
@@ -361,7 +403,7 @@ export function mount(
     }
     draw();
     if (position === closedTime && navigate) finish(true);
-    else if (!paused && !motion.matches) frame = requestAnimationFrame(tick);
+    else if (!motion.matches) frame = requestAnimationFrame(tick);
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -380,13 +422,7 @@ export function mount(
     sync();
   }
   function move(e: PointerEvent) {
-    if (
-      paused ||
-      (loaded && held) ||
-      motion.matches ||
-      e.pointerType === "touch"
-    )
-      return;
+    if (loaded || motion.matches || e.pointerType === "touch") return;
     aimX = (e.clientX / innerWidth) * 2 - 1;
     aimY = 1 - (e.clientY / innerHeight) * 2;
     wake();
@@ -394,15 +430,14 @@ export function mount(
   function wake() {
     if (
       !frame &&
-      !paused &&
       !motion.matches &&
-      position === openTime &&
+      (position === openTime || position === 0) &&
       active()
     )
       frame = requestAnimationFrame(tick);
   }
   function reset() {
-    if (loaded && held) return;
+    if (loaded) return;
     aimX = aimY = 0;
     wake();
   }
@@ -440,11 +475,11 @@ export function mount(
   function lost() {
     finish();
     stop();
-    opening?.style.removeProperty("--departure");
+    resetPoster();
     failed();
   }
   try {
-    opening?.style.removeProperty("--departure");
+    resetPoster();
     host.append(canvas);
     resize();
     if (lift) returnHome(lift);
@@ -469,6 +504,8 @@ export function mount(
         studio.add(deck.root);
       }
       held = false;
+      if (!value && travel === 1) pressTime = 0.2;
+      lidTarget = 0;
       loaded = value;
       destination = openTime;
       sync();
@@ -476,21 +513,36 @@ export function mount(
     hold(value: boolean) {
       if (closed || navigate) return;
       held = value;
+      knobTime = 0.18;
       if (held) {
         aimX = x;
         aimY = y;
       }
       sync();
     },
-    ejectAt(clientX: number, clientY: number) {
+    closeLid(close: boolean) {
+      if (!loaded || navigate) return;
+      lidTarget = Number(close);
+      sync();
+    },
+    seek(delta: number) {
+      if (!deck || !loaded || travel !== 1 || navigate) return;
+      const next = Math.max(0, seconds + delta);
+      deck.turn(next - seconds);
+      seconds = next;
+      draw();
+    },
+    controlAt(clientX: number, clientY: number) {
       if (!deck || travel < 1) return false;
       const rect = canvas.getBoundingClientRect();
-      return deck.ejectAt(
+      return deck.control(
         new THREE.Vector2(
           ((clientX - rect.left) / rect.width) * 2 - 1,
           1 - ((clientY - rect.top) / rect.height) * 2,
         ),
         camera,
+        rect.width,
+        rect.height,
       );
     },
     inspect(open: boolean) {
@@ -500,19 +552,16 @@ export function mount(
       sync();
     },
     browse(next: () => void) {
-      if (closed || !active() || paused || motion.matches) return false;
+      if (closed || !active() || motion.matches) return false;
       if (navigate) return true;
       loaded = false;
+      sweepStart = Math.min(position, openTime);
       destination = closedTime;
       navigate = next;
       if (!frame) frame = requestAnimationFrame(tick);
       // Navigation must survive a stalled renderer.
-      deadline = window.setTimeout(() => finish(), 2100);
+      deadline = window.setTimeout(() => finish(), 2800);
       return true;
-    },
-    pause(value: boolean) {
-      paused = value;
-      sync();
     },
   };
 }

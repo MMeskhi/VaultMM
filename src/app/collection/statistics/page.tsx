@@ -204,14 +204,12 @@ export default async function Statistics() {
   return (
     <main className="mx-auto max-w-page px-margin">
       <ArchiveHeader page="statistics" />
-      <header className={styles.masthead}>
+      <header className={`print-band ${styles.masthead}`}>
         <div>
           <p className="folio mb-6">
             <b>Vol. 01</b> Collection report
           </p>
-          <h1>
-            Statistics<span className="text-signal">.</span>
-          </h1>
+          <h1>Statistics</h1>
         </div>
         <div className={styles.covers} aria-hidden="true">
           {stats.covers.map((id) => (

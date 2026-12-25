@@ -2,6 +2,12 @@
 
 VaultMM is Mikheil Meskhi’s personal archive of physical media. The opening spread takes its cues from imported CD sleeves, Japanese record catalogs and late 1990s hi-fi controls. A train passing at dusk sets the mood. The rest of the archive gives each physical copy the foreground.
 
+## Homepage poster
+
+The opening spread uses a neo-Swiss poster composition. Stack ANALOG above italic ARCHIVE against ink, with a diagonal vermilion band fading into paper behind the physical edition. Keep the grain on the background only. Align the edition number to the upper right and the catalog details to the heading. As the case closes, sweep the ink and vermilion upward into the paper beneath. Fade the type early. Stretch the warm edge diagonally and continue the same sweep behind the flying case across the route change. Reverse it during the lift and unfolding on return. From the resting poster the full sweep lasts about 2.3 seconds each way.
+
+Use locally hosted IBM Plex Sans 400 and 500 throughout the interface, with Exo 2 500 italic for highlights. Both use SIL Open Font License 1.1. Keep the [IBM Plex Sans license](src/assets/fonts/ibm-plex-sans-LICENSE.txt) and [Exo 2 license](src/assets/fonts/exo-2-LICENSE.txt) with their fonts. Preserve the original type on physical print textures. Use the full poster on the homepage, a shorter printed band for section headings and a thin spectrum rule around the viewer and editing tools. Keep detailed work on paper.
+
 ## Ink and stock
 
 [Global styles](src/app/globals.css) define the semantic tokens. Aim for roughly 75% paper, 15% ink and primary, 7% secondary and 3% signal. Actual photographs and materials have their own colors.
@@ -10,8 +16,8 @@ VaultMM is Mikheil Meskhi’s personal archive of physical media. The opening sp
 | --------- | ------- | ------------------------------------------------------ |
 | paper     | #EEEDE3 | Warm stock, reversed text                              |
 | ink       | #171916 | Body, headlines and print rules                        |
-| primary   | #343B32 | Hardware, primary controls and reversed labels         |
-| secondary | #D5D8CA | Mounts, totals and grouping                            |
+| primary   | #22231F | Hardware, primary controls and reversed labels         |
+| secondary | #DFDED2 | Mounts, totals and grouping                            |
 | signal    | #D6381E | Mark, large punctuation and small graphical indicators |
 | muted     | #52594E | Secondary copy on paper or sage                        |
 | focus     | #9B2916 | Interactive emphasis, errors and keyboard focus        |
@@ -23,20 +29,19 @@ Use the darker focus token for small red text. Pair color with shape, position o
 
 ## Typesetting and identity
 
-- The [masthead and colophon](src/components/archive-header.tsx) carry the folded vermilion V, tight Geist wordmark, current section and volume identifier. Keep navigation visible at phone widths. The small registration cross and barcode belong to the printed footer. The bars are decorative and do not encode a release barcode.
-- Set expressive titles in Newsreader. Use italic for a second voice, with a single vermilion full stop. Use Geist for the controls, instructions and reading text.
-- Roboto Condensed sets technical headings, sleeve copy and selectors. Use the system monospace stack for numbers, dates, status and identifiers. Preserve artist and release capitalization in the catalog and physical spine.
+- The [masthead and colophon](src/components/archive-header.tsx) carry the folded vermilion V, tight Plex wordmark, current section and volume identifier. Keep navigation visible at phone widths. Use the registration cross and paired circles as footer marks.
+- Set tight uppercase section titles and functional labels in Plex Medium. Use Plex Regular for reading text. Reserve italic Exo 2 for album titles, totals and short highlights. Preserve artist and release capitalization in the catalog and physical spine.
 - The public column is centered at a maximum of 100rem with fluid margins. Use thin rules and open space between sections. Only the physical objects cast substantial shadows.
 
 ## Surfaces
 
 - The [opening spread](src/components/volume.tsx) pairs the title with **Analog Ritual**. A jewel case with a printed obi floats in front of two sleeves, a silver CD and an open photo booklet. Use the [platform illustration](src/assets/platform-1999.webp) for the cover and inlay, and the four quadrants of the [companion print sheet](src/assets/ritual-prints.webp) for the sleeves and pages. These original AI-generated images belong to Volume 01. Keep them separate from catalog scans.
-- On phones, set the title on one line above the scene and keep both actions below it. The printed CSS case stays interactive during loading or when WebGL is unavailable. Keep movement slow, allow pausing and show a still composition for reduced motion.
+- On phones, stack the title above the scene. Give Browse collection a full-width ink block with a vermilion arrow. Keep the CSS case interactive during loading or when WebGL is unavailable. Let idle motion settle within five seconds and use a still composition for reduced motion.
 - Keep the Volume 01 obi at a fixed width on the outside of the acrylic lid. Let the hinge turn the print away naturally. The jacket, booklet and silver label use separate finishes. The printed side of the disc has softer reflections than the playing side.
-- Open case and the illustration run the same reversible assembly. Fold the booklet into the lid and turn the CD label up onto the hub. Hold the open spread until Close case or Escape. Browse collection continues from the current pose and closes the lid before navigation. Keep the header link direct. The [shelf handoff](src/components/ritual/handoff.ts) carries the live case above the route change. Turn the printed edge upright and land Volume 01 on the first stack. Match the tilt of the lid and use the same cream [spine print](src/components/ritual/archive-print.ts) on both surfaces. Keep the cabinet stationary as the case settles and the catalog controls fade in. Browse collection always enters the first shelf stack. The header link uses the saved view. On the way home, lift the cream spine from the stack, rotate the case face-up and reverse the assembly to release the disc and booklet. Skip both transitions for reduced motion.
-- The optional Volume 01 player uses a top-loading charcoal chassis, a hinged smoked acrylic lid, a turned aluminum switch and an amber time display. The same disc lifts clear of its tray and settles onto the spindle. Show the silent demo label while loaded. Keep the controls reachable on touch screens and provide a separate Eject disc button alongside the physical switch.
+- Activate the case itself by pointer or keyboard to start assembly. Fold the booklet into the lid and turn the CD label up onto the hub. Hold the open spread until another activation or Escape. Browse collection continues from the current pose and closes the lid before navigation. Keep the header link direct. The [shelf handoff](src/components/ritual/handoff.ts) carries the live case above the route change. Turn the printed edge upright and land Volume 01 on the first stack. Match the tilt of the lid and use the same cream [spine print](src/components/ritual/archive-print.ts) on both surfaces. Keep the cabinet stationary as the case settles and the catalog controls fade in. Browse collection always enters the first shelf stack. The header link uses the saved view. When returning home from Shelf via the logo, the spine or browser history, lift the cream spine from the stack, rotate the case face-up and reverse the assembly to release the disc and booklet. Keep Grid and List returns direct. Skip both transitions for reduced motion.
+- The optional Volume 01 player uses a fixed top-loading chassis with a brushed aluminum faceplate, a hinged smoked acrylic lid, a turned jog dial and a recessed amber time display. The same disc lifts clear of its tray and settles onto the spindle. Ground the feet with contact shadows. Keep the deck still when the pointer moves. Press the dial to pause or resume and drag to seek. Let the lid open before ejecting the disc. Keep the controls reachable on touch screens and provide a separate Eject disc button alongside the physical switch.
 - The [collection](src/app/collection/collection.tsx) uses a pressed selector over a charcoal-olive cabinet, indexed cover grid or ruled list. A skeleton uses the same case dimensions as a loaded spine. Keep the film of light subtle and the release scan unaltered.
-- The [statistics spread](src/app/collection/statistics/page.tsx) leads with a fan of covers and a sage totals strip. Use ruled rows for linked breakdowns and vermilion for yearly additions.
+- The [statistics spread](src/app/collection/statistics/page.tsx) leads with a fan of covers and a paper totals strip. Use ruled rows for linked breakdowns and vermilion for yearly additions.
 - The [viewer](src/components/player/viewer.tsx) uses a lightly tinted work surface, corner marks, a vertical zoom bank and transport controls. On phones the zoom bank moves below the object. Catalog metadata and tracklists sit under the physical model. Preserve the shelf lift, canvas alignment and the first prepared frame.
 - The owner’s catalog uses a recent-copies strip, compact publication tabs and labeled fields. The editor keeps the copy visible alongside form sections on larger screens and keeps save controls within reach on phones. Leave cropping guides and photo processing independent of the page texture.
 

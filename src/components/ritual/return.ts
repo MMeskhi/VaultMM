@@ -9,7 +9,11 @@ type Lift = {
 
 let pending: Lift | undefined;
 
-export function liftVolume(link: HTMLAnchorElement, home: () => void) {
+export function liftVolume(home?: () => void) {
+  const link = document.querySelector<HTMLAnchorElement>(
+    "[data-spines] [data-archive-case]",
+  );
+  if (!link) return false;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   if (motion.matches || document.hidden) return false;
   if (pending) return true;
@@ -17,6 +21,7 @@ export function liftVolume(link: HTMLAnchorElement, home: () => void) {
   const ink = link.querySelector("canvas");
   if (!binding || !ink) return false;
   const box = binding.getBoundingClientRect();
+  if (!box.width || !box.height) return false;
   const layer = document.createElement("div");
   layer.className = "case-transfer";
   layer.setAttribute("aria-hidden", "true");
@@ -32,7 +37,7 @@ export function liftVolume(link: HTMLAnchorElement, home: () => void) {
   Object.assign(print.style, {
     position: "absolute",
     containerType: "inline-size",
-    left: `${box.left}px`,
+    left: `${Math.max(-box.width, box.left)}px`,
     top: `${box.top}px`,
     width: `${box.width}px`,
     height: `${box.height}px`,
@@ -45,11 +50,14 @@ export function liftVolume(link: HTMLAnchorElement, home: () => void) {
     [{ transform: "translateY(0)" }, { transform: `translateY(-${lift}px)` }],
     { duration: 260, easing: "cubic-bezier(.2,.55,.3,1)", fill: "both" },
   );
-  paper.animate([{ opacity: 0 }, { opacity: 1 }], {
-    duration: 240,
-    easing: "ease-in-out",
-    fill: "both",
-  });
+  // History traversal has already committed its URL. Cover the incoming
+  // poster immediately so it cannot flash behind the lifted spine.
+  if (home)
+    paper.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      easing: "ease-in-out",
+      fill: "both",
+    });
 
   const controller = new AbortController();
   const { signal } = controller;
@@ -57,14 +65,14 @@ export function liftVolume(link: HTMLAnchorElement, home: () => void) {
   function navigate() {
     if (sent) return;
     sent = true;
-    home();
+    home?.();
   }
   function end() {
     if (signal.aborted) return;
     clearTimeout(route);
     clearTimeout(timeout);
     pending = undefined;
-    delete link.dataset.departing;
+    delete link?.dataset.departing;
     layer.remove();
     controller.abort();
   }
@@ -72,10 +80,10 @@ export function liftVolume(link: HTMLAnchorElement, home: () => void) {
     end();
     navigate();
   }
-  const route = window.setTimeout(navigate, 250);
+  const route = home ? window.setTimeout(navigate, 250) : undefined;
   const timeout = window.setTimeout(skip, 3000);
   pending = { layer, print, signal, end };
-  window.addEventListener("popstate", end, { signal });
+  window.addEventListener("popstate", end, { signal, capture: true });
   window.addEventListener("pagehide", end, { signal });
   window.addEventListener("resize", skip, { signal });
   window.addEventListener("keydown", skip, { signal });

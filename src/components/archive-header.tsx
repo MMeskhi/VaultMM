@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeLink } from "./ritual/home-link";
 import { StatisticsLink } from "./statistics-link";
 
 export function ArchiveHeader({
@@ -8,10 +9,10 @@ export function ArchiveHeader({
 }) {
   return (
     <header className="mast">
-      <Link href="/" className="wordmark" aria-label="VaultMM home">
+      <HomeLink className="wordmark" aria-label="VaultMM home">
         <span className="mark" aria-hidden="true" />
         VaultMM
-      </Link>
+      </HomeLink>
       <nav aria-label="Archive">
         <Link
           href="/collection"

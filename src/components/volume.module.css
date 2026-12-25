@@ -18,7 +18,7 @@
   position: relative;
   grid-area: 1 / 2 / 3 / 3;
   place-self: center;
-  width: min(126%, 58rem);
+  width: min(126%, 58rem, max(42vw, 85svh));
   right: 3%;
   aspect-ratio: 345 / 274;
 }
@@ -43,7 +43,11 @@
 .scene[data-ready="true"] canvas {
   opacity: 1;
 }
+.object[data-player] {
+  touch-action: pinch-zoom;
+}
 .transport {
+  gap: 0.25rem;
   position: absolute;
   right: 5%;
   bottom: 0;
@@ -60,38 +64,18 @@
   background: var(--color-primary);
   color: var(--color-paper);
   font-size: 0.92rem;
-  font-weight: 540;
+  font-weight: 500;
 }
 .transport button:where(:hover) {
   background: var(--color-ink);
 }
 .transport span {
-  margin-right: 1rem;
+  margin-right: 0.5rem;
   color: var(--color-muted);
   letter-spacing: 0.06em;
 }
 .object canvas[data-loading-disc] {
   mask-image: linear-gradient(to bottom, #000 76%, transparent 98%);
-}
-.motion {
-  opacity: var(--departure, 1);
-  position: absolute;
-  left: 4%;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--color-primary);
-}
-.motion:hover {
-  color: var(--color-focus);
-  background: var(--color-secondary);
-}
-@media (prefers-reduced-motion: reduce) {
-  .motion {
-    display: none;
-  }
 }
 .cover {
   container-type: inline-size;
@@ -154,58 +138,90 @@
 }
 
 .intro {
-  align-self: end;
+  align-self: start;
+  color: var(--color-paper);
 }
 .intro h1 {
-  margin: clamp(2.2rem, 3.5vw, 4.2rem) 0 0 -0.04em;
-  font: 400 min(11.65vw, 11.65rem) / 0.82 var(--font-display);
-  letter-spacing: -0.075em;
+  margin-left: -0.045em;
+  font: 500 min(10.6vw, 10.6rem) / 0.84 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: -0.074em;
 }
 .intro em {
-  letter-spacing: -0.065em;
+  display: inline-block;
+  margin-left: -0.016em;
+  font: italic 500 1.02em / 0.79 var(--font-display);
+  letter-spacing: -0.064em;
+}
+.index {
+  margin-top: clamp(1.7rem, 4.5svh, 4.5rem);
+  text-transform: uppercase;
+  font-size: clamp(0.8rem, 1.09vw, 1.08rem);
+  font-weight: 500;
+  letter-spacing: 0.055em;
+  line-height: 1.16;
+}
+.edition {
+  position: absolute;
+  top: var(--spread-space);
+  right: 0;
+  color: var(--color-paper);
+  font: italic 500 clamp(2rem, 3.4vw, 3.4rem) / 1 var(--font-display);
+  letter-spacing: -0.055em;
+  opacity: var(--departure, 1);
 }
 .actions {
-  align-self: start;
-  margin-top: 1.5rem;
+  align-self: end;
+  margin-top: 2.75rem;
 }
 .actions p {
-  color: var(--color-muted);
-  font-size: clamp(1rem, 1.4vw, 1.375rem);
+  font-size: clamp(1rem, 1.38vw, 1.375rem);
   letter-spacing: -0.025em;
 }
 .actions strong {
-  font-weight: 560;
-  color: var(--color-ink);
+  font: italic 500 1.08em var(--font-display);
 }
 .actions div {
-  margin-top: 2rem;
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 2.35vw, 3rem);
-  flex-wrap: wrap;
-}
-.actions a,
-.actions button {
-  position: relative;
-  z-index: 1;
-  min-height: 3.15rem;
-  display: inline-flex;
-  align-items: center;
-  font: 540 1rem var(--font-sans);
-  letter-spacing: -0.025em;
-  gap: 0.6rem;
+  margin-top: 1rem;
 }
 .actions a {
-  background: var(--color-primary);
-  color: var(--color-paper);
-  padding: 0.65rem 1.3rem;
-  gap: 1.8rem;
-}
-.actions a:hover {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(95%, 25rem);
   background: var(--color-ink);
+  color: var(--color-paper);
+  padding-left: clamp(1rem, 1.7vw, 1.75rem);
+  font: 500 clamp(1.2rem, 1.96vw, 2rem) / 1 var(--font-sans);
+  letter-spacing: -0.045em;
 }
-.actions button:hover {
-  color: var(--color-focus);
+.actions em {
+  font: italic 500 1em var(--font-display);
+}
+.actions svg {
+  width: clamp(3.8rem, 5.5vw, 5rem);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0.7em;
+  background: var(--color-signal);
+  transition: background-color 180ms;
+}
+.actions a:is(:hover, :focus-visible) svg {
+  background: var(--color-focus);
+}
+.actions a:focus-visible,
+.scene button:focus-visible {
+  outline-color: var(--color-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .actions path {
+    transition: transform 220ms var(--ease-turn);
+  }
+  .actions a:hover path {
+    transform: translateX(5px);
+  }
 }
 .imprint {
   position: absolute;
@@ -278,42 +294,45 @@
 .obi {
   z-index: 2;
 }
-@media (width < 48rem) {
+@media (width < 48rem), (width <= 64rem) and (orientation: portrait) {
+  .intro {
+    position: relative;
+  }
   .intro h1 {
-    margin-top: 1.5rem;
-    font-size: 13.65vw;
+    font-size: min(18.5vw, 6.7rem);
   }
-  .intro h1 br {
-    display: none;
+  .index {
+    margin-top: 1.4rem;
+    font-size: 0.75rem;
   }
-  .intro h1 em {
-    margin-left: 0.18em;
+  .edition {
+    top: 2rem;
+    font-size: 1.75rem;
   }
   .scene {
     grid-area: 2 / 1;
     right: 0;
-    width: min(110%, 33rem);
+    width: min(110%, 44rem, 54svh);
     margin: 1rem 0 0;
   }
-  .transport,
-  .motion {
+  .transport {
     bottom: -1.3rem;
+    right: 4%;
+  }
+  .transport button {
+    padding-inline: 0.7rem;
+    font-size: 0.84rem;
+  }
+  .transport span {
+    font-size: 0.63rem;
   }
   .actions {
     margin-top: 2.2rem;
     text-align: center;
   }
-  .actions div {
-    justify-content: center;
-    margin-top: 1.1rem;
-  }
-  .actions a,
-  .actions button {
-    font-size: 0.9rem;
-  }
   .actions a {
-    gap: 0.7rem;
-    padding-inline: 0.9rem;
+    width: min(100%, 24rem);
+    font-size: clamp(1.25rem, 6vw, 1.6rem);
   }
 }
 .spread {

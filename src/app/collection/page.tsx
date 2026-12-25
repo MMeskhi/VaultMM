@@ -12,7 +12,6 @@ function ShelfSkeleton() {
     <div role="status">
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h1>Collection</h1>
           <span className="label">Loading albums…</span>
         </div>
         <div className={styles.pendingTools} aria-hidden="true" />
@@ -49,14 +48,12 @@ async function Albums() {
   return albums.length ? (
     <Collection albums={albums} />
   ) : (
-    <>
-      <h1 data-collection-view="Empty" className="title my-10">
-        Collection
-      </h1>
-      <p className="bg-secondary border-l-4 border-primary px-6 py-12">
-        The first albums are being cataloged.
-      </p>
-    </>
+    <p
+      data-collection-view="Empty"
+      className="mt-6 bg-secondary border-l-4 border-primary px-6 py-12"
+    >
+      The first albums are being cataloged.
+    </p>
   );
 }
 
@@ -65,9 +62,12 @@ export default function CollectionPage() {
     <main className="@container" data-catalog="">
       <div className="mx-auto max-w-page px-margin">
         <ArchiveHeader page="collection" />
-        <p className="folio mt-4 md:mt-7">
-          <b>Vol. 01</b> Compact discs
-        </p>
+        <header className="print-band">
+          <p className="folio mb-5">
+            <b>Vol. 01</b> Compact discs
+          </p>
+          <h1>Collection</h1>
+        </header>
         <Suspense fallback={<ShelfSkeleton />}>
           <Albums />
         </Suspense>

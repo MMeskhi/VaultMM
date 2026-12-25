@@ -35,6 +35,12 @@ function volume(t) {
     fill() {},
     fillRect() {},
     fillText() {},
+    beginPath() {},
+    arc() {},
+    stroke() {},
+    createRadialGradient() {
+      return { addColorStop() {} };
+    },
     createConicGradient() {
       return { addColorStop() {} };
     },
@@ -159,9 +165,16 @@ test("the player uses the case disc and keeps its centre on the spindle", (t) =>
   const { disc, sample, jewel, seat } = parts;
   const hub = new Vector3();
   const onAxis = new Vector3(0, 0, 1);
+  let cabinet;
   for (const x of [-1, 0, 1]) {
     sample(openTime, 1, x, 0);
-    deck.pose(1, 12, true, x, 0);
+    deck.pose(1, 12, true, (x + 1) / 2);
+    deck.root.updateMatrix();
+    cabinet ??= deck.root.matrix.clone();
+    assert.ok(
+      cabinet.equals(deck.root.matrix),
+      "cabinet stays planted during lid travel",
+    );
     assert.equal(jewel.visible, false);
     assert.ok(deck.root.visible);
     deck.root.localToWorld(hub.set(0, 0, 3.35));
@@ -175,7 +188,7 @@ test("the player uses the case disc and keeps its centre on the spindle", (t) =>
     assert.ok(disc.scale.equals(deck.root.scale));
   }
   sample(openTime, 1, 0, 0);
-  deck.pose(0, 12, false, 0, 0);
+  deck.pose(0, 12, false);
   assert.ok(jewel.visible);
   assert.equal(deck.root.visible, false);
   assert.ok(disc.position.distanceTo(seat.getWorldPosition(hub)) < 1e-6);
@@ -187,7 +200,7 @@ test("the disc transfer can reverse mid-lift without changing its path", (t) => 
   t.after(() => dispose(deck.root));
   const snapshot = (progress) => {
     parts.sample(openTime, 0, 0, 0);
-    deck.pose(progress, 0, false, 0, 0);
+    deck.pose(progress, 0, false);
     return [parts.jewel, parts.disc, deck.root].map((part) => {
       part.updateMatrix();
       return part.matrix.toArray();

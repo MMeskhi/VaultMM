@@ -189,25 +189,26 @@ export function CatalogList({
 
   return (
     <>
-      <p className="folio mt-7 mb-4 sm:mt-12">
-        <b>{hosted ? "Catalog" : "Local catalog"}</b> {items.length}{" "}
-        {items.length === 1 ? "copy" : "copies"}
-      </p>
-      <div className="mb-6 flex items-center justify-between gap-2">
-        <div>
-          <h1 className="title max-[23rem]:text-[2.1rem]">
-            My <em>albums</em>
-            <span className="text-signal">.</span>
-          </h1>
+      <div className="print-band mb-6">
+        <p className="folio mb-5">
+          <b>{hosted ? "Catalog" : "Local catalog"}</b> {items.length}{" "}
+          {items.length === 1 ? "copy" : "copies"}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="title">
+              My <em>albums</em>
+            </h1>
+          </div>
+          {!selection && (
+            <a
+              href="/admin?edit=new"
+              className="mechanism shrink-0 bg-paper px-3 py-3 min-h-11 font-medium text-base text-ink hover:bg-ink hover:text-paper sm:px-6 sm:text-base"
+            >
+              + Add album
+            </a>
+          )}
         </div>
-        {!selection && (
-          <a
-            href="/admin?edit=new"
-            className="mechanism shrink-0 bg-primary px-3 py-3 min-h-11 text-sm text-paper hover:bg-focus sm:px-6 sm:text-base"
-          >
-            + Add album
-          </a>
-        )}
       </div>
       {notice && (
         <p role="status" className="mb-4 text-sm">
