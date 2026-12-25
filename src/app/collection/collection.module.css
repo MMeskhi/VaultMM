@@ -284,10 +284,12 @@
   transform-origin: left center;
 }
 /* The placeholder shares the real case's rim, thickness and reflections. */
-.binding:not([data-painted]) .print {
+:where(.slot:not([data-archive-case])) .binding:not([data-painted]) .print {
   background: var(--color-primary);
 }
-.binding:not([data-painted]) .print::before {
+:where(.slot:not([data-archive-case]))
+  .binding:not([data-painted])
+  .print::before {
   content: "";
   position: absolute;
   inset: 39% 4%;
@@ -457,6 +459,43 @@
   box-shadow:
     inset 0 2px 1px #ffffff65,
     inset 0 -2px 2px #d5d1c899;
+}
+.slot[data-archive-case] {
+  height: max(1.625rem, 8cqw);
+}
+.slot[data-departing] {
+  visibility: hidden;
+}
+.slot:has(+ [data-departing]) .topFace,
+:where([data-landing]) .slot:has(+ [data-archive-case]) .topFace {
+  --rise: clamp(18px, 7cqw, 32px);
+  transform: none;
+  transition: none;
+}
+.slot[data-archive-case] .binding {
+  --art: url("../../assets/platform-1999.webp");
+  --print-base: var(--color-paper);
+  inset-inline: 0;
+  box-shadow: 0 3px 4px -1px #10140db3;
+}
+/* The live hinge has a 122 × 8.6 mm insert inside a 125 × 10 mm case. */
+.slot[data-archive-case] .print {
+  inset: calc(7% - 1px) calc(1.2% - 1px);
+}
+.slot[data-archive-case] .topFace {
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+}
+.slot[data-archive-case] .topFace::before {
+  background:
+    linear-gradient(var(--color-paper), var(--color-paper)) left / 12% 100%
+    no-repeat,
+    var(--art) right / 88% 100% no-repeat;
+}
+:where([data-archive-case]) .print canvas {
+  height: 100%;
+}
+:where([data-landing]) :is(.filters, .shift, .caption) {
+  opacity: var(--catalog-opacity);
 }
 .slot:focus-visible,
 .row:not([data-dragging]) .slot:hover {

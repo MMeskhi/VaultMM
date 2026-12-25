@@ -150,11 +150,15 @@ function Cards({
 }
 
 export function Collection({ albums }: { albums: PublicAlbum[] }) {
+  const [restored, setRestored] = useState(false);
   const [settings, setSettings] = useState(() => preferences());
   const [arranging, setArranging] = useState(false);
   const [selected, select] = useState("");
   const [temporary, setTemporary] = useState(false);
   const params = useSearchParams();
+  // Consume the opening spread's destination once, without changing the
+  // visitor's default view for ordinary archive links.
+  const [fromVolume] = useState(() => params.get("view") === "shelf");
   const [query, setQuery] = useState(params.get("q") || "");
   const { view, sort } = settings;
   const [searchOpen, setSearchOpen] = useState(Boolean(query));
@@ -171,12 +175,21 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(key);
-      if (saved) setSettings(preferences(JSON.parse(saved)));
-      select(sessionStorage.getItem(key) || "");
+      const savedSettings = preferences(saved ? JSON.parse(saved) : null);
+      setSettings(
+        fromVolume ? { ...savedSettings, view: "Shelf" } : savedSettings,
+      );
+      if (!fromVolume) select(sessionStorage.getItem(key) || "");
     } catch {
       setTemporary(true);
     }
-  }, []);
+    if (fromVolume) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("view");
+      window.history.replaceState(null, "", url);
+    }
+    setRestored(true);
+  }, [fromVolume]);
   function change(update: Partial<Preferences>) {
     const next = { ...settings, ...update };
     setSettings(next);
@@ -222,7 +235,10 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   );
   return (
     <>
-      <div className={styles.header}>
+      <div
+        className={styles.header}
+        data-collection-view={restored ? view : undefined}
+      >
         <div className={styles.heading}>
           <h1>Collection</h1>
           <span className="label" aria-live="polite">

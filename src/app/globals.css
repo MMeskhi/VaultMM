@@ -36,6 +36,33 @@
   --ease-turn: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* The live canvas outlasts the homepage during the turn into the shelf. */
+[data-volume] > :is(header, footer),
+[data-volume] .opening > :not([data-ready], dialog) {
+  opacity: var(--departure, 1);
+}
+[data-landing] :is(.mast, .folio, .colophon, [data-collection-view]) {
+  opacity: var(--catalog-opacity);
+}
+.case-transfer,
+.case-transfer > div {
+  position: fixed;
+  inset: 0;
+}
+.case-transfer {
+  z-index: 100;
+  overflow: hidden;
+  touch-action: none;
+}
+.case-transfer > div {
+  background: var(--color-paper) url("../assets/grain.svg");
+}
+.case-transfer > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: center;
+}
 @layer base {
   body {
     background: var(--color-paper) url("../assets/grain.svg");
@@ -268,7 +295,7 @@
     grid-template-columns: 49% 51%;
     grid-template-rows: auto auto;
     align-content: center;
-    padding-block: clamp(3rem, 6.2vw, 7rem);
+    padding-block: clamp(1rem, 1.5vw, 2rem);
   }
   .section-head {
     font: 400 clamp(2rem, 3.3vw, 3.25rem) / 1 var(--font-display);

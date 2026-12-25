@@ -50,7 +50,9 @@ async function Albums() {
     <Collection albums={albums} />
   ) : (
     <>
-      <h1 className="title my-10">Collection</h1>
+      <h1 data-collection-view="Empty" className="title my-10">
+        Collection
+      </h1>
       <p className="bg-secondary border-l-4 border-primary px-6 py-12">
         The first albums are being cataloged.
       </p>
@@ -60,7 +62,7 @@ async function Albums() {
 
 export default function CollectionPage() {
   return (
-    <main className="@container">
+    <main className="@container" data-catalog="">
       <div className="mx-auto max-w-page px-margin">
         <ArchiveHeader page="collection" />
         <p className="folio mt-4 md:mt-7">

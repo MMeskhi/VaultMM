@@ -46,7 +46,7 @@ export function insert(side: string, title: string, artist: string) {
 
 // A single tile per copy. Short overlapping fibres break up the surface
 // normal while the original scan stays untouched, including its ink colors.
-function fibres() {
+export function fibres() {
   const size = 256;
   const pixels = new Uint8Array(size * size);
   let seed = 1637;

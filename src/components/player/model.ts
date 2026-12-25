@@ -25,26 +25,7 @@ export type Copy = SpineDetails & {
   discNames: string[];
 };
 
-export function dispose(root: THREE.Object3D) {
-  const resources = new Set<
-    THREE.BufferGeometry | THREE.Material | THREE.Texture
-  >();
-  root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    if (object instanceof THREE.InstancedMesh) object.dispose();
-    resources.add(object.geometry);
-    const materials = Array.isArray(object.material)
-      ? object.material
-      : [object.material];
-    for (const material of materials) {
-      resources.add(material);
-      if (material.map) resources.add(material.map);
-      if (material.bumpMap) resources.add(material.bumpMap);
-      if (material.emissiveMap) resources.add(material.emissiveMap);
-    }
-  });
-  for (const resource of resources) resource.dispose();
-}
+export { dispose } from "./dispose";
 
 // Sample only the same-origin texture. CSS mixes this color with paper.
 function tint(front?: HTMLImageElement | HTMLCanvasElement) {

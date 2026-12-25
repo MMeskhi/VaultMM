@@ -74,6 +74,18 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 
 ## 4. Browsing
 
+### Analog Ritual
+
+- [x] Phase 1. Build the floating Volume 01 scene, responsive layout, pause control, reduced motion and printed case fallback.
+- [x] Phase 2. Assemble the disc and booklet in the hinged case. Hold for inspection, reverse on Close case or Escape, and close before navigating from Browse collection.
+- [x] Refine the fixed-width obi, hinge clearance, sleeve textures and contact shadows through the full turn.
+- [x] Phase 3. Browse collection lands Volume 01 on the first stack of the stationary shelf. Lift its cream spine to reverse the turn and open the homepage spread. Keep saved view preferences for ordinary collection links.
+- [x] Phase 4. Load Volume 01 into a silent top-loading hi-fi deck. Light the readout, spin and pause the disc, eject it back to its tray or continue to the shelf.
+
+### Catalog and shelf
+
+- [ ] Future interaction. On return from an album page, close the viewer case and guide it back to its original shelf position. Preserve the selected copy, scroll position, search and ordering.
+
 - [x] Show published releases in a responsive artwork grid.
 - [x] Browse published copies as generated spines, covers or a compact list. Stack horizontal cases bottom to top, then left to right inside the charcoal cabinet. Share one cover-colored, single-line spine across shelf, opening animation, 3D case and preview. Keep the spine on the left hinge as the case rotates clockwise from the stack into the viewer. Keep the saved capitalization in the left-aligned artist and title, separated by an en dash. Fit them around the right-aligned catalog number and show the label when space permits. Use side arrows on desktop or a tappable preview and slider on mobile. Prefetch on sustained hover, focus or touch. Hold the animated cover until the viewer has a prepared frame, with generated prints for slow or missing scans.
 - [x] Share a search with `/collection?q=…` and sort by artist, year, date added or a custom order saved in the current browser.

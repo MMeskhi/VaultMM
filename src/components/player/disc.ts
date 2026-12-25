@@ -44,8 +44,9 @@ export function printedLabel(
 
 // Approximate the first diffraction orders of the circular track. The
 // spectral fans follow the tangent at each point as the disc is tilted.
-function silver() {
+function silver(metallicFace: boolean) {
   return new THREE.ShaderMaterial({
+    defines: metallicFace ? { SCREEN_PRINT: 1 } : {},
     vertexShader: `
       varying vec3 radial;
       varying vec3 eye;
@@ -93,6 +94,12 @@ function silver() {
           + .72 * diffraction(fillLight,v,tangent,axis,.19)
           + .4 * diffraction(rimLight,v,tangent,axis,.13);
         vec3 data = metal*(1.-.57*min(1.,length(colors))) + colors*1.04;
+        #ifdef SCREEN_PRINT
+          // A satin metallic label diffuses the spectrum under the ink.
+          vec3 foil = metal * vec3(1.08,1.015,.9);
+          data = mix(foil,data,.5);
+          metal = foil;
+        #endif
         // Fade fine circular tracks before they alias at grazing angles.
         float detail = 1.-smoothstep(.15,.65,fwidth(r));
         data *= 1. + detail*(.021*sin(12.*r)+.014*cos(19.*r));
@@ -114,9 +121,12 @@ function silver() {
 }
 
 // Both discs in a pair share their geometry and all but the printed material.
-export function makeDiscs(labels: (THREE.Texture | null)[]): THREE.Group[] {
+export function makeDiscs(
+  labels: (THREE.Texture | null)[],
+  metallicFace = false,
+): THREE.Group[] {
   const face = new THREE.RingGeometry(15, 59.4, 192);
-  const tracks = silver();
+  const tracks = silver(false);
 
   // Revolve radial cross-sections in millimetres to leave the spindle hole open.
   function profile(points: [number, number][], segments = 64) {
@@ -172,7 +182,9 @@ export function makeDiscs(labels: (THREE.Texture | null)[]): THREE.Group[] {
     const disc = new THREE.Group();
     const print = new THREE.Mesh(
       face,
-      new THREE.MeshStandardMaterial({ map, roughness: 0.44 }),
+      metallicFace
+        ? silver(true)
+        : new THREE.MeshStandardMaterial({ map, roughness: 0.44 }),
     );
     print.name = "print";
     print.position.z = 0.6;
