@@ -4,16 +4,21 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ComponentProps, useLayoutEffect, useRef } from "react";
 
-// Keep the outgoing print visible until the next route commits. Bound the
-// snapshot lifetime so a slow response never freezes the current page.
+// Start navigation inside the snapshot callback. Never wait for the 3D scene.
 let release: (() => void) | undefined;
-export function crossfadeRoute(navigate: () => void) {
-  if (
-    !document.startViewTransition ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return false;
-  document.startViewTransition(
+let pan: ViewTransition | undefined;
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function changePage(href: string, navigate: () => void) {
+  if (!document.startViewTransition || reduced()) return false;
+  const root = document.documentElement;
+  const from = location.pathname;
+  const to = new URL(href, location.href).pathname;
+  const direction = from === "/" ? "down" : to === "/" ? "up" : null;
+  pan?.skipTransition();
+  if (direction) root.dataset.cabinet = direction;
+  else delete root.dataset.cabinet;
+  const transition = document.startViewTransition(
     () =>
       new Promise<void>((resolve) => {
         release?.();
@@ -22,11 +27,38 @@ export function crossfadeRoute(navigate: () => void) {
           release = undefined;
           resolve();
         }
-        const timeout = window.setTimeout(finish, 240);
+        // A slow network must never pan two copies of the outgoing screen.
+        const timeout = window.setTimeout(
+          () => {
+            transition.skipTransition();
+            finish();
+          },
+          direction ? 750 : 240,
+        );
         release = finish;
         navigate();
       }),
   );
+  // Interrupting a snapshot rejects ready even though navigation succeeds.
+  void transition.ready.catch(() => undefined);
+  if (direction) {
+    pan = transition;
+    const skip = () => transition.skipTransition();
+    window.addEventListener("popstate", skip);
+    window.addEventListener("resize", skip);
+    window.addEventListener("keydown", skip);
+    window.addEventListener("wheel", skip, { passive: true });
+    const clear = () => {
+      window.removeEventListener("popstate", skip);
+      window.removeEventListener("resize", skip);
+      window.removeEventListener("keydown", skip);
+      window.removeEventListener("wheel", skip);
+      if (pan !== transition) return;
+      pan = undefined;
+      delete root.dataset.cabinet;
+    };
+    void transition.finished.then(clear, clear);
+  }
   return true;
 }
 
@@ -45,7 +77,7 @@ export function ArchiveLink({
         ((event) => {
           if (
             location.pathname !== href &&
-            crossfadeRoute(() => router.push(href))
+            changePage(href, () => router.push(href))
           )
             event.preventDefault();
         })
@@ -54,8 +86,7 @@ export function ArchiveLink({
   );
 }
 
-// Follow committed routes, including Back and Forward. The flying case owns
-// its own copy of the poster and never needs a second sweep behind it.
+// Browser history can commit before capture. Use the gradient reveal for it.
 export function ArchiveMotion() {
   const path = usePathname();
   const previous = useRef(path);
@@ -63,11 +94,7 @@ export function ArchiveMotion() {
     release?.();
     const from = previous.current;
     previous.current = path;
-    if (
-      path === from ||
-      document.querySelector(".case-transfer") ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
+    if (path === from || document.documentElement.dataset.cabinet || reduced())
       return;
 
     const isIndex = (name: string) =>

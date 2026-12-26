@@ -19,8 +19,6 @@ import { textureUrl } from "@/components/player/artwork";
 import { warmGraphics } from "@/components/player/graphics";
 import { closedHeight } from "@/components/player/render-budget";
 import { spineSize } from "@/components/player/spine";
-import { archivePrint } from "@/components/ritual/archive-print";
-import { HomeLink } from "@/components/ritual/home-link";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
 import { liftPrint, useShelfPrints } from "./use-shelf-prints";
@@ -36,47 +34,6 @@ function dimensions(album: PublicAlbum) {
   // Preserve a legible minimum even for cardboard sleeves.
   const thickness = Math.max(11, Math.round(depth + (jewel ? 3 : 1)));
   return { album, jewel, thickness };
-}
-
-function ArchiveCase() {
-  const print = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = print.current;
-    if (!canvas) return;
-    const draw = () => {
-      if (!canvas.isConnected) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      // Print at display resolution so small type survives the pullback.
-      const density = Math.min(3, window.devicePixelRatio);
-      canvas.width = Math.round(canvas.clientWidth * density);
-      canvas.height = Math.round(canvas.clientHeight * density);
-      ctx.scale(canvas.width / 1440, canvas.height / 100);
-      archivePrint(ctx);
-    };
-    const observer = new ResizeObserver(draw);
-    observer.observe(canvas);
-    void document.fonts.ready.then(draw);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <HomeLink
-      spine
-      aria-label="Return to VaultMM, Volume 01"
-      title="Return to VaultMM · Volume 01"
-      className={styles.slot}
-      data-archive-case=""
-      data-jewel="true"
-      draggable={false}
-    >
-      <span className={styles.binding} aria-hidden="true">
-        <span className={styles.topFace} />
-        <span className={styles.print}>
-          <canvas ref={print} width={1440} height={100} />
-        </span>
-      </span>
-    </HomeLink>
-  );
 }
 
 function Binding({ album }: { album: PublicAlbum }) {
@@ -267,7 +224,6 @@ const Spine = memo(function Spine({
         const stack = link.parentElement;
         const row = stack?.parentElement;
         if (!stack || !row) return;
-        // Volume 01 is a separate Tab stop, outside album navigation.
         const albums = (column: Element | null) =>
           Array.from(column?.querySelectorAll(":scope > [aria-current]") ?? []);
         const entries = albums(stack);
@@ -486,7 +442,7 @@ export const Shelf = memo(function Shelf({
             suppressClick.current = false;
           }}
         >
-          {stacks.map((stack, column) => (
+          {stacks.map((stack) => (
             <div className={styles.stack} key={stack[0].album.id}>
               {stack.map((item) => (
                 <Spine
@@ -499,7 +455,6 @@ export const Shelf = memo(function Shelf({
                   cancel={cancel}
                 />
               ))}
-              {column === 0 && <ArchiveCase />}
             </div>
           ))}
         </div>

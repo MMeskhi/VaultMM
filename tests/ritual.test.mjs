@@ -3,13 +3,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import { Vector3 } from "three";
 import { dispose } from "../src/components/player/dispose.ts";
-import {
-  assembly,
-  closedTime,
-  openTime,
-  spineScale,
-  turnToShelf,
-} from "../src/components/ritual/assembly.ts";
+import { assembly, openTime } from "../src/components/ritual/assembly.ts";
 
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -80,47 +74,18 @@ test("the printed strip stays rigid on the outer lid during assembly and reversa
   };
   sample(0, 1, 0, 0);
   const start = relative().elements;
-  for (const time of [
-    0.19,
-    0.33,
-    0.52,
-    openTime,
-    openTime + 0.26,
-    closedTime,
-    0.49,
-    0,
-  ]) {
+  for (const time of [0.19, 0.33, 0.52, openTime, 0.49, 0]) {
     sample(time, 4, -0.6, 0.5);
     const frame = relative().elements;
     assert.ok(frame.every((n, i) => Math.abs(n - start[i]) < 1e-6));
   }
 });
 
-test("the shelf turn starts at the closed pose and lands spine out, label upright", (t) => {
-  const { sample, jewel } = volume(t);
-  sample(closedTime, 2, 0.7, -0.2);
-  jewel.updateMatrix();
-  const original = jewel.matrix.clone();
-  const turn = turnToShelf(jewel);
-  turn(0, 0);
-  jewel.updateMatrix();
-  assert.ok(jewel.matrix.equals(original));
-  turn(1, 1);
-  const normal = new Vector3(-1, 0, 0).applyQuaternion(jewel.quaternion);
-  const baseline = new Vector3(0, -1, 0).applyQuaternion(jewel.quaternion);
-  assert.ok(normal.z > 0.996 && baseline.x > 0.999);
-  // At contact, the spine is centered and a narrow strip of cover remains visible.
-  jewel.updateMatrix();
-  const hinge = new Vector3(-71, 0, 0).applyMatrix4(jewel.matrix);
-  assert.ok(Math.abs(hinge.y) < 0.01);
-  assert.ok(normal.y < -0.06 && normal.y > -0.09);
-  assert.equal(jewel.scale.x, spineScale);
-});
-test("the disc stays seated and label up through the closing hinge", (t) => {
+test("the disc stays seated and label up when the case is open", (t) => {
   const { sample, disc, seat, silver, book, lining, jacket, olive, red } =
     volume(t);
-  for (const time of [openTime, openTime + 0.1, openTime + 0.3, closedTime]) {
-    sample(time, 5, 0.6, -0.3);
+  for (const x of [-1, 0, 0.6, 1]) {
+    sample(openTime, 5, x, -0.3);
     assert.ok(
       disc.position.distanceTo(seat.getWorldPosition(new Vector3())) < 1e-6,
     );

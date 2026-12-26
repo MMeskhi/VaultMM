@@ -8,6 +8,7 @@
   align-items: center;
 }
 .header {
+  --switch-height: 46px;
   border-bottom: 1px solid var(--color-ink);
   flex-wrap: wrap;
   margin: 0;
@@ -19,7 +20,6 @@
   margin-right: auto;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
-  align-items: baseline;
 }
 .heading span {
   font: italic 500 1.15rem var(--font-display);
@@ -28,13 +28,14 @@
 }
 .pendingTools {
   width: min(20rem, 100%);
-  height: 44px;
+  height: var(--switch-height);
   background:
     linear-gradient(var(--color-rule) 0 0) left center / 46% 9px no-repeat,
     linear-gradient(var(--color-rule) 0 0) right center / 24% 9px no-repeat;
   opacity: 0.48;
 }
 .views {
+  min-height: var(--switch-height);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -130,7 +131,7 @@
   flex: 1;
   min-width: 0;
 }
-.filters:empty:has(+ .shelf) {
+.filters:empty:has(+ div > .shelf) {
   margin: 0;
 }
 
@@ -141,6 +142,7 @@
   --inset: clamp(36px, 3vw, 48px);
   --gap: calc(var(--inset) + 2px);
   --columns: 3;
+  --min-spine: 2.125rem;
   container-type: inline-size;
 }
 .cabinet {
@@ -203,7 +205,24 @@
   outline-offset: -5px;
 }
 .row {
-  --board: calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
+  --board: calc(
+    (
+      100cqw -
+      2 *
+      var(--rim) -
+      2 *
+      var(--inset) -
+      (var(--columns) - 1) *
+      var(--gap)
+    ) /
+    var(--columns)
+  );
+  /* Reserve the same 120 units as stackCases, including the minimum
+       readable height of an 11-unit sleeve. Keep the stacks bottom-aligned. */
+  --unit: max(var(--min-spine) / 11, var(--board) * 0.0072);
+  --headroom: 2.5rem;
+  --base: 1.55rem;
+  min-height: calc(120 * var(--unit) + var(--headroom) + var(--base));
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -215,7 +234,7 @@
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   user-select: none;
-  padding: clamp(3.75rem, 5.2cqw, 5rem) var(--inset) 1.55rem;
+  padding: var(--headroom) var(--inset) var(--base);
   background:
     linear-gradient(#10150f, #262d23 37%, #505749 98%, #121711) bottom / 100%
     2.6rem no-repeat,
@@ -253,7 +272,7 @@
   display: block;
   position: relative;
   flex: none;
-  height: max(2.125rem, calc(var(--thickness, 13) * 0.72cqw));
+  height: max(var(--min-spine), calc(var(--thickness, 13) * 0.72cqw));
   -webkit-tap-highlight-color: transparent;
   color: inherit;
   outline-color: var(--color-paper);
@@ -295,12 +314,10 @@
   transform-origin: left center;
 }
 /* The placeholder shares the real case's rim, thickness and reflections. */
-:where(.slot:not([data-archive-case])) .binding:not([data-painted]) .print {
+:where(.slot) .binding:not([data-painted]) .print {
   background: var(--color-primary);
 }
-:where(.slot:not([data-archive-case]))
-  .binding:not([data-painted])
-  .print::before {
+:where(.slot) .binding:not([data-painted]) .print::before {
   content: "";
   position: absolute;
   inset: 39% 4%;
@@ -471,43 +488,6 @@
     inset 0 2px 1px #ffffff65,
     inset 0 -2px 2px #d5d1c899;
 }
-.slot[data-archive-case] {
-  height: max(1.625rem, 8cqw);
-}
-.slot[data-departing] {
-  visibility: hidden;
-}
-.slot:has(+ [data-departing]) .topFace,
-:where([data-landing]) .slot:has(+ [data-archive-case]) .topFace {
-  --rise: clamp(18px, 7cqw, 32px);
-  transform: none;
-  transition: none;
-}
-.slot[data-archive-case] .binding {
-  --art: url("../../assets/platform-1999.webp");
-  --print-base: var(--color-paper);
-  inset-inline: 0;
-  box-shadow: 0 3px 4px -1px #10140db3;
-}
-/* The live hinge has a 122 × 8.6 mm insert inside a 125 × 10 mm case. */
-.slot[data-archive-case] .print {
-  inset: calc(7% - 1px) calc(1.2% - 1px);
-}
-.slot[data-archive-case] .topFace {
-  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
-}
-.slot[data-archive-case] .topFace::before {
-  background:
-    linear-gradient(var(--color-paper), var(--color-paper)) left / 12% 100%
-    no-repeat,
-    var(--art) right / 88% 100% no-repeat;
-}
-:where([data-archive-case]) .print canvas {
-  height: 100%;
-}
-:where([data-landing]) :is(.filters, .shift, .caption) {
-  opacity: var(--catalog-opacity);
-}
 .slot:focus-visible,
 .row:not([data-dragging]) .slot:hover {
   z-index: 2;
@@ -657,6 +637,10 @@
     width: 100%;
     justify-content: space-between;
     margin-bottom: 0.75rem;
+  }
+  .heading button {
+    /* Extend the touch target into the existing space around the count. */
+    margin-block: -0.75rem;
   }
 
   .views button {

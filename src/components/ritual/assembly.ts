@@ -2,36 +2,8 @@ import * as THREE from "three";
 import type { objects } from "./objects";
 
 export const openTime = 1.06;
-export const closedTime = openTime + 0.54;
-export const spineScale = 1.56;
 
-// The album viewer lifts a case clockwise. Reverse that turn to expose
-// the left edge, keeping the text upright and the front face on top.
-export function turnToShelf(jewel: THREE.Group) {
-  const from = jewel.rotation.clone();
-  const scale = jewel.scale.x;
-  const height = jewel.position.y;
-  const { lerp } = THREE.MathUtils;
-  return (turn: number, land: number) => {
-    const swing = Math.sin(Math.PI * turn);
-    const hover = turn * (1 - land);
-    // Look just over the hinge, matching the shelf's foreshortened top face.
-    const tilt = 0.077 * turn;
-    jewel.position.y = lerp(height, 0, turn) + 71 * spineScale * Math.sin(tilt);
-    jewel.scale.setScalar(
-      lerp(scale, spineScale, turn) - 0.25 * swing + 0.18 * hover,
-    );
-    jewel.rotation.set(
-      lerp(from.x, 0, turn),
-      lerp(from.y, Math.PI / 2, turn) - 0.18 * swing - tilt - 0.025 * hover,
-      lerp(from.z, Math.PI / 2, turn),
-      "ZXY",
-    );
-  };
-}
-
-// Sample a single reversible timeline. The two inserts follow their actual
-// mounts as the case moves, including during the final closing motion.
+// Both inserts follow the hinge on the same reversible timeline.
 export function assembly(parts: ReturnType<typeof objects>) {
   const { jewel, well, seat, insert, pose, book, disc, silver, red, olive } =
     parts;
@@ -118,9 +90,8 @@ export function assembly(parts: ReturnType<typeof objects>) {
   ) => {
     float(time, x, y, still);
     const progress = seconds / openTime;
-    const shut = smoothstep(seconds, openTime, closedTime);
     const settle = smoothstep(progress, 0, 0.65);
-    const hinge = smoothstep(progress, 0.035, 0.69) * (1 - shut);
+    const hinge = smoothstep(progress, 0.035, 0.69);
     const retreat = smoothstep(progress, 0, 0.48);
     for (const sleeve of [red, olive]) {
       sleeve.position.z -= retreat * 210;
@@ -134,16 +105,15 @@ export function assembly(parts: ReturnType<typeof objects>) {
     const swing = Math.sin(Math.PI * hinge);
     const clearance = 115 * swing;
     jewel.position.set(
-      lerp(-55 + x * 2, 66, settle) * (1 - shut),
-      lerp(jewel.position.y, -11 + 5 * shut, settle),
+      lerp(-55 + x * 2, 66, settle),
+      lerp(jewel.position.y, -11, settle),
       -clearance,
     );
-    const size = lerp(1.29, 1.045 + shut * 0.38, settle) - 0.04 * swing;
+    const size = lerp(1.29, 1.045, settle) - 0.04 * swing;
     jewel.scale.setScalar(size);
     jewel.rotation.set(
-      lerp(jewel.rotation.x, -0.44 - y * 0.11 + 0.24 * shut, settle) +
-        0.19 * swing,
-      lerp(jewel.rotation.y, 0.04 + x * 0.14 + 0.23 * shut, settle),
+      lerp(jewel.rotation.x, -0.44 - y * 0.11, settle) + 0.19 * swing,
+      lerp(jewel.rotation.y, 0.04 + x * 0.14, settle),
       lerp(jewel.rotation.z, -0.065 + 0.02 * x, settle),
       "ZXY",
     );

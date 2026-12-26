@@ -37,7 +37,8 @@
   place-items: center;
 }
 .object canvas,
-:where(.scene[data-ready="true"]) .cover {
+:where(.scene[data-fallback="false"]) .cover,
+:where([data-archive-motion="home"] .scene:not([data-fallback])) .cover {
   opacity: 0;
 }
 .scene[data-ready="true"] canvas {
@@ -168,7 +169,6 @@
   color: var(--color-paper);
   font: italic 500 clamp(2rem, 3.4vw, 3.4rem) / 1 var(--font-display);
   letter-spacing: -0.055em;
-  opacity: var(--departure, 1);
 }
 .actions {
   align-self: end;
@@ -263,33 +263,9 @@
   .actions a:is(:hover, :focus-visible) .token {
     transform: translateX(-87%) rotate(-115deg);
   }
-  .actions a[aria-busy="true"] .token {
-    animation: load-disc 680ms var(--ease-turn) both;
-  }
-  .actions a[aria-busy="true"] path {
-    animation: feed 580ms var(--ease-turn) both;
-  }
-}
-@keyframes load-disc {
-  30% {
-    transform: translateX(-87%) rotate(-130deg);
-  }
-  100% {
-    transform: translateX(9%) rotate(145deg);
-  }
-}
-@keyframes feed {
-  38% {
-    transform: translateX(120%);
-    opacity: 0;
-  }
-  39% {
-    transform: translateX(-120%);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(0);
-    opacity: 1;
+  .actions a:active .token {
+    transform: translateX(0) rotate(30deg);
+    transition-duration: 110ms;
   }
 }
 .imprint {
@@ -582,11 +558,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cover,
-  .object canvas {
-    transition:
-      opacity 280ms ease,
-      transform 420ms var(--ease-turn);
+  .cover {
+    transition: transform 420ms var(--ease-turn);
   }
   .object:is(:hover, :focus-visible) .cover {
     transform: translateY(-2%) rotate(-4deg);

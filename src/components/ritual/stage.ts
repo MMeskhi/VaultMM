@@ -4,17 +4,9 @@ import { warmGraphics } from "../player/graphics";
 import { prepareScene } from "../player/prepare";
 import { yieldToPage } from "../player/render-budget";
 import { lightStudio } from "../player/studio";
-import {
-  assembly,
-  closedTime,
-  openTime,
-  spineScale,
-  turnToShelf,
-} from "./assembly";
+import { assembly, openTime } from "./assembly";
 import { player } from "./deck";
-import { carry, lidShare, wash, washTransfer } from "./handoff";
 import { objects } from "./objects";
-import { returningVolume } from "./return";
 
 // Soft contact patches on the paper. No shadow maps or blur passes per frame.
 function shadow(width: number, depth: number, opacity: number) {
@@ -41,16 +33,31 @@ function shadow(width: number, depth: number, opacity: number) {
   return mesh;
 }
 
+// Rebuild from this pose if the browser evicts the parked WebGL context.
+export type ScenePose = {
+  time: number;
+  x: number;
+  y: number;
+  position: number;
+  open: boolean;
+  loaded: boolean;
+  travel: number;
+  seconds: number;
+  held: boolean;
+  lid: number;
+  lidTarget: number;
+  dial: number;
+};
+
 export async function mount(
-  host: HTMLSpanElement,
   photo: HTMLImageElement,
   sheet: HTMLImageElement,
-  dialog: HTMLDialogElement,
   signal: AbortSignal,
-  failed: () => void,
+  resume?: ScenePose,
 ) {
+  let dialog: HTMLDialogElement | undefined;
+  let failed: (() => void) | undefined;
   const canvas = document.createElement("canvas");
-  const opening = host.closest("main")?.parentElement;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(18, 1, 10, 1300);
   camera.position.z = 800;
@@ -87,88 +94,35 @@ export async function mount(
   });
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  let lift: ReturnType<typeof returningVolume>;
-  let unfolding = false;
-  let sweepStart = 0;
-  let time = 0,
+  let time = resume?.time ?? 0,
     last = 0,
     frame = 0,
     visible = true,
     closed = false;
-  let x = 0,
-    y = 0,
-    aimX = 0,
-    aimY = 0;
+  let x = resume?.x ?? 0,
+    y = resume?.y ?? 0,
+    aimX = x,
+    aimY = y;
   // Reduce the drawing buffer once if the device cannot sustain the animation.
   let slowFrames = 0;
   let pixelBudget = 1_150_000;
   let deck: ReturnType<typeof player> | undefined;
-  let loaded = false;
-  let held = false;
-  let travel = 0;
-  let seconds = 0;
-  let lid = 0;
-  let lidTarget = 0;
+  let loaded = resume?.loaded ?? false;
+  let held = resume?.held ?? false;
+  let travel = resume?.travel ?? 0;
+  let seconds = resume?.seconds ?? 0;
+  let lid = resume?.lid ?? 0;
+  let lidTarget = resume?.lidTarget ?? 0;
+  let dial = resume?.dial ?? 0;
   let pressTime = 0;
   let knobTime = 0;
-  let position = 0,
-    destination = 0;
-  let navigate: (() => void) | undefined;
-  let deadline: number | undefined;
-  // Both directions use the same camera projection and hinged case.
-  function shelfPose() {
-    const rotate = turnToShelf(jewel);
-    const distance = camera.position.z - 71 * spineScale;
-    const span =
-      2 *
-      distance *
-      Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
-      camera.aspect;
-    disc.visible = false;
-    return {
-      edge: (125 * spineScale) / span,
-      render(turn: number, land: number) {
-        rotate(turn, land);
-        base.position.y = THREE.MathUtils.lerp(-111, -40, turn);
-        base.scale.x = 1 + 0.18 * turn;
-        base.material.uniforms.strength.value = 0.33 * (1 - land);
-        ambient.material.uniforms.strength.value = 0.15 * (1 - turn);
-        renderer.render(scene, camera);
-      },
-    };
-  }
-
-  function resetPoster() {
-    opening?.style.removeProperty("--departure");
-    opening?.style.removeProperty("--wash");
-  }
-  function finish(transfer = false) {
-    const next = navigate;
-    navigate = undefined;
-    window.clearTimeout(deadline);
-    if (!next) return;
-    try {
-      if (
-        transfer &&
-        active() &&
-        !motion.matches &&
-        !renderer.getContext().isContextLost()
-      ) {
-        const pose = shelfPose();
-        detach();
-        carry(canvas, pose.edge, pose.render, () => {
-          release();
-          // If navigation is still pending after an interruption, leave
-          // the original printed homepage usable until the route commits.
-          if (host.isConnected) {
-            resetPoster();
-            failed();
-          }
-        });
-      }
-    } finally {
-      next();
-    }
+  let position = resume?.position ?? 0;
+  let destination = resume?.open ? openTime : 0;
+  function prepareDeck() {
+    if (deck) return;
+    deck = player(parts);
+    deck.turn(dial);
+    studio.add(deck.root);
   }
   let atRest = false;
   let lastIdle = 0;
@@ -189,36 +143,18 @@ export async function mount(
     atRest = travel === 1 && lid === lidTarget;
     const settled = assemble(position, time, x, y, motion.matches);
     const { lerp, smoothstep } = THREE.MathUtils;
-    const shut = smoothstep(position, openTime, closedTime);
-    if (navigate || unfolding) {
-      const progress = Math.max(
-        0,
-        (position - sweepStart) / (closedTime - sweepStart),
-      );
-      opening?.style.setProperty("--wash", wash(progress * lidShare));
-      opening?.style.setProperty(
-        "--departure",
-        String(1 - smoothstep(progress, 0.22, 0.59)),
-      );
-      if (unfolding && position === 0) {
-        unfolding = false;
-        resetPoster();
-      }
-    }
-    const spread = settled * (1 - shut);
     const lift = book.root.position.y + 65;
-    // Follow the book until it joins the lid. The second pool of light
-    // then belongs to the tray and merges with the first as the lid closes.
-    base.position.x = lerp(jewel.position.x + 6, -60, spread);
-    base.position.y = lerp(-111, -99, spread);
-    base.rotation.z = lerp(0.058, -0.058, spread);
+    // Follow the book until it joins the lid, then shade the tray.
+    base.position.x = lerp(jewel.position.x + 6, -60, settled);
+    base.position.y = lerp(-111, -99, settled);
+    base.rotation.z = lerp(0.058, -0.058, settled);
     base.scale.set(
-      1.03 - 0.14 * spread,
-      1 + 0.42 * spread + jewel.position.y * 0.006,
+      1.03 - 0.14 * settled,
+      1 + 0.42 * settled + jewel.position.y * 0.006,
       1,
     );
     base.material.uniforms.strength.value =
-      0.32 - 0.11 * spread - 0.003 * jewel.position.y;
+      0.32 - 0.11 * settled - 0.003 * jewel.position.y;
     paper.position.x = lerp(book.root.position.x + 6, 68, settled);
     paper.position.y = lerp(-121, -105, settled);
     paper.rotation.z = lerp(-0.035, -0.055, settled);
@@ -227,11 +163,13 @@ export async function mount(
       lerp(1 + 0.01 * lift, 1.67, settled),
       1,
     );
-    paper.material.uniforms.strength.value =
-      lerp(0.36 - 0.003 * lift, 0.25, settled) * (1 - shut);
-    paper.visible = shut < 1;
-    ambient.position.y = -105 + 6 * spread;
-    ambient.scale.x = 1 + 0.06 * spread;
+    paper.material.uniforms.strength.value = lerp(
+      0.36 - 0.003 * lift,
+      0.25,
+      settled,
+    );
+    ambient.position.y = -105 + 6 * settled;
+    ambient.scale.x = 1 + 0.06 * settled;
     ambient.material.uniforms.strength.value = 0.15;
     if (deck) {
       canvas.toggleAttribute(
@@ -254,59 +192,8 @@ export async function mount(
     }
     renderer.render(scene, camera);
   }
-  function returnHome(source: NonNullable<typeof lift>) {
-    const rect = canvas.getBoundingClientRect();
-    const spine = source.print.getBoundingClientRect();
-    const { lerp, smoothstep } = THREE.MathUtils;
-    position = closedTime;
-    unfolding = true;
-    draw();
-    const pose = shelfPose();
-    const start = performance.now();
-    source.layer.append(canvas);
-    canvas.style.width = `${rect.width}px`;
-    canvas.style.height = `${rect.height}px`;
-    source.signal.addEventListener(
-      "abort",
-      () => {
-        cancelAnimationFrame(frame);
-        lift = undefined;
-        if (closed) return;
-        canvas.removeAttribute("style");
-        host.append(canvas);
-        disc.visible = true;
-        ambient.material.uniforms.strength.value = 0.15;
-        sync();
-      },
-      { once: true },
-    );
-
-    function rise(now: number) {
-      const ms = now - start;
-      washTransfer(source.layer, 740 - ms);
-      const glide = smoothstep(ms, 30, 740);
-      const turn = 1 - smoothstep(ms, 100, 740);
-      const x = lerp(
-        spine.left + spine.width / 2,
-        rect.left + rect.width / 2,
-        glide,
-      );
-      const y =
-        lerp(spine.top + spine.height / 2, rect.top + rect.height / 2, glide) -
-        Math.sin(Math.PI * glide) * Math.min(55, innerHeight * 0.06);
-      const scale = lerp(spine.width / (rect.width * pose.edge), 1, glide);
-      canvas.style.transform = `translate3d(${x - rect.width / 2}px,${y - rect.height / 2}px,0) scale(${scale})`;
-      canvas.style.opacity = String(smoothstep(ms, 0, 85));
-      source.print.style.opacity = String(1 - smoothstep(ms, 45, 100));
-      pose.render(turn, 1 - smoothstep(ms, 60, 390));
-      if (glide === 1) source.end();
-      else frame = requestAnimationFrame(rise);
-    }
-    rise(start);
-  }
-
   function active() {
-    return !closed && visible && !document.hidden && !dialog.open;
+    return !closed && !!dialog && visible && !document.hidden && !dialog.open;
   }
   function tick(now: number) {
     frame = 0;
@@ -314,7 +201,6 @@ export async function mount(
     // Preserve native refresh for gestures and transfers. The idle float and
     // steady spindle need no more than 60 renders/s on high-refresh displays.
     const steady =
-      !navigate &&
       position === destination &&
       !pressTime &&
       !knobTime &&
@@ -359,15 +245,13 @@ export async function mount(
       if (travel === 0) seconds = 0;
     }
     if (!loaded && travel > 0) remaining = 0;
-    // Even from the already-open case, give the print time to clear.
-    const rate = navigate ? Math.min(1, (closedTime - sweepStart) / 1.1) : 1;
     const shift = THREE.MathUtils.clamp(
       destination - position,
-      -remaining * rate,
-      remaining * rate,
+      -remaining,
+      remaining,
     );
     position += shift;
-    remaining -= Math.abs(shift) / rate;
+    remaining -= Math.abs(shift);
     if (loaded && position === openTime) {
       const loadingTime = (1 - travel) * 1.35;
       if (remaining >= loadingTime) {
@@ -393,10 +277,6 @@ export async function mount(
     x += (aimX - x) * ease;
     y += (aimY - y) * ease;
     draw();
-    if (position === closedTime && navigate) {
-      finish(true);
-      return;
-    }
     // Nothing moves in the inspection pose until the pointer moves again.
     if (
       lid === lidTarget &&
@@ -413,7 +293,6 @@ export async function mount(
     frame = requestAnimationFrame(tick);
   }
   function sync() {
-    if (lift) return;
     cancelAnimationFrame(frame);
     frame = last = 0;
     if (!active() || motion.matches) {
@@ -426,15 +305,13 @@ export async function mount(
       knobTime = 0;
       deck?.pushDial(0);
       if (!loaded) seconds = 0;
-      finish();
     }
     if (!active()) return;
     if (motion.matches) {
       time = x = y = 0;
     }
     draw();
-    if (position === closedTime && navigate) finish(true);
-    else if (!motion.matches) frame = requestAnimationFrame(tick);
+    if (!motion.matches) frame = requestAnimationFrame(tick);
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -487,12 +364,13 @@ export async function mount(
   });
   const size = new ResizeObserver(resize);
   const modal = new MutationObserver(sync);
-  function detach() {
-    closed = true;
-    lift?.end();
-    window.clearTimeout(deadline);
-    navigate = undefined;
+  function park() {
+    // No frames, input listeners or route DOM retained while off the homepage.
     cancelAnimationFrame(frame);
+    frame = last = 0;
+    dialog = undefined;
+    failed = undefined;
+    canvas.remove();
     observer.disconnect();
     size.disconnect();
     modal.disconnect();
@@ -500,43 +378,30 @@ export async function mount(
     motion.removeEventListener("change", sync);
     window.removeEventListener("pointermove", move);
     document.removeEventListener("pointerleave", reset);
-    canvas.removeEventListener("webglcontextlost", lost);
   }
   function release() {
-    canvas.remove();
+    canvas.removeEventListener("webglcontextlost", lost);
     dispose(scene);
     renderer.dispose();
     if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   }
   function stop() {
     if (closed) return;
-    detach();
+    closed = true;
+    park();
     release();
   }
   function lost() {
-    finish();
+    const notify = failed;
     stop();
-    resetPoster();
-    failed();
+    notify?.();
   }
   try {
-    // Keep the printed case usable while shaders compile and scans upload.
+    if (loaded || travel > 0) prepareDeck();
     await yieldToPage(signal);
     await prepareScene(renderer, scene, camera, signal);
     if (context.isContextLost())
       throw new Error("WebGL context lost during setup");
-    lift = returningVolume();
-    resetPoster();
-    host.append(canvas);
-    resize();
-    if (lift) returnHome(lift);
-    observer.observe(canvas);
-    size.observe(canvas);
-    modal.observe(dialog, { attributes: true, attributeFilter: ["open"] });
-    document.addEventListener("visibilitychange", sync);
-    motion.addEventListener("change", sync);
-    window.addEventListener("pointermove", move, { passive: true });
-    document.addEventListener("pointerleave", reset);
     canvas.addEventListener("webglcontextlost", lost);
   } catch (error) {
     stop();
@@ -544,12 +409,48 @@ export async function mount(
   }
   return {
     stop,
+    park,
+    attach(
+      host: HTMLSpanElement,
+      viewer: HTMLDialogElement,
+      onFailure: () => void,
+    ) {
+      if (closed || renderer.getContext().isContextLost()) return false;
+      dialog = viewer;
+      failed = onFailure;
+      visible = true;
+      host.append(canvas);
+      // A detached canvas needs a fresh draw even if its dimensions match.
+      resize();
+      if (!frame) sync();
+      observer.observe(canvas);
+      size.observe(canvas);
+      modal.observe(viewer, { attributes: true, attributeFilter: ["open"] });
+      document.addEventListener("visibilitychange", sync);
+      motion.addEventListener("change", sync);
+      window.addEventListener("pointermove", move, { passive: true });
+      document.addEventListener("pointerleave", reset);
+      return true;
+    },
+    snapshot(): ScenePose {
+      return {
+        time,
+        x,
+        y,
+        position,
+        open: destination === openTime,
+        loaded,
+        travel,
+        seconds,
+        held: loaded && held,
+        lid,
+        lidTarget: loaded ? lidTarget : 0,
+        dial,
+      };
+    },
     load(value: boolean) {
-      if (closed || navigate) return;
-      if (value && !deck) {
-        deck = player(parts);
-        studio.add(deck.root);
-      }
+      if (closed) return;
+      if (value) prepareDeck();
       held = false;
       if (!value && travel === 1) pressTime = 0.2;
       lidTarget = 0;
@@ -558,7 +459,7 @@ export async function mount(
       sync();
     },
     hold(value: boolean) {
-      if (closed || navigate) return;
+      if (closed) return;
       held = value;
       knobTime = 0.18;
       if (held) {
@@ -568,13 +469,14 @@ export async function mount(
       sync();
     },
     closeLid(close: boolean) {
-      if (!loaded || navigate) return;
+      if (!loaded) return;
       lidTarget = Number(close);
       sync();
     },
     seek(delta: number) {
-      if (!deck || !loaded || travel !== 1 || navigate) return;
+      if (!deck || !loaded || travel !== 1) return;
       const next = Math.max(0, seconds + delta);
+      dial += next - seconds;
       deck.turn(next - seconds);
       seconds = next;
       if (motion.matches) draw();
@@ -594,22 +496,10 @@ export async function mount(
       );
     },
     inspect(open: boolean) {
-      if (closed || navigate) return;
+      if (closed) return;
       loaded = false;
       destination = open ? openTime : 0;
       sync();
-    },
-    browse(next: () => void) {
-      if (closed || !active() || motion.matches) return false;
-      if (navigate) return true;
-      loaded = false;
-      sweepStart = Math.min(position, openTime);
-      destination = closedTime;
-      navigate = next;
-      if (!frame) frame = requestAnimationFrame(tick);
-      // Navigation must survive a stalled renderer.
-      deadline = window.setTimeout(() => finish(), 2800);
-      return true;
     },
   };
 }

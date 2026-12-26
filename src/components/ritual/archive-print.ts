@@ -1,6 +1,6 @@
 import { stock } from "../player/stock";
 
-// The same print wraps the 3D hinge vertically and sits horizontally on the shelf.
+// Print for the narrow hinge on the homepage jewel case.
 export function archivePrint(c: CanvasRenderingContext2D) {
   c.save();
   c.fillStyle = stock.paper;

@@ -77,11 +77,11 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 ### Analog Ritual
 
 - [x] Phase 1. Build the floating Volume 01 scene, responsive layout, self-settling idle motion, reduced motion and printed case fallback.
-- [x] Phase 2. Assemble the disc and booklet in the hinged case. Hold for inspection, reverse on another activation or Escape, and close before navigating from Browse collection.
+- [x] Phase 2. Assemble the disc and booklet in the hinged case. Hold for inspection and reverse on another activation or Escape.
 - [x] Refine the fixed-width obi, hinge clearance, sleeve textures and contact shadows through the full turn.
-- [x] Phase 3. Browse collection lands Volume 01 on the first stack of the stationary shelf. Sweep the poster into paper and reverse the movement from Shelf when using Volume 01, the logo or browser Back. Use the same handoff for the homepage Collection link. Crossfade archive sections and views, sweep ink on all homepage transitions, and default to Shelf on every visit.
+- [x] Phase 3. Pan from the homepage into the cabinet in 850 ms, keeping the masthead in place. Reveal the destination underneath the poster and reverse from all archive views. Start every visit on Shelf and keep Volume 01 out of the catalog.
 - [x] Extend the neo-Swiss poster typography across the archive and owner tools. Feature Browse collection and let the case itself handle opening and closing.
-- [x] Phase 4. Load Volume 01 into a silent top-loading hi-fi deck. Keep the player grounded, press or turn the jog dial, open and close the smoked lid, eject the disc or continue to the shelf.
+- [x] Phase 4. Load Volume 01 into a silent top-loading hi-fi deck. Keep the player grounded, press or turn the jog dial, open and close the smoked lid, eject the disc or continue to the shelf. Restore the scene and player state when returning home.
 
 ### Catalog and shelf
 

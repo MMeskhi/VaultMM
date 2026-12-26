@@ -1,27 +1,27 @@
-import type { ComponentProps } from "react";
 import { ArchiveLink } from "./archive-motion";
-import { HomeLink } from "./ritual/home-link";
 import { StatisticsLink } from "./statistics-link";
 
 export const shelfEntry = "/collection?view=shelf";
 
 export function ArchiveHeader({
   page,
-  onBrowse,
 }: {
   page?: "collection" | "statistics";
-  onBrowse?: ComponentProps<typeof ArchiveLink>["onNavigate"];
 }) {
   return (
     <header className="mast">
-      <HomeLink className="wordmark" aria-label="VaultMM home">
+      <ArchiveLink
+        href="/"
+        prefetch={page ? true : undefined}
+        className="wordmark"
+        aria-label="VaultMM home"
+      >
         <span className="mark" aria-hidden="true" />
         VaultMM
-      </HomeLink>
+      </ArchiveLink>
       <nav aria-label="Archive">
         <ArchiveLink
-          href={onBrowse ? shelfEntry : "/collection"}
-          onNavigate={onBrowse}
+          href={page ? "/collection" : shelfEntry}
           aria-current={page === "collection" ? "page" : undefined}
         >
           <svg

@@ -4,7 +4,7 @@ export function StatisticsLink({ current }: { current: boolean }) {
   return (
     <ArchiveLink
       href="/collection/statistics"
-      prefetch={false}
+      prefetch={!current}
       aria-current={current ? "page" : undefined}
     >
       <svg

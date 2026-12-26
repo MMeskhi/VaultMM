@@ -167,7 +167,7 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   const [selected, select] = useState("");
   const [temporary, setTemporary] = useState(false);
   const params = useSearchParams();
-  // The homepage handoff needs the first stack, not the last visited copy.
+  // Start the cabinet reveal at the first stack, preserving the saved order.
   const [fromVolume] = useState(() => params.get("view") === "shelf");
   const [query, setQuery] = useState(params.get("q") || "");
   const { view, sort, order } = settings;
@@ -282,6 +282,15 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
             {results.length !== albums.length && `${results.length} of `}
             {albums.length} {albums.length === 1 ? "album" : "albums"}
           </span>
+          {sort === "Custom" && !filter && !arranging && (
+            <button
+              type="button"
+              className="min-h-11 underline underline-offset-4"
+              onClick={() => setArranging(true)}
+            >
+              Arrange
+            </button>
+          )}
         </div>
         {arranging ? (
           <button
@@ -402,15 +411,6 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
                 }
               }}
             />
-          )}
-          {sort === "Custom" && !filter && (
-            <button
-              type="button"
-              className="ml-auto min-h-11 underline underline-offset-4"
-              onClick={() => setArranging(true)}
-            >
-              Arrange
-            </button>
           )}
         </div>
       )}
