@@ -4,6 +4,7 @@ import { buildModel, type Copy, dispose } from "./model";
 import { prepareScene } from "./prepare";
 import {
   closedHeight,
+  closedPose,
   motionBudget,
   uploadReady,
   yieldToPage,
@@ -74,7 +75,7 @@ export async function createScene(
   });
 
   const camera = new THREE.PerspectiveCamera(22, 1, 20, 1200);
-  camera.position.z = 510;
+  camera.position.z = closedPose.distance;
   const scene = new THREE.Scene();
   const pivot = new THREE.Group();
   const body = new THREE.Group();
@@ -174,9 +175,9 @@ export async function createScene(
   function rest() {
     aim.setFromEuler(
       angles.set(
-        -0.14,
-        mode === "closed" ? 0.21 : -0.045,
-        mode === "open" ? -0.018 : -0.055,
+        closedPose.x,
+        mode === "closed" ? closedPose.y : -0.045,
+        mode === "open" ? -0.018 : closedPose.z,
       ),
     );
     stopMotion();
@@ -541,7 +542,10 @@ export async function createScene(
       destination.set(
         0,
         0,
-        Math.max(45, 510 - (390 * camera.zoom) / Math.min(1, camera.aspect)),
+        Math.max(
+          45,
+          camera.position.z - (390 * camera.zoom) / Math.min(1, camera.aspect),
+        ),
       );
       // Clear the lip before the sheet crosses back over the printed panel.
       booklet.parent.localToWorld(launch.copy(booklet.position));

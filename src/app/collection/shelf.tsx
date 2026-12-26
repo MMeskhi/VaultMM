@@ -15,9 +15,13 @@ import { preload } from "react-dom";
 import { photoFrame } from "@/catalog/photo-frame";
 import { shelfScrollLeft, stackCases } from "@/catalog/shelf";
 import { ShelfLift } from "@/components/player/arrival";
-import { textureUrl } from "@/components/player/artwork";
+import { prepareCover, textureUrl } from "@/components/player/artwork";
 import { warmGraphics } from "@/components/player/graphics";
-import { closedHeight } from "@/components/player/render-budget";
+import {
+  closedHeight,
+  closedPose,
+  jewelLidZ,
+} from "@/components/player/render-budget";
 import { spineSize } from "@/components/player/spine";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
@@ -47,13 +51,15 @@ function Binding({ album }: { album: PublicAlbum }) {
   );
 }
 
-function warmAlbum(album: PublicAlbum) {
-  const scan = album.cover || album.back;
-  if (scan)
-    preload(textureUrl({ id: scan, role: album.cover ? "Front" : "Back" }), {
-      as: "image",
-      fetchPriority: "high",
-    });
+function warmAlbum(album: PublicAlbum, coverOnly = false) {
+  const scan =
+    (album.layout?.slipcase && album.sleeve) || album.cover || album.back;
+  if (scan) prepareCover(scan);
+  void warmGraphics();
+  void import("@/components/player/scene").catch(() => {
+    // The viewer handles unavailable 3D with its static cover.
+  });
+  if (coverOnly) return;
   if (album.firstDisc) {
     preload(textureUrl({ id: album.firstDisc, role: "Disc 1" }), {
       as: "image",
@@ -65,10 +71,6 @@ function warmAlbum(album: PublicAlbum) {
       fetchPriority: "low",
     });
   }
-  void warmGraphics();
-  void import("@/components/player/scene").catch(() => {
-    // The viewer handles unavailable 3D with its static cover.
-  });
 }
 
 type Open = (event: { preventDefault(): void }, album: PublicAlbum) => void;
@@ -95,7 +97,7 @@ function useShelfOpen(
         return;
       timer.current = window.setTimeout(() => {
         router.prefetch(`/collection/${id}`, { kind: "full" });
-        if (album) warmAlbum(album);
+        if (album) warmAlbum(album, delay > 0);
       }, delay);
     },
     [cancel, router],
@@ -138,12 +140,23 @@ function useShelfOpen(
           const height = (jewel ? 125 : frame.height) * unit;
           // The upright case's left edge spans the horizontal shelf slot.
           const scale = rect.width / height;
-          const perspective = 510 * unit;
+          const perspective = closedPose.distance * unit;
+          const faceZ = jewel
+            ? jewelLidZ(
+                album.packaging === "Double jewel case",
+                album.count === 2,
+              ) + 0.95
+            : 0;
           // Match the sliver of cover already visible on a top or hovered case.
           const tilt = Math.acos(
             Math.min(1, rise * (1 / (size * scale) + 1 / perspective)),
           );
           return {
+            "--rx": `${closedPose.x * -1}rad`,
+            "--ry": `${closedPose.y}rad`,
+            "--rz": `${closedPose.z * -1}rad`,
+            "--face-z": `${faceZ * unit}px`,
+            "--mm": `${unit}px`,
             "--size": `${size}px`,
             "--height": `${height}px`,
             "--perspective": `${perspective}px`,
@@ -179,7 +192,7 @@ const Spine = memo(function Spine({
   pull: (album: PublicAlbum) => void;
   select: (id: string) => void;
   open: Open;
-  predict: (id: string, delay: number) => void;
+  predict: (id: string, delay: number, album?: PublicAlbum) => void;
   cancel: () => void;
 }) {
   const { album, jewel, thickness } = item;
@@ -217,7 +230,7 @@ const Spine = memo(function Spine({
       }
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse" && !event.buttons)
-          predict(album.id, 250);
+          predict(album.id, 250, album);
       }}
       onPointerLeave={cancel}
       onPointerDown={(event) => {
@@ -233,7 +246,7 @@ const Spine = memo(function Spine({
       onFocus={(event) => {
         if (event.currentTarget.matches(":focus-visible")) {
           select(album.id);
-          predict(album.id, 250);
+          predict(album.id, 250, album);
         }
       }}
       onKeyDown={(event) => {
@@ -316,6 +329,15 @@ export const Shelf = memo(function Shelf({
   const count = albums.length;
   const row = useRef<HTMLDivElement>(null);
   useShelfPrints(row, albums);
+  // Pay the one-time graphics startup cost while browsing, not mid-turn.
+  // The homepage may already have warmed it. No scene or scans are loaded.
+  useEffect(() => {
+    if (!("requestIdleCallback" in window)) return;
+    const idle = window.requestIdleCallback(() => {
+      if (!document.hidden) void warmGraphics();
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, []);
   const { open, lifting, predict, cancel } = useShelfOpen(row, remember);
   const [pulled, setPulled] = useState("");
   const pull = useCallback(

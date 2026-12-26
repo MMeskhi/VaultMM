@@ -71,11 +71,14 @@ export function Viewer({
   const { title, artist, packaging, discNames, artwork } = copy;
   const count = discNames.length;
   const cover = artwork.find((p) => p.role === "Front") ?? artwork[0];
-  const ready = status === "ready";
-  const onReady = useContext(ViewerReady);
+  const arrival = useContext(ViewerReady);
+  const onReady = arrival?.arrived;
+  const ready = status === "ready" && (!arrival || arrival.landed);
   useEffect(() => {
     if (closePreview || !onReady || status === "loading") return;
-    const frame = requestAnimationFrame(() => onReady());
+    const frame = requestAnimationFrame(() =>
+      onReady(status === "ready" ? canvas.current : null),
+    );
     return () => cancelAnimationFrame(frame);
   }, [closePreview, onReady, status]);
   const held = mode === "held";
@@ -163,6 +166,7 @@ export function Viewer({
       />
       <div className={styles.stage} data-public={closePreview ? undefined : ""}>
         {!ready &&
+          (!onReady || status === "static") &&
           (cover ? (
             <button
               type="button"
@@ -259,7 +263,7 @@ export function Viewer({
           </div>
         )}
       </div>
-      <div className="px-4 pb-6 text-center sm:pb-9">
+      <div className="px-4 pb-6 text-center sm:pb-9 min-h-28">
         {ready && (
           <p className="mb-3 text-sm text-muted">
             {held
@@ -271,7 +275,7 @@ export function Viewer({
                 : "Tap the cover or pull its right edge left"}
           </p>
         )}
-        {status === "loading" && (
+        {!ready && status !== "static" && (
           <p role="status" className="mb-3 text-sm text-muted">
             Preparing the case…
           </p>

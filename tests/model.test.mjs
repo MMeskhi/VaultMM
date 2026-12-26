@@ -15,7 +15,7 @@ const hooks = registerHooks({
         new URL(`../src/${name.slice(2)}.ts`, import.meta.url).href,
         context,
       );
-    return next(/^\.\/\w+$/.test(name) ? `${name}.ts` : name, context);
+    return next(/^\.\/[\w-]+$/.test(name) ? `${name}.ts` : name, context);
   },
 });
 const { buildModel, dispose } = await import(

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 import { seat as anchor, block, hub, mould, print } from "./paper";
+import { jewelLidZ } from "./render-budget";
 import type { Parts, Structure } from "./structure";
 import { acrylic } from "./studio";
 
@@ -78,7 +79,7 @@ export function makeCase(options: Parts): Structure {
   }
   const depth = swing ? 7 : 0;
   const onLid = pair && !swing;
-  lid.position.set(-66, 0, onLid || swing ? 6.3 : 4);
+  lid.position.set(-66, 0, jewelLidZ(swing, pair));
   bottom.block(rim, 0, 0, -3.8 - depth, 142, 125, 2.2, 0.5);
   bottom.block(black, -68.7, 0, -0.2 - depth / 2, 4.6, 124, 8.8 + depth);
   face(base, "Back", 138, 122, 0, -4.95 - depth, Math.PI, true);

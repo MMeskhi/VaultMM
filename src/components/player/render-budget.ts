@@ -1,3 +1,10 @@
+// Three uses Y up. The CSS lift reverses X and Z rotations for screen space.
+export const closedPose = { distance: 510, x: -0.14, y: 0.21, z: -0.055 };
+
+export function jewelLidZ(double: boolean, pair: boolean) {
+  return double || pair ? 6.3 : 4;
+}
+
 // Vertical field in millimetres. The lifting cover and the closed WebGL
 // case share this framing, including the fit on narrow phones.
 export function closedHeight(aspect: number) {

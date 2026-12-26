@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { layoutPlan } from "@/catalog/packaging";
-import { type Photo, textureUrl } from "./artwork";
+import { type Photo, preparedCover, textureUrl } from "./artwork";
 import { makeBox } from "./box";
 import { makeCase } from "./case";
 import { makeDiscs, printedLabel } from "./disc";
@@ -55,6 +55,12 @@ function fit(image: HTMLImageElement) {
 
 async function load(photo: Photo, signal: AbortSignal) {
   if (signal.aborted) return;
+  const warm = !photo.preview && preparedCover(photo.id);
+  if (warm) {
+    const decoded = await warm.full;
+    if (signal.aborted) return;
+    if (decoded) return decoded;
+  }
   const image = new Image();
   const cancel = () => image.removeAttribute("src");
   signal.addEventListener("abort", cancel, { once: true });
@@ -193,6 +199,12 @@ export function buildModel(
     }
     function print() {
       if (request.aborted || map.image) return;
+      // A slow texture must not replace a real cover with generated text.
+      const thumb = !photo.preview && preparedCover(photo.id)?.thumb;
+      if (thumb) {
+        apply(thumb);
+        return;
+      }
       const sheet = fallback();
       if (sheet) apply(sheet.image);
     }
@@ -210,7 +222,16 @@ export function buildModel(
     if (initial) jobs.push(job);
   }
 
+  const visibleCover = plan.slipcase
+    ? (photos.get("Slipcase front") ?? cover)
+    : cover;
   async function prepareArtwork(limit = 1800) {
+    if (
+      visibleCover &&
+      !visibleCover.preview &&
+      preparedCover(visibleCover.id)?.thumb
+    )
+      limit = Math.min(limit, 420);
     // Don't stall on a missing scan. Keep its request alive to replace the
     // generated print if it arrives after the first frame.
     signal.throwIfAborted();

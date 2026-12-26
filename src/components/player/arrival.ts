@@ -15,4 +15,7 @@ export const ShelfLift = createContext<{
   lifting: boolean;
 } | null>(null);
 
-export const ViewerReady = createContext<(() => void) | null>(null);
+export const ViewerReady = createContext<{
+  arrived: (canvas: HTMLCanvasElement | null) => void;
+  landed: boolean;
+} | null>(null);

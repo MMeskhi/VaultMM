@@ -26,12 +26,14 @@ export async function listAlbums() {
   const db = await database();
   const back = alias(photos, "back");
   const disc = alias(photos, "disc");
+  const sleeve = alias(photos, "sleeve");
   return db
     .select({
       ...publicFields,
       count: discCount,
       back: back.id,
       firstDisc: disc.id,
+      sleeve: sleeve.id,
       label: sql<string>`${albums.details}->>'label'`,
       catalogNumber: sql<string>`${albums.details}->>'catalogNumber'`,
       packaging: sql<AlbumInput["packaging"]>`${albums.details}->>'packaging'`,
@@ -41,6 +43,10 @@ export async function listAlbums() {
     .from(albums)
     .leftJoin(photos, frontCover)
     .leftJoin(back, and(eq(back.albumId, albums.id), eq(back.role, "Back")))
+    .leftJoin(
+      sleeve,
+      and(eq(sleeve.albumId, albums.id), eq(sleeve.role, "Slipcase front")),
+    )
     .leftJoin(disc, and(eq(disc.albumId, albums.id), eq(disc.role, "Disc 1")))
     .where(eq(albums.published, true))
     .orderBy(

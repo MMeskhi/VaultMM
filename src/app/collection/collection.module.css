@@ -723,13 +723,28 @@
     z-index: 50;
     overflow: hidden;
     touch-action: none;
-    transition: opacity 240ms ease-in-out;
+    transition: opacity 190ms ease-in-out;
 }
 .lift[data-reveal="true"] {
     opacity: 0;
     pointer-events: none;
 }
-.lift::before {
+.lift[data-entered="true"] {
+    position: absolute;
+    pointer-events: none;
+    touch-action: auto;
+}
+.wash {
+    transition: opacity 220ms ease-out;
+}
+.liftCredits {
+    position: relative;
+    animation: wash 300ms 380ms ease-out both;
+}
+.lift[data-entered="true"] .wash {
+    opacity: 0;
+}
+.wash::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -738,7 +753,7 @@
         var(--color-field),
         var(--color-paper)
     );
-    animation: wash 620ms ease-in-out both;
+    animation: wash 400ms ease-in-out both;
 }
 @keyframes wash {
     0%,
@@ -766,15 +781,16 @@
     height: 100%;
     transform-style: preserve-3d;
     --pull-scale: calc(var(--scale) * 1.07);
-    animation: pull 1100ms both;
+    will-change: transform;
+    animation: pull 960ms both;
 }
 /* On narrow screens, make room for the diagonal and the corner that
    swings out to the right. Leave the shelf and viewer poses untouched. */
 @media (width <= 48rem) {
     .case {
         animation:
-            pull 1100ms both,
-            frameTurn 1100ms ease-in-out both;
+            pull 960ms both,
+            frameTurn 960ms ease-in-out both;
     }
 }
 @keyframes frameTurn {
@@ -796,7 +812,7 @@
     0% {
         transform: translate(var(--x), var(--y)) perspective(var(--perspective))
             rotateX(var(--tilt)) rotateY(0deg) rotateZ(-90deg)
-            scale3d(var(--scale), var(--scale), var(--scale)) translateX(50%);
+            scale3d(var(--scale), var(--scale), var(--scale)) translateX(50%) translateZ(0);
         animation-timing-function: ease-out;
     }
     21% {
@@ -807,12 +823,13 @@
             perspective(var(--perspective)) rotateX(77deg) rotateY(0deg)
             rotateZ(-90deg)
             scale3d(var(--pull-scale), var(--pull-scale), var(--pull-scale))
-            translateX(50%);
+            translateX(50%) translateZ(0);
         animation-timing-function: cubic-bezier(0.28, 0.07, 0.18, 1);
     }
     100% {
-        transform: translate(0, 0) perspective(var(--perspective)) rotateX(8deg)
-            rotateY(12deg) rotateZ(3.15deg) scale3d(1, 1, 1) translateX(0);
+        transform: translate(0, 0) perspective(var(--perspective)) rotateX(var(--rx))
+            rotateY(var(--ry)) rotateZ(var(--rz)) scale3d(1, 1, 1) translateX(0)
+            translateZ(var(--face-z));
     }
 }
 .cover,
@@ -831,14 +848,23 @@
     overflow-wrap: anywhere;
     overflow: hidden;
     box-shadow:
-        5px 18px 24px #16191c38,
-        1px 3px 4px #03040666;
+        6px 12px 22px #17211330,
+        1px 3px 4px #1721132e;
+}
+.fullCover {
+    position:absolute;
+    inset:0;
+    background: center / 100% 100% no-repeat;
+    animation: sharpen 140ms ease-out;
+}
+@keyframes sharpen {
+    from { opacity: 0; }
 }
 .cover > div,
 .cover::after {
     position: absolute;
     inset: 0;
-    background-size: cover;
+    background-size: 100% 100%;
     background-position: center;
 }
 .cover::after {
@@ -858,20 +884,28 @@
         #fff3 48%,
         transparent 63%
     );
-    animation: gleam 2.5s ease-in-out infinite;
+    animation: gleam 1.7s ease-in-out both;
+}
+.case[data-jewel="true"] .cover {
+    background: #292928;
+    box-shadow:
+        inset 0 0 0 calc(1.3 * var(--mm)) #b7b9b7,
+        6px 12px 22px #17211330,
+        1px 3px 4px #1721132e;
 }
 .case[data-jewel="true"] .cover > div {
-    inset: 1.5% 2% 1.5% 12%;
+    /* The 122 × 121 mm insert is 7.5 mm right of the hinge assembly's center. */
+    inset: calc(2 * var(--mm)) calc(2.5 * var(--mm)) calc(2 * var(--mm)) calc(17.5 * var(--mm));
 }
 .case[data-jewel="true"] .cover::after {
     border: 3px ridge #eeeff4ab;
     background: repeating-linear-gradient(
             90deg,
             #201e22,
-            #464549 1px,
-            #201e22 2px
+            #49484a calc(var(--mm) * 0.46),
+            #201e22 var(--mm)
         )
-        left / 12% 100% no-repeat;
+        left / calc(16 * var(--mm) - 3px) 100% no-repeat;
 }
 @keyframes gleam {
     from {
