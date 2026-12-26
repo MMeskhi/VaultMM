@@ -1,7 +1,13 @@
 import type { PublicAlbum } from "../db/catalog";
 
 export const views = ["Shelf", "Grid", "List"] as const;
-export const sorts = ["Artist", "Year", "Date added", "Custom"] as const;
+export const sorts = [
+  "Artist",
+  "Year",
+  "Rating",
+  "Date added",
+  "Custom",
+] as const;
 export type Preferences = {
   view: (typeof views)[number];
   sort: (typeof sorts)[number];
@@ -56,6 +62,10 @@ export function browse(
     const rank = (a: PublicAlbum) => positions.get(a.id) ?? order.length;
     return matches.sort((a, b) => rank(a) - rank(b) || byArtist(a, b));
   }
+  if (sort === "Rating")
+    return matches.sort(
+      (a, b) => Number(b.rating) - Number(a.rating) || byArtist(a, b),
+    );
   if (sort === "Year") {
     const year = (a: PublicAlbum) =>
       Number(a.year || a.releaseYear) || Infinity;

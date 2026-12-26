@@ -4,7 +4,7 @@ import { ArchiveMotion } from "@/components/archive-motion";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VaultMM — Analog Archive 1999",
+  title: "VaultMM — Analog Archive",
   description: "Mikheil Meskhi’s personal collection of physical media.",
 };
 

@@ -17,6 +17,18 @@ test("parses track lines and keeps titles and duplicates in order", () => {
   assert.equal(tracks.safeParse(parseTracks("Track 3:61")).success, false);
 });
 
+test("ratings use half steps from one to five and favorites belong to individual tracks", () => {
+  const { rating, discs } = albumInput.shape;
+  for (const n of ["", "1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5"])
+    assert.equal(rating.parse(n), n);
+  for (const n of ["0.5", "3.1", "5.5", "6"])
+    assert.equal(rating.safeParse(n).success, false);
+  const tracks = [
+    { title: "Intro", duration: "" },
+    { title: "Intro", duration: "", favorite: true },
+  ];
+  assert.deepEqual(discs.element.shape.tracks.parse(tracks), tracks);
+});
 test("chooses artwork slots by physical packaging and number of discs", () => {
   const roles = slots("Digipak", 2);
   assert.ok(roles.includes("Inside left") && roles.includes("Disc 2"));

@@ -51,6 +51,7 @@ export const albumInput = z.object({
           .array(
             z.object({
               title: text.min(1),
+              favorite: z.boolean().optional(),
               duration: z.string().regex(/^(?:\d{1,3}:[0-5]\d)?$/),
             }),
           )
@@ -60,7 +61,7 @@ export const albumInput = z.object({
     .min(1)
     .max(20),
   review: z.string().trim().max(10000),
-  rating: z.string().regex(/^[1-5]?$/),
+  rating: z.string().regex(/^(?:[1-4](?:\.5)?|5)?$/),
   acquired: z.union([z.iso.date(), z.literal("")]),
   price: text,
   shop: text,

@@ -22,6 +22,7 @@ import {
   sorts,
   views,
 } from "@/catalog/shelf";
+import { CatalogMenu } from "@/components/ui/catalog-menu";
 import type { PublicAlbum } from "@/db/catalog";
 import styles from "./collection.module.css";
 import { Shelf } from "./shelf";
@@ -120,6 +121,15 @@ const Cards = memo(function Cards({
                 >
                   {album.artist}
                 </p>
+                {album.rating && (
+                  <span
+                    className={styles.score}
+                    role="img"
+                    aria-label={`Rating ${album.rating} out of 5`}
+                  >
+                    ★ {album.rating} / 5
+                  </span>
+                )}
               </div>
               {!grid && (
                 <>
@@ -160,7 +170,85 @@ const Cards = memo(function Cards({
   );
 });
 
+function SortTools({
+  sort,
+  minimum,
+  onSort,
+  onMinimum,
+}: {
+  sort: Preferences["sort"];
+  minimum: number;
+  onSort: (name: Preferences["sort"]) => void;
+  onMinimum: (value: number) => void;
+}) {
+  return (
+    <CatalogMenu
+      active={!!minimum}
+      label={`Sort and filter, sorted by ${sort}${minimum ? `, rated ${minimum} or higher` : ""}`}
+      summary={
+        <>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <path d="M1 6h5m4 0h9M1 14h10m4 0h4" />
+            <circle cx="8" cy="6" r="2" />
+            <circle cx="13" cy="14" r="2" />
+          </svg>
+          {sort}
+        </>
+      }
+    >
+      <fieldset>
+        <legend className="label">Sort by</legend>
+        {sorts.map((name) => (
+          <label key={name}>
+            <input
+              type="radio"
+              name="sort"
+              checked={sort === name}
+              onChange={() => onSort(name)}
+            />
+            {name}
+            <small>
+              {
+                {
+                  Artist: "A–Z",
+                  Year: "Oldest first",
+                  Rating: "Highest first",
+                  "Date added": "Newest first",
+                  Custom: "My order",
+                }[name]
+              }
+            </small>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset data-minimum="">
+        <legend className="label">Minimum rating</legend>
+        {[0, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((value) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="minimum"
+              checked={minimum === value}
+              onChange={() => onMinimum(value)}
+            />
+            {value || "All"}
+          </label>
+        ))}
+      </fieldset>
+    </CatalogMenu>
+  );
+}
+
 export function Collection({ albums }: { albums: PublicAlbum[] }) {
+  const [minimum, setMinimum] = useState(0);
   const [restored, setRestored] = useState(false);
   const [settings, setSettings] = useState(() => preferences());
   const [arranging, setArranging] = useState(false);
@@ -265,11 +353,15 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
   const results = useMemo(
     () =>
       browse(
-        arranging ? albums : subset,
+        arranging
+          ? albums
+          : minimum
+            ? subset.filter((a) => Number(a.rating) >= minimum)
+            : subset,
         { sort, order },
         arranging ? "" : deferredQuery,
       ),
-    [albums, subset, sort, order, deferredQuery, arranging],
+    [albums, subset, sort, order, deferredQuery, arranging, minimum],
   );
   return (
     <>
@@ -341,46 +433,35 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
                   )}
                 </svg>
               </button>
-              <label className={styles.sort}>
-                <select
-                  aria-label="Sort by"
-                  value={sort}
-                  onChange={(e) =>
-                    change({ sort: e.target.value as Preferences["sort"] })
-                  }
-                >
-                  {sorts.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center gap-1"
-                >
-                  {sort}
-                  <svg
-                    aria-hidden="true"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                  >
-                    <path d="M8 1v13m-5-5 5 5 5-5" />
-                  </svg>
-                </span>
-              </label>
+              <SortTools
+                sort={sort}
+                minimum={minimum}
+                onSort={(sort) => change({ sort })}
+                onMinimum={(value) => {
+                  setMinimum(value);
+                  remember("");
+                }}
+              />
             </div>
           </>
         )}
       </div>
+      {!!minimum && !arranging && (
+        <button
+          type="button"
+          className={styles.chip}
+          onClick={() => setMinimum(0)}
+          aria-label="Clear rating filter"
+        >
+          ★ {minimum} and up ×
+        </button>
+      )}
       {filter && !arranging && (
         <Link
           href={
             query ? `/collection?q=${encodeURIComponent(query)}` : "/collection"
           }
-          className="inline-flex min-h-11 items-center gap-3 text-sm hover:text-focus wrap-anywhere"
+          className={styles.chip}
           aria-label={`Clear ${group} filter ${filter}`}
         >
           <span className="label text-muted">{group}</span>
@@ -418,7 +499,15 @@ export function Collection({ albums }: { albums: PublicAlbum[] }) {
         {!results.length ? (
           <div className="border-y border-rule bg-secondary/50 py-16 text-center">
             <h2 className="font-display text-3xl">No matching albums</h2>
-            {filter && !query ? (
+            {minimum ? (
+              <button
+                type="button"
+                className="underline"
+                onClick={() => setMinimum(0)}
+              >
+                Clear rating filter
+              </button>
+            ) : filter && !query ? (
               <Link href="/collection" className="underline underline-offset-4">
                 Show all albums
               </Link>

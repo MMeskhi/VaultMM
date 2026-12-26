@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { memo, useMemo } from "react";
+import { CatalogMenu } from "@/components/ui/catalog-menu";
 import type { DashboardCopy } from "@/db/catalog";
 import { defaults, filters, type Options, sorts, statuses } from "./dashboard";
 
@@ -161,23 +162,38 @@ export function Tools({
             className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
           />
         </label>
-        {(["filter", "sort"] as const).map((field) => (
-          <select
-            key={field}
-            aria-label={field === "filter" ? "Filter albums" : "Sort albums"}
-            value={options[field]}
-            className="min-h-11 min-w-0 border border-keyline bg-field px-3 text-sm"
-            onChange={(e) => change({ ...options, [field]: e.target.value })}
-          >
-            {Object.entries(field === "filter" ? filters : sorts).map(
-              ([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ),
-            )}
-          </select>
-        ))}
+        {(["filter", "sort"] as const).map((field) => {
+          const title = field === "filter" ? "Filter albums" : "Sort albums";
+          const choices: Record<string, string> =
+            field === "filter" ? filters : sorts;
+          const selected = options[field];
+          return (
+            <CatalogMenu
+              key={field}
+              active={selected !== defaults[field]}
+              alignStart={field === "filter"}
+              label={`${title}, ${choices[selected]}`}
+              summary={
+                <span className="truncate text-sm">{choices[selected]}</span>
+              }
+            >
+              <fieldset>
+                <legend className="label">{title}</legend>
+                {Object.entries(choices).map(([key, label]) => (
+                  <label key={key}>
+                    <input
+                      type="radio"
+                      name={field}
+                      checked={selected === key}
+                      onChange={() => change({ ...options, [field]: key })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            </CatalogMenu>
+          );
+        })}
       </div>
       <div className="flex min-h-12 items-center justify-between gap-2 text-sm text-muted">
         <span role="status">

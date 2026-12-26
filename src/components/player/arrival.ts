@@ -7,7 +7,7 @@ export type Lift = {
   album: PublicAlbum;
   jewel: boolean;
   print: HTMLCanvasElement | null;
-  style: CSSProperties;
+  placement: (stage: DOMRect) => CSSProperties;
 };
 
 export const ShelfLift = createContext<{
@@ -15,6 +15,4 @@ export const ShelfLift = createContext<{
   lifting: boolean;
 } | null>(null);
 
-export const ViewerReady = createContext<((stage: DOMRect) => void) | null>(
-  null,
-);
+export const ViewerReady = createContext<(() => void) | null>(null);

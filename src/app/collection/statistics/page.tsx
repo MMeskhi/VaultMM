@@ -48,7 +48,7 @@ function Figures({ stats, owner }: { stats: Stats; owner: boolean }) {
             ? stats.spending.map(({ currency, cents, count }) => (
                 <div key={currency}>
                   {amount.format(cents / 100)}{" "}
-                  <span className="label">{currency || "Unmarked"}</span>
+                  <span className="label">{currency}</span>
                   {owner && (
                     <p className="text-sm tracking-normal font-sans text-muted mb-2">
                       Owner only · Average {amount.format(cents / count / 100)}{" "}
@@ -185,7 +185,7 @@ function Albums({
               <p className="font-medium">{copy.title}</p>
               <p className="text-sm text-muted">{copy.artist}</p>
             </div>
-            {rated && <span className="font-mono">{copy.rating} / 5</span>}
+            {rated && <span className="font-mono">★ {copy.rating} / 5</span>}
             <span aria-hidden="true">↗</span>
           </Link>
         ))
@@ -202,11 +202,11 @@ export default async function Statistics() {
   await connection();
   const [stats, owner] = await Promise.all([collectionStatistics(), isOwner()]);
   return (
-    <main className="mx-auto max-w-page px-margin">
+    <main data-catalog="" className="mx-auto max-w-page px-margin">
       <ArchiveHeader page="statistics" />
       <header className={`print-band ${styles.masthead}`}>
         <div>
-          <p className="folio mb-6">
+          <p className="folio mb-5">
             <b>Vol. 01</b> Collection report
           </p>
           <h1>Statistics</h1>

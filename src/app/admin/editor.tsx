@@ -830,7 +830,11 @@ export function Editor({ entry, hosted, copies }: Props) {
         }}
       >
         {preview ? (
-          <Viewer copy={preview} closePreview={() => dialog.current?.close()} />
+          <Viewer
+            copy={preview}
+            rating={album.rating}
+            closePreview={() => dialog.current?.close()}
+          />
         ) : (
           <div className="bg-paper p-6">
             <h2 className="font-display text-3xl">Unsaved changes</h2>

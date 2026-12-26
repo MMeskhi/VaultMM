@@ -203,16 +203,22 @@
 .actions em {
   font: italic 500 1em var(--font-display);
 }
-.actions svg {
+.tab {
   position: relative;
-  width: var(--tab);
-  height: auto;
-  aspect-ratio: 1;
-  padding: 0.7em;
+  z-index: 1;
+  flex: 0 0 var(--tab);
   background: var(--color-signal);
   transition: background-color 180ms;
 }
-.actions a:is(:hover, :focus-visible) svg {
+.actions svg {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: calc(var(--tab) * 0.24);
+}
+.actions a:is(:hover, :focus-visible) .tab {
   background: var(--color-focus);
 }
 .actions a:focus-visible,
@@ -220,16 +226,24 @@
   outline-color: var(--color-ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .actions path {
+  .actions svg {
     transition: transform 260ms var(--ease-turn);
   }
-  .actions a:is(:hover, :focus-visible) path {
-    transform: translateX(5px);
+  .actions a:is(:hover, :focus-visible) svg {
+    transform: translateX(4px);
   }
   /* The vermilion tab acts as the sleeve for a miniature pressed disc. */
+  .slot {
+    position: absolute;
+    right: var(--tab);
+    width: var(--tab);
+    aspect-ratio: 1;
+    overflow: hidden;
+  }
   .token {
     position: absolute;
-    right: calc(0.13 * var(--tab));
+    top: 13%;
+    right: -87%;
     width: calc(0.74 * var(--tab));
     aspect-ratio: 1;
     border-radius: 50%;
@@ -260,12 +274,15 @@
       );
     transition: transform 540ms var(--ease-turn);
   }
-  .actions a:is(:hover, :focus-visible) .token {
+  /* Hold the disc through pointer release and the navigation snapshot. */
+  .actions a:is(:hover, :focus-visible, :active) .token {
     transform: translateX(-87%) rotate(-115deg);
   }
-  .actions a:active .token {
-    transform: translateX(0) rotate(30deg);
-    transition-duration: 110ms;
+  @media (hover: none) {
+    [data-load-disc] .slot .token {
+      transition: none;
+      transform: translateX(-87%) rotate(-115deg);
+    }
   }
 }
 .imprint {

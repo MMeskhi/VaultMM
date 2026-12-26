@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useLayoutEffect } from "react";
 import {
   cachedSpine,
   coverPalette,
@@ -65,17 +65,32 @@ async function render(
   }
 
   binding.setAttribute("data-loading", "");
-  // Keep slow connections usable. A late scan can still replace the neutral print.
-  const fallback = window.setTimeout(() => {
-    if (!signal.aborted && !canvas.width)
-      paint(binding, canvas, album, neutral);
-  }, 1400);
+  // Give slow scans a legible label before the poster clears the shelf.
+  const fallback = window.setTimeout(
+    () => {
+      if (!signal.aborted && !canvas.width)
+        paint(binding, canvas, album, neutral);
+    },
+    document.documentElement.dataset.cabinet === "down" ? 160 : 1400,
+  );
   try {
     const [, print] = await Promise.all([
       fonts,
       spineArtwork(front, back, signal),
     ]);
-    if (!signal.aborted) paint(binding, canvas, album, print ?? neutral);
+    if (!signal.aborted) {
+      const firstPrint = !canvas.width;
+      paint(binding, canvas, album, print ?? neutral);
+      if (
+        firstPrint &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        binding.animate([{ opacity: 0.25 }, { opacity: 1 }], {
+          duration: 220,
+          easing: "ease-out",
+        });
+      }
+    }
   } finally {
     clearTimeout(fallback);
   }
@@ -85,32 +100,54 @@ export function useShelfPrints(
   row: RefObject<HTMLDivElement | null>,
   albums: PublicAlbum[],
 ) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = row.current;
     if (!root) return;
     const copies = new Map(albums.map((album) => [album.id, album]));
     const requests = new Map<Element, AbortController>();
     let disposed = false;
+    function start(binding: HTMLElement) {
+      if (requests.has(binding)) return;
+      const canvas = binding.querySelector("canvas");
+      const album = copies.get(binding.dataset.binding ?? "");
+      if (!canvas || !album) return;
+      const request = new AbortController();
+      requests.set(binding, request);
+      void render(binding, canvas, album, request.signal);
+    }
+
+    // View transitions can defer intersection reports until after the reveal.
+    // Measure whole stacks before writing any canvas or style properties.
+    const left = root.scrollLeft;
+    const right = left + root.clientWidth;
+    const visible = Array.from(root.children).filter(
+      (stack) =>
+        stack instanceof HTMLElement &&
+        stack.offsetLeft < right &&
+        stack.offsetLeft + stack.offsetWidth > left,
+    );
+    for (const stack of visible) {
+      for (const binding of stack.querySelectorAll<HTMLElement>(
+        "[data-binding]",
+      ))
+        start(binding);
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (disposed) return;
         for (const { target, isIntersecting } of entries) {
           if (!(target instanceof HTMLElement)) continue;
-          const canvas = target.querySelector("canvas");
-          const album = copies.get(target.dataset.binding ?? "");
-          if (!canvas || !album) continue;
-          requests.get(target)?.abort();
-          if (!isIntersecting) {
-            requests.delete(target);
-            target.removeAttribute("data-loading");
-            target.removeAttribute("data-painted");
-            // Free the backing store without retaining decoded images.
-            if (canvas.width) canvas.width = 0;
+          if (isIntersecting) {
+            start(target);
             continue;
           }
-          const request = new AbortController();
-          requests.set(target, request);
-          void render(target, canvas, album, request.signal);
+          requests.get(target)?.abort();
+          requests.delete(target);
+          target.removeAttribute("data-loading");
+          target.removeAttribute("data-painted");
+          // Free the backing store without retaining decoded images.
+          const canvas = target.querySelector("canvas");
+          if (canvas?.width) canvas.width = 0;
         }
       },
       { root, rootMargin: "120px" },

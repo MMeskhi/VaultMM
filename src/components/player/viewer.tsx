@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
 import {
   type CSSProperties,
   useContext,
@@ -19,6 +18,7 @@ import { Reader, type ReaderHandle } from "./reader";
 import type { Mode, Player } from "./scene";
 import { actions } from "./structure";
 import styles from "./viewer.module.css";
+import { ViewerHeading } from "./viewer-heading";
 
 const paths = {
   zoomIn: "M5 12h14M12 5v14",
@@ -49,9 +49,11 @@ function Icon({ name }: { name: keyof typeof paths }) {
 
 export function Viewer({
   copy,
+  rating,
   closePreview,
 }: {
   copy: Copy;
+  rating?: string;
   closePreview?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -73,12 +75,7 @@ export function Viewer({
   const onReady = useContext(ViewerReady);
   useEffect(() => {
     if (closePreview || !onReady || status === "loading") return;
-    // Let React expose the rendered canvas (or static fallback) before
-    // the shelf cover fades. Measure the actual stage for wrapped titles.
-    const frame = requestAnimationFrame(() => {
-      const stage = canvas.current?.parentElement;
-      if (stage) onReady(stage.getBoundingClientRect());
-    });
+    const frame = requestAnimationFrame(() => onReady());
     return () => cancelAnimationFrame(frame);
   }, [closePreview, onReady, status]);
   const held = mode === "held";
@@ -158,36 +155,12 @@ export function Viewer({
       className={styles.table}
       style={tint ? ({ "--art": tint } as CSSProperties) : undefined}
     >
-      <header className={styles.index}>
-        {closePreview ? (
-          <Button variant="text" onClick={closePreview}>
-            ← Back to editor
-          </Button>
-        ) : (
-          <Link
-            href="/collection"
-            className="inline-flex min-h-11 items-center gap-2 font-medium hover:text-focus"
-          >
-            <span aria-hidden="true">←</span> Collection
-          </Link>
-        )}
-        <p className="label text-right">
-          <span className="hidden sm:inline">
-            {copy.catalogNumber && <>{copy.catalogNumber} / </>}
-          </span>
-          {packaging}
-          {packaging === "Digipak" && copy.layout?.panels
-            ? ` · ${copy.layout.panels} panels`
-            : ""}{" "}
-          · {count} {count === 1 ? "disc" : "discs"}
-        </p>
-      </header>
-      <div className={styles.credit}>
-        <p>{artist}</p>
-        <h1 className="font-display text-[clamp(2.35rem,5.1vw,5rem)] leading-[.98] tracking-[-.055em]">
-          {title}
-        </h1>
-      </div>
+      <ViewerHeading
+        copy={copy}
+        count={count}
+        closePreview={closePreview}
+        rating={rating}
+      />
       <div className={styles.stage} data-public={closePreview ? undefined : ""}>
         {!ready &&
           (cover ? (

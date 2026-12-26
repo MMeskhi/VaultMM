@@ -9,13 +9,29 @@ let release: (() => void) | undefined;
 let pan: ViewTransition | undefined;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function changePage(href: string, navigate: () => void) {
+function changePage(href: string, navigate: () => void, loadDisc = false) {
   if (!document.startViewTransition || reduced()) return false;
   const root = document.documentElement;
   const from = location.pathname;
   const to = new URL(href, location.href).pathname;
   const direction = from === "/" ? "down" : to === "/" ? "up" : null;
   pan?.skipTransition();
+  root.toggleAttribute("data-load-disc", loadDisc);
+  if (loadDisc) {
+    // Capture the actual hover offset, including taps and mid-hover clicks.
+    const arrow = document.querySelector("[data-browse-arrow]");
+    const tab = arrow?.parentElement?.getBoundingClientRect();
+    const body = document
+      .querySelector(".volume-body")
+      ?.getBoundingClientRect();
+    if (arrow && tab && body) {
+      root.style.setProperty(
+        "--arrow-return",
+        `${tab.left - arrow.getBoundingClientRect().left}px`,
+      );
+      root.style.setProperty("--button-clip", `${body.top - tab.top}px`);
+    }
+  }
   if (direction) root.dataset.cabinet = direction;
   else delete root.dataset.cabinet;
   const transition = document.startViewTransition(
@@ -55,6 +71,9 @@ function changePage(href: string, navigate: () => void) {
       window.removeEventListener("wheel", skip);
       if (pan !== transition) return;
       pan = undefined;
+      root.removeAttribute("data-load-disc");
+      root.style.removeProperty("--arrow-return");
+      root.style.removeProperty("--button-clip");
       delete root.dataset.cabinet;
     };
     void transition.finished.then(clear, clear);
@@ -65,8 +84,12 @@ function changePage(href: string, navigate: () => void) {
 export function ArchiveLink({
   href,
   onNavigate,
+  loadDisc,
   ...props
-}: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
+}: Omit<ComponentProps<typeof Link>, "href"> & {
+  href: string;
+  loadDisc?: boolean;
+}) {
   const router = useRouter();
   return (
     <Link
@@ -77,7 +100,7 @@ export function ArchiveLink({
         ((event) => {
           if (
             location.pathname !== href &&
-            changePage(href, () => router.push(href))
+            changePage(href, () => router.push(href), loadDisc)
           )
             event.preventDefault();
         })

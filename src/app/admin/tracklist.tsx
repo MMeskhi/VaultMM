@@ -6,7 +6,7 @@ import { type Disc, parseTracks } from "@/catalog/album";
 const empty = { title: "", duration: "" };
 const input = "min-w-0 w-full border border-rule bg-field p-2.5 text-base";
 const row =
-  "grid grid-cols-[2rem_minmax(0,1fr)_5rem_2.75rem] items-center gap-1 sm:gap-3";
+  "grid grid-cols-[1.3rem_minmax(0,1fr)_4.5rem_2.25rem_2rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_2.75rem_2.75rem] items-center gap-1 sm:gap-3";
 
 type Track = Disc["tracks"][number];
 
@@ -162,8 +162,18 @@ function TrackRow({
       />
       <button
         type="button"
+        aria-pressed={!!track.favorite}
+        aria-label={`Favorite ${label} ${track.title}`}
+        disabled={!track.title.trim()}
+        onClick={() => setTrack({ ...track, favorite: !track.favorite })}
+        className="h-11 text-2xl text-muted hover:text-focus aria-pressed:text-focus disabled:opacity-35"
+      >
+        {track.favorite ? "★" : "☆"}
+      </button>
+      <button
+        type="button"
         aria-label={`Remove ${label}`}
-        className="size-11 text-xl text-muted hover:text-focus disabled:opacity-30"
+        className="h-11 text-xl text-muted hover:text-focus disabled:opacity-30"
         disabled={count === 1 && !track.title && !track.duration}
         onClick={() => replace([])}
       >

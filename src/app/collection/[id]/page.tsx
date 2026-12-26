@@ -13,6 +13,7 @@ export default async function AlbumPage({
     <main className="wrap-anywhere">
       <Viewer
         key={album.id}
+        rating={album.rating}
         copy={{
           ...spineDetails(album),
           discNames: album.discs.map((disc) => disc.name),
@@ -39,7 +40,6 @@ export default async function AlbumPage({
               Label: album.label,
               Catalog: album.catalogNumber,
               Barcode: album.barcode,
-              Rating: album.rating && `${album.rating}/5`,
             }).map(
               ([key, value]) =>
                 value && (
@@ -74,7 +74,18 @@ export default async function AlbumPage({
                         {String(index + 1).padStart(2, "0")}
                       </span>
                     )}
-                    {track.title}
+                    <span>
+                      {track.title}{" "}
+                      {track.favorite && (
+                        <span
+                          className="text-focus"
+                          role="img"
+                          aria-label="Favorite track"
+                        >
+                          ★
+                        </span>
+                      )}
+                    </span>
                     <span className="ml-auto shrink-0 font-mono text-sm text-muted">
                       {track.duration}
                     </span>

@@ -35,7 +35,9 @@ To change multiple copies, filter the list, tap **Select**, check the copies and
 
 To remove test entries, open **My albums**, tap **Select**, choose up to 50 copies and tap **Delete…**. Check the edition, last edit and publication status before choosing **Delete permanently**. This removes each selected copy, its stored photos and notes, and its unfinished edits in this browser. You can’t undo it. If file removal is interrupted, choose **Retry cleanup** in **My albums**. Your original camera photos are unaffected.
 
-**Collection → Statistics** shows public totals by currency for published copies. Enter a price like `35 GEL` or `$12.50`. Unmarked amounts appear separately. Notes and ambiguous prices are skipped. A single price in a currency can be inferred from its total, as can a price from a change in totals. Only the owner sees the average. Acquisition dates determine the growth chart and the most recent purchases. The page omits exact dates and shops.
+**Album ratings and favorites** — Give an album 1 to 5 stars in half steps or leave it unrated. In Tracklist, tap a star next to a song to mark a public favorite. Use the collection sort menu to sort by rating or set a minimum score.
+
+**Collection → Statistics** shows public totals by currency for published copies. Enter a price like `35 GEL` or `$12.50`. Amounts without a currency count as USD, including previously saved prices. Notes and ambiguous prices are skipped. A single price in a currency can be inferred from its total, as can a price from a change in totals. Only the owner sees the average. Acquisition dates determine the growth chart and the most recent purchases. The page omits exact dates and shops.
 
 **Save draft** keeps an album private. **Save draft & scan next** starts another entry and lists recent saves in this tab. **Publish…** opens a separate confirmation. On a public entry, **Save changes** updates the public album and **Make private…** removes it from public view.
 

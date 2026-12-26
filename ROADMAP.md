@@ -35,7 +35,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Local album list, creation, editing, drafts, publishing and unpublishing.
 - [x] Manually enter identifiers, years, genres, formats, packaging, disc titles and tracklists.
 - [x] Package-specific photo slots, individual disc faces and multiple booklet pages. Process uploaded photos with Sharp.
-- [x] Public review and rating. Keep the exact acquisition date, shop, condition and notes private. Published prices contribute to public totals.
+- [x] Public review, half-star album ratings, rating sort and filter, and favorite track stars. Keep the exact acquisition date, shop, condition and notes private. Published prices contribute to public totals.
 - [x] Published gallery and album detail pages with artwork and tracklists.
 - [x] Generate a color-matched spine from cover artwork and edition details across all packaging types. Show an enlarged preview in the editor and on the public album page.
 - [x] Guide camera capture and file cropping with packaging-specific frames. Preview staged photos and adjust crops before saving.
@@ -92,7 +92,7 @@ Defer AI recognition of front covers. Barcode testing was successful enough to p
 - [x] Share a search with `/collection?q=…` and sort by artist, year, date added or a custom order saved in the current browser.
 - [ ] Expand artist, genre and decade filtering with more browsing controls and a random album picker.
 - [x] Tint the album viewer with the cover color and respect reduced motion.
-- [x] Show statistics for published albums and distinct artists, public spending by currency, owner-only averages, most collected artists, genres, decades, growth, recent acquisitions and top ratings. Use the published disc count on the homepage.
+- [x] Show statistics for published albums and distinct artists, public spending by currency (USD for unmarked prices), owner-only averages, most collected artists, genres, decades, growth, recent acquisitions and top ratings. Use the published disc count on the homepage.
 
 ## 5. Physical viewer
 

@@ -113,52 +113,44 @@ function useShelfOpen(
       event.preventDefault();
       router.prefetch(path, { kind: "full" });
       const rect = spine.getBoundingClientRect();
-      // Meet the cover in the viewer's preview stage, above the mobile controls.
-      const phone = window.matchMedia("(max-width: 48rem)").matches;
-      const stage = phone
-        ? Math.min(innerWidth * 0.96, innerHeight * 0.44)
-        : Math.min(736, Math.max(336, innerHeight * 0.56));
-      const center =
-        (phone ? 120 : 92 + Math.min(64, innerWidth * 0.045)) + stage / 2;
-      const width = phone
-        ? innerWidth * 0.92
-        : Math.min(innerWidth * 0.96, 1312);
-      const unit = stage / closedHeight(width / stage);
       const jewel = dimensions(album).jewel && !album.layout?.slipcase;
       const frame = photoFrame(
         album.packaging,
         album.layout?.slipcase ? "Slipcase front" : "Front",
         album.count,
       );
-      const size = (jewel ? 142 : frame.width) * unit;
-      const height = (jewel ? 125 : frame.height) * unit;
-      // The upright case's left edge spans the horizontal shelf slot.
-      const scale = rect.width / height;
-      const perspective = 510 * unit;
-      // Match the sliver of cover already visible on a top or hovered case.
-      const rise =
-        spine.querySelector(`.${styles.topFace}`)?.getBoundingClientRect()
-          .height ?? 0;
-      const tilt = Math.acos(
-        Math.min(1, rise * (1 / (size * scale) + 1 / perspective)),
-      );
+      const color = getComputedStyle(spine).getPropertyValue("--print-base");
+      const ink = getComputedStyle(spine).getPropertyValue("--print-ink");
+      const rise = spine.firstElementChild?.getBoundingClientRect().height ?? 0;
       begin({
         album,
         jewel,
         print: liftPrint(spine, album),
-        style: {
-          "--size": `${size}px`,
-          "--height": `${height}px`,
-          "--perspective": `${perspective}px`,
-          "--tilt": `${tilt}rad`,
-          "--x": `${rect.left + rect.width / 2 - innerWidth / 2}px`,
-          "--center": `${center}px`,
-          "--y": `${rect.top - center}px`,
-          "--scale": scale,
-          "--depth": `${rect.height / scale}px`,
-          "--color": getComputedStyle(spine).getPropertyValue("--print-base"),
-          "--ink": getComputedStyle(spine).getPropertyValue("--print-ink"),
-        } as CSSProperties,
+        placement(stage) {
+          const center = stage.top + stage.height / 2;
+          const unit = stage.height / closedHeight(stage.width / stage.height);
+          const size = (jewel ? 142 : frame.width) * unit;
+          const height = (jewel ? 125 : frame.height) * unit;
+          // The upright case's left edge spans the horizontal shelf slot.
+          const scale = rect.width / height;
+          const perspective = 510 * unit;
+          // Match the sliver of cover already visible on a top or hovered case.
+          const tilt = Math.acos(
+            Math.min(1, rise * (1 / (size * scale) + 1 / perspective)),
+          );
+          return {
+            "--size": `${size}px`,
+            "--height": `${height}px`,
+            "--perspective": `${perspective}px`,
+            "--tilt": `${tilt}rad`,
+            "--x": `${rect.left + rect.width / 2 - stage.left - stage.width / 2}px`,
+            "--y": `${rect.top - center}px`,
+            "--scale": scale,
+            "--depth": `${rect.height / scale}px`,
+            "--color": color,
+            "--ink": ink,
+          } as CSSProperties;
+        },
       });
     },
     [remember, row, router, begin, cancel],
@@ -187,7 +179,7 @@ const Spine = memo(function Spine({
       href={`/collection/${album.id}`}
       prefetch={false}
       draggable={false}
-      aria-label={`Open ${album.title} by ${album.artist}`}
+      aria-label={`Open ${album.title} by ${album.artist}${album.rating ? `, rated ${album.rating} out of 5` : ""}`}
       aria-current={active}
       title={`${album.artist} · ${album.title}`}
       className={styles.slot}
@@ -246,6 +238,9 @@ const Spine = memo(function Spine({
       onNavigate={(event) => open(event, album)}
     >
       <Binding album={album} />
+      {album.rating && (
+        <span className={styles.shelfScore}>★ {album.rating} / 5</span>
+      )}
     </Link>
   );
 });
@@ -504,6 +499,9 @@ export const Shelf = memo(function Shelf({
             <span className={styles.position}>
               {String(index + 1).padStart(2, "0")} /{" "}
               {String(count).padStart(2, "0")}
+              {current.rating && (
+                <span className={styles.score}> · ★ {current.rating} / 5</span>
+              )}
             </span>
             <h2>{current.title}</h2>
             <p>

@@ -12,6 +12,7 @@ const publicFields = {
   artist: albums.artist,
   title: albums.title,
   cover: photos.id,
+  rating: sql<string>`coalesce(${albums.details}->>'rating','')`,
   year: sql<string>`coalesce(${albums.details}->>'year','')`,
   releaseYear: sql<string>`coalesce(nullif(${albums.details}->>'editionYear',''), ${albums.details}->>'year', '')`,
   genres: sql<string>`coalesce(${albums.details}->>'genres','')`,
@@ -56,7 +57,6 @@ export async function collectionStatistics() {
   const rows = await db
     .select({
       ...publicFields,
-      rating: sql<string>`coalesce(${albums.details}->>'rating','')`,
       price: sql<string>`coalesce(${albums.personal}->>'price','')`,
       acquired: sql<string>`coalesce(${albums.personal}->>'acquired','')`,
     })

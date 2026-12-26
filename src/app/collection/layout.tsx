@@ -10,18 +10,21 @@ import {
   useState,
 } from "react";
 import { type Lift, ShelfLift, ViewerReady } from "@/components/player/arrival";
+import viewer from "@/components/player/viewer.module.css";
+import { ViewerHeading } from "@/components/player/viewer-heading";
 import styles from "./collection.module.css";
 
 // The cover lives above both routes so the viewer can draw underneath it.
 export default function MusicLayout({ children }: { children: ReactNode }) {
   const [lift, begin] = useState<Lift | null>(null);
-  const [stage, setStage] = useState<DOMRect | null>(null);
+  const [ready, setReady] = useState(false);
+  const arrived = useCallback(() => setReady(true), []);
   const [landed, setLanded] = useState(false);
   const router = useRouter();
   const path = usePathname();
   const clear = useCallback(() => {
     begin(null);
-    setStage(null);
+    setReady(false);
     setLanded(false);
   }, []);
 
@@ -48,7 +51,7 @@ export default function MusicLayout({ children }: { children: ReactNode }) {
     };
   }, [lift, clear, router]);
 
-  const reveal = landed && !!stage;
+  const reveal = landed && ready;
   useEffect(() => {
     if (!reveal) return;
     const timer = window.setTimeout(clear, 260);
@@ -58,26 +61,31 @@ export default function MusicLayout({ children }: { children: ReactNode }) {
   return (
     <ShelfLift.Provider value={{ begin, lifting: !!lift }}>
       <ViewerReady.Provider
-        value={
-          lift && path === `/collection/${lift.album.id}` ? setStage : null
-        }
+        value={lift && path === `/collection/${lift.album.id}` ? arrived : null}
       >
         {children}
       </ViewerReady.Provider>
-      {lift && <CaseLift {...lift} stage={stage} reveal={reveal} />}
+      {lift && <CaseLift {...lift} reveal={reveal} />}
     </ShelfLift.Provider>
   );
 }
 
 function CaseLift({
   album,
-  style,
+  placement,
   jewel,
   print,
-  stage,
   reveal,
-}: Lift & { stage: DOMRect | null; reveal: boolean }) {
+}: Lift & { reveal: boolean }) {
   const scan = album.cover || album.back;
+  const target = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const stage = target.current;
+    if (!stage) return;
+    const bounds = stage.getBoundingClientRect();
+    for (const [name, value] of Object.entries(placement(bounds)))
+      stage.style.setProperty(name, String(value));
+  }, [placement]);
   const edge = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = edge.current;
@@ -87,33 +95,31 @@ function CaseLift({
     canvas.getContext("2d")?.drawImage(print, 0, 0);
   }, [print]);
   return (
-    <div
-      className={styles.lift}
-      style={style}
-      data-reveal={reveal}
-      aria-hidden="true"
-    >
-      <div
-        className={styles.flight}
-        style={stage ? { top: stage.top + stage.height / 2 } : undefined}
-      >
-        <div className={styles.case} data-jewel={jewel}>
-          <div className={styles.cover}>
-            <span>
-              {album.artist}
-              <br />
-              {album.title}
-            </span>
-            {scan && (
-              <div
-                style={{
-                  backgroundImage: `url(/artwork/${scan}?texture), url(/artwork/${scan}?thumb)`,
-                }}
-              />
-            )}
-          </div>
-          <div className={styles.edge}>
-            <canvas ref={edge} />
+    <div className={styles.lift} data-reveal={reveal} aria-hidden="true">
+      {/* Use the viewer's own flow, including multiline credits, from frame one. */}
+      <div inert className="invisible wrap-anywhere">
+        <ViewerHeading copy={album} count={album.count} rating={album.rating} />
+      </div>
+      <div className={`${viewer.stage} ${styles.target}`} ref={target}>
+        <div className={styles.flight}>
+          <div className={styles.case} data-jewel={jewel}>
+            <div className={styles.cover}>
+              <span>
+                {album.artist}
+                <br />
+                {album.title}
+              </span>
+              {scan && (
+                <div
+                  style={{
+                    backgroundImage: `url(/artwork/${scan}?texture), url(/artwork/${scan}?thumb)`,
+                  }}
+                />
+              )}
+            </div>
+            <div className={styles.edge}>
+              <canvas ref={edge} />
+            </div>
           </div>
         </div>
       </div>

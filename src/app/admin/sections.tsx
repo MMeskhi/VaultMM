@@ -73,7 +73,9 @@ export function Sections({
         {fields[name]} {required && <span className="text-focus">*</span>}
         <input
           className={styles.input}
-          placeholder={name === "price" ? "e.g. 35 GEL" : undefined}
+          placeholder={
+            name === "price" ? "e.g. 12.50 (USD) or 35 GEL" : undefined
+          }
           name={name}
           value={album[name]}
           required={required}
@@ -232,8 +234,9 @@ export function Sections({
     return (
       <>
         <p className="text-sm text-muted">
-          Paste a tracklist into an empty title, one track per line. Add a
-          duration like 4:22 at the end.
+          Star your favorite tracks to highlight them on the album page. Paste a
+          tracklist into an empty title, one track per line. Add a duration like
+          4:22 at the end.
         </p>
         {album.discs.map((disc, i) => (
           <fieldset className="mt-6 min-w-0" key={discNumbers[i]}>
@@ -278,9 +281,9 @@ export function Sections({
           className={styles.input}
         >
           <option value="">Unrated</option>
-          {[1, 2, 3, 4, 5].map((n) => (
+          {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
             <option key={n} value={n}>
-              {n} / 5
+              ★ {n} / 5
             </option>
           ))}
         </select>
@@ -302,7 +305,7 @@ export function Sections({
         <summary className={summary}>Private details & notes</summary>
         <p className="mt-2 mb-5 text-sm text-muted">
           Prices on published albums count toward public totals by currency.
-          Unmarked amounts are grouped separately. Acquisition dates determine
+          Prices without a currency count as USD. Acquisition dates determine
           collection growth and recent albums. Exact dates, shops and notes stay
           private.
         </p>

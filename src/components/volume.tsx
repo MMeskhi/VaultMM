@@ -181,22 +181,31 @@ export function Volume({ count }: { count: number }) {
           </strong>
         </p>
         <div>
-          <ArchiveLink className="mechanism" href={shelfEntry} prefetch={true}>
+          <ArchiveLink
+            className="mechanism"
+            href={shelfEntry}
+            prefetch={true}
+            loadDisc
+          >
             <span>
               Browse <em>collection</em>
             </span>
-            <i aria-hidden="true" className={styles.token} />
-            <svg
-              aria-hidden="true"
-              width="42"
-              height="32"
-              viewBox="0 0 42 32"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path d="M1 16h38M25 2l14 14-14 14" />
-            </svg>
+            <span className={styles.slot} aria-hidden="true" data-browse-disc>
+              <i className={styles.token} />
+            </span>
+            <span className={styles.tab}>
+              <svg
+                data-browse-arrow
+                aria-hidden="true"
+                width="42"
+                height="32"
+                viewBox="0 0 42 32"
+                fill="currentColor"
+              >
+                <path d="M0 12.5h3v7H0zm5 0h4v7H5z" />
+                <path d="M11 12.5h17L18 2h9l15 14-15 14h-9l10-10.5H11z" />
+              </svg>
+            </span>
           </ArchiveLink>
         </div>
       </div>

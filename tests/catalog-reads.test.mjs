@@ -55,7 +55,8 @@ test("catalog reads isolate private data and preserve ordered artwork in one que
     title: "Live",
     details: {
       packaging: "Jewel case",
-      discs: [{ format: "CD", tracks: [{ title: "One" }] }],
+      rating: "4.5",
+      discs: [{ format: "CD", tracks: [{ title: "One", favorite: true }] }],
     },
     personal: {
       notes: "private note",
@@ -87,6 +88,7 @@ test("catalog reads isolate private data and preserve ordered artwork in one que
     (await listAlbums()).map((a) => a.id),
     [live.id],
   );
+  assert.equal((await listAlbums())[0].rating, "4.5");
   queries.length = 0;
   const stats = await collectionStatistics();
   assert.equal(queries.length, 1);
@@ -107,6 +109,7 @@ test("catalog reads isolate private data and preserve ordered artwork in one que
   assert.equal(queries.length, 1);
   assert.doesNotMatch(queries[0], /personal|object_key|"image"/);
   assert.ok(!("notes" in copy));
+  assert.equal(copy.discs[0].tracks[0].favorite, true);
   assert.deepEqual(
     copy.artwork,
     [1, 5, 2, 0].map((i) => ({ id: rows[i].id, role: rows[i].role })),
@@ -126,6 +129,7 @@ test("catalog reads isolate private data and preserve ordered artwork in one que
 
 test("spending separates currencies, accepts decimal commas and skips notes", () => {
   assert.deepEqual(purchasePrice("₾ 12,50"), { currency: "GEL", cents: 1250 });
+  assert.deepEqual(purchasePrice("12.50"), { currency: "USD", cents: 1250 });
   assert.deepEqual(purchasePrice("0 usd"), { currency: "USD", cents: 0 });
   for (const invalid of [
     "",
@@ -158,7 +162,7 @@ test("statistics count copies once per genre, use original decades and only date
       id: "b",
       acquired: "2023-05-04",
       rating: "5",
-      price: "0.20 USD",
+      price: "0.20",
     },
     { ...base, id: "c", artist: "AIR", genres: "", year: "", price: "€14" },
   ]);

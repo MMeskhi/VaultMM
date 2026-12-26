@@ -29,9 +29,9 @@ export function purchasePrice(value: string) {
       value.trim(),
     );
   if (!match || (match[1] && match[4])) return;
-  const unit = (match[1] || match[4] || "").toUpperCase();
+  const unit = (match[1] || match[4] || "USD").toUpperCase();
   const currency = symbols[unit] ?? unit;
-  if (currency && !currencies.has(currency)) return;
+  if (!currencies.has(currency)) return;
   return {
     currency,
     cents: Number(match[2]) * 100 + Number((match[3] || "").padEnd(2, "0")),

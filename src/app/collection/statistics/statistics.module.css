@@ -1,15 +1,20 @@
 .masthead {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
 .covers {
+  position: absolute;
+  right: 2%;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   padding-right: 1%;
 }
 .covers span {
-  width: min(9.5vw, 9rem);
+  width: min(8.1vw, 8rem);
   aspect-ratio: 1;
   transform: rotate(7deg);
   box-shadow:
@@ -116,24 +121,9 @@
   }
 }
 @media (width < 48rem) {
-  .masthead {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.5rem;
-  }
   .covers {
-    padding-left: 1%;
-  }
-  .covers:empty {
     display: none;
   }
-  .covers span {
-    width: 18vw;
-  }
-  .covers span + span {
-    margin-left: -7.25vw;
-  }
-
   .figures {
     grid-template-columns: 1fr 1fr;
     padding-block: 1.5rem;

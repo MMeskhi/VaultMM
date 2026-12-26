@@ -39,6 +39,18 @@ const ids = (rows) => rows.map((album) => album.id);
 const sorted = (sort, order) =>
   ids(browse(albums, preferences({ sort, order }), ""));
 
+test("highest ratings sort first with unrated albums last", () => {
+  const rows = albums.map((album, i) => ({
+    ...album,
+    rating: ["4.5", "", "4", "5"][i],
+  }));
+  assert.deepEqual(ids(browse(rows, preferences({ sort: "Rating" }), "")), [
+    "b",
+    "c",
+    "d",
+    "a",
+  ]);
+});
 test("saved views never override Shelf, but custom order survives", () => {
   for (const view of ["List", "Grid"]) {
     assert.deepEqual(preferences({ view, sort: "Custom", order: ["b", "a"] }), {
