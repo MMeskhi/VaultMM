@@ -137,9 +137,10 @@
 .shelfScore::first-letter {
     color: #ff704d;
 }
-.slot:is(:hover, :focus-visible) .shelfScore {
-    opacity: 1;
+@media (hover: hover) {
+    .slot:hover .shelfScore { opacity: 1; }
 }
+.slot:focus-visible .shelfScore {opacity:1;}
 .filters {
     gap: 1rem;
     margin-bottom: 1.5rem;
@@ -254,12 +255,11 @@
             ) /
             var(--columns)
     );
-    /* Reserve the same 120 units as stackCases, including the minimum
-       readable height of an 11-unit sleeve. Keep the stacks bottom-aligned. */
-    --unit: max(var(--min-spine) / 11, var(--board) * 0.0072);
+    /* Ten standard cases. Thicker packages share the available space. */
+    --stack-height: calc(10 * max(var(--min-spine), var(--board) * 0.0936));
     --headroom: 2.5rem;
     --base: 1.55rem;
-    min-height: calc(120 * var(--unit) + var(--headroom) + var(--base));
+    min-height: calc(var(--stack-height) + var(--headroom) + var(--base));
     position: relative;
     display: flex;
     align-items: flex-end;
@@ -304,6 +304,7 @@
     display: flex;
     flex-direction: column-reverse;
     flex: 0 0 var(--board);
+    max-height: var(--stack-height);
     scroll-snap-align: start;
     min-width: 0;
     container-type: inline-size;
@@ -315,8 +316,9 @@
 .slot {
     display: block;
     position: relative;
-    flex: none;
-    height: max(var(--min-spine), calc(var(--thickness, 13) * 0.72cqw));
+    flex: 0 1 auto;
+    min-height: var(--min-spine);
+    height: calc(var(--thickness, 13) * 0.72cqw);
     -webkit-tap-highlight-color: transparent;
     color: inherit;
     outline-color: var(--color-paper);
@@ -586,6 +588,10 @@
         --columns: 1;
         scroll-snap-type: x mandatory;
     }
+    .row:has(.stack + .stack) {
+        --inset: clamp(26px, 9cqw, 42px);
+        --gap: 10px;
+    }
 }
 .caption {
     border-bottom: 1px solid var(--color-rule);
@@ -626,42 +632,16 @@
     white-space: pre-wrap;
 }
 .steps {
-    gap: 0.75rem;
-    margin-inline: -0.65rem;
+    justify-content: space-between;
+    border-top: 1px solid var(--color-rule);
 }
 .steps button {
-    display: grid;
-    place-items: center;
-    min-width: 44px;
-    height: 44px;
-}
-.steps input {
-    flex: 1;
-    width: 0;
-    min-width: 0;
-    height: 44px;
-    cursor: pointer;
-    appearance: none;
-    background: linear-gradient(
-            90deg,
-            var(--color-ink) var(--progress),
-            var(--color-rule) var(--progress)
-        )
-        center / 100% 2px no-repeat;
-}
-.steps input::-webkit-slider-thumb {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--color-signal);
-}
-.steps input::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: none;
-    background: var(--color-signal);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    font-size: 0.875rem;
+    font-weight: 500;
 }
 .heading button:hover,
 .summary:hover,
@@ -702,13 +682,24 @@
     .shift {
         display: none;
     }
-    .slot[aria-current="true"] .binding {
-        box-shadow:
-            0 0 0 1px #fff,
-            0 2px 8px #060809a6;
+    .row .slot[data-pulled] {
+        z-index: 3;
     }
-    .slot[aria-current="true"] {
-        z-index: 1;
+    .row .slot[data-pulled] .binding {
+        box-shadow: 0 9px 12px #090402bb, 0 2px 3px #110a0880;
+        transform: perspective(680px) translateZ(42px) translateY(7px) rotateX(-4deg);
+    }
+    .slot:not(:last-child) .topFace {
+        --rise: 16px;
+    }
+    .slot[data-pulled] .topFace {
+        transform: scaleY(1);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .row .slot[data-pulled] .binding {
+            transform: none;
+            outline: 2px solid var(--color-signal);
+        }
     }
 }
 @media (width < 24rem) {

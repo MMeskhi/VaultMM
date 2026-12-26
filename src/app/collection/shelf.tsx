@@ -47,6 +47,30 @@ function Binding({ album }: { album: PublicAlbum }) {
   );
 }
 
+function warmAlbum(album: PublicAlbum) {
+  const scan = album.cover || album.back;
+  if (scan)
+    preload(textureUrl({ id: scan, role: album.cover ? "Front" : "Back" }), {
+      as: "image",
+      fetchPriority: "high",
+    });
+  if (album.firstDisc) {
+    preload(textureUrl({ id: album.firstDisc, role: "Disc 1" }), {
+      as: "image",
+    });
+  }
+  if (album.cover && album.back) {
+    preload(textureUrl({ id: album.back, role: "Back" }), {
+      as: "image",
+      fetchPriority: "low",
+    });
+  }
+  void warmGraphics();
+  void import("@/components/player/scene").catch(() => {
+    // The viewer handles unavailable 3D with its static cover.
+  });
+}
+
 type Open = (event: { preventDefault(): void }, album: PublicAlbum) => void;
 
 function useShelfOpen(
@@ -60,7 +84,7 @@ function useShelfOpen(
   const cancel = useCallback(() => clearTimeout(timer.current), []);
   useEffect(() => cancel, [cancel]);
   const predict = useCallback(
-    (id: string, delay: number) => {
+    (id: string, delay: number, album?: PublicAlbum) => {
       cancel();
       const connection = (
         navigator as Navigator & {
@@ -71,6 +95,7 @@ function useShelfOpen(
         return;
       timer.current = window.setTimeout(() => {
         router.prefetch(`/collection/${id}`, { kind: "full" });
+        if (album) warmAlbum(album);
       }, delay);
     },
     [cancel, router],
@@ -83,27 +108,7 @@ function useShelfOpen(
       );
       cancel();
       remember(album.id);
-      const scan = album.cover || album.back;
-      if (scan)
-        preload(
-          textureUrl({ id: scan, role: album.cover ? "Front" : "Back" }),
-          { as: "image", fetchPriority: "high" },
-        );
-      if (album.firstDisc) {
-        preload(textureUrl({ id: album.firstDisc, role: "Disc 1" }), {
-          as: "image",
-        });
-      }
-      if (album.cover && album.back) {
-        preload(textureUrl({ id: album.back, role: "Back" }), {
-          as: "image",
-          fetchPriority: "low",
-        });
-      }
-      void warmGraphics();
-      void import("@/components/player/scene").catch(() => {
-        // The viewer handles unavailable 3D with its static cover.
-      });
+      warmAlbum(album);
       if (
         !begin ||
         !spine ||
@@ -161,6 +166,8 @@ function useShelfOpen(
 const Spine = memo(function Spine({
   item,
   active,
+  pulled,
+  pull,
   select,
   open,
   predict,
@@ -168,6 +175,8 @@ const Spine = memo(function Spine({
 }: {
   item: ReturnType<typeof dimensions>;
   active: boolean;
+  pulled: boolean;
+  pull: (album: PublicAlbum) => void;
   select: (id: string) => void;
   open: Open;
   predict: (id: string, delay: number) => void;
@@ -184,6 +193,22 @@ const Spine = memo(function Spine({
       title={`${album.artist} · ${album.title}`}
       className={styles.slot}
       tabIndex={active ? 0 : -1}
+      data-pulled={pulled ? "" : undefined}
+      onClick={(event) => {
+        // Keep keyboard activation, modified clicks and desktop links direct.
+        if (
+          pulled ||
+          !event.detail ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          !matchMedia("(width < 52rem)").matches
+        )
+          return;
+        event.preventDefault();
+        pull(album);
+      }}
       data-jewel={jewel}
       style={
         {
@@ -292,6 +317,36 @@ export const Shelf = memo(function Shelf({
   const row = useRef<HTMLDivElement>(null);
   useShelfPrints(row, albums);
   const { open, lifting, predict, cancel } = useShelfOpen(row, remember);
+  const [pulled, setPulled] = useState("");
+  const pull = useCallback(
+    (album: PublicAlbum) => {
+      select(album.id);
+      setPulled(album.id);
+      predict(album.id, 0, album);
+    },
+    [select, predict],
+  );
+  useEffect(() => {
+    if (!pulled) return;
+    function dismiss(event: Event) {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        (target.closest("[data-spines] a") ||
+          target.closest("[data-shelf-preview]"))
+      )
+        return;
+      setPulled("");
+    }
+    const mobile = matchMedia("(width < 52rem)");
+    const reset = () => setPulled("");
+    document.addEventListener("pointerdown", dismiss);
+    mobile.addEventListener("change", reset);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      mobile.removeEventListener("change", reset);
+    };
+  }, [pulled]);
   const [edges, setEdges] = useState({ left: false, right: false });
 
   function shift(direction: number) {
@@ -335,7 +390,7 @@ export const Shelf = memo(function Shelf({
     active: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
-  const step = (n: number) => select(albums[(n + count) % count].id);
+  const step = (n: number) => pull(albums[(n + count) % count]);
   const scan = current.cover || current.back;
 
   useEffect(() => {
@@ -354,7 +409,8 @@ export const Shelf = memo(function Shelf({
       );
     }
     // Don't move a partly clipped case out from under the pointer.
-    if (!item.matches(":hover")) reveal();
+    if (!item.matches(":hover") || matchMedia("(hover: none)").matches)
+      reveal();
     window.addEventListener("resize", reveal);
 
     // Let native touch scrolling finish before updating the caption.
@@ -364,7 +420,9 @@ export const Shelf = memo(function Shelf({
       timer = window.setTimeout(() => {
         if (!shelf || !(item instanceof HTMLElement)) return;
         const left = item.offsetLeft - shelf.scrollLeft;
-        if (left + item.offsetWidth > 0 && left < shelf.clientWidth) return;
+        // A narrow peek at the previous stack should not keep its caption active.
+        const center = left + item.offsetWidth / 2;
+        if (center > 0 && center < shelf.clientWidth) return;
         const middle = shelf.scrollLeft + shelf.clientWidth / 2;
         const nearest = Array.from(shelf.children).findIndex(
           (el) =>
@@ -372,7 +430,10 @@ export const Shelf = memo(function Shelf({
             el.offsetLeft + el.offsetWidth > middle,
         );
         const first = stacks[nearest]?.[0];
-        if (first) select(first.album.id);
+        if (first) {
+          setPulled("");
+          select(first.album.id);
+        }
       }, 120);
     }
     shelf.addEventListener("scroll", scrolled);
@@ -428,7 +489,10 @@ export const Shelf = memo(function Shelf({
           }}
           onPointerMove={move}
           onPointerUp={release}
-          onPointerCancel={release}
+          onPointerCancel={(event) => {
+            release(event);
+            setPulled("");
+          }}
           onClickCapture={(event) => {
             if (suppressClick.current && event.detail) {
               event.preventDefault();
@@ -444,6 +508,8 @@ export const Shelf = memo(function Shelf({
                   key={item.album.id}
                   item={item}
                   active={item.album === current}
+                  pulled={item.album === current && pulled === item.album.id}
+                  pull={pull}
                   select={select}
                   open={open}
                   predict={predict}
@@ -476,7 +542,7 @@ export const Shelf = memo(function Shelf({
           </>
         )}
       </div>
-      <div className={styles.caption}>
+      <div className={styles.caption} data-shelf-preview="">
         <Link
           href={path}
           prefetch={false}
@@ -529,28 +595,14 @@ export const Shelf = memo(function Shelf({
               aria-label="Previous album"
               onClick={() => step(index - 1)}
             >
-              <Arrow />
+              <Arrow /> Previous
             </button>
-            <input
-              type="range"
-              min={1}
-              max={count}
-              value={index + 1}
-              style={
-                {
-                  "--progress": `${(index / (count - 1)) * 100}%`,
-                } as CSSProperties
-              }
-              aria-label="Album position"
-              aria-valuetext={`${index + 1} of ${count}, ${current.title} by ${current.artist}`}
-              onChange={(event) => step(Number(event.target.value) - 1)}
-            />
             <button
               type="button"
               aria-label="Next album"
               onClick={() => step(index + 1)}
             >
-              <Arrow next />
+              Next <Arrow next />
             </button>
           </div>
         )}

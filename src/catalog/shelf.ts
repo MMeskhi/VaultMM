@@ -80,27 +80,17 @@ export function moveAlbum(albums: PublicAlbum[], from: number, to: number) {
   return ids;
 }
 
-// Use the same thickness budget at all widths. The first copy goes on
-// the bottom, and a case that would exceed the headroom starts a new pile.
-export function stackCases<T extends { thickness: number }>(
-  cases: T[],
-  capacity = 120,
-) {
+export const casesPerStack = 10;
+
+export function stackCases<T>(cases: T[]) {
   const stacks: T[][] = [];
-  let height = 0;
-  for (const item of cases) {
-    if (!stacks.length || height + item.thickness > capacity) {
-      stacks.push([]);
-      height = 0;
-    }
-    stacks[stacks.length - 1].push(item);
-    height += item.thickness;
+  for (let i = 0; i < cases.length; i += casesPerStack) {
+    stacks.push(cases.slice(i, i + casesPerStack));
   }
   return stacks;
 }
 
-// Keep a stationary row while browsing visible cases. A jump from the
-// scrubber or a return from the viewer can place the current spine offscreen.
+// Keep visible cases stationary when changing the selection.
 export function shelfScrollLeft(
   left: number,
   width: number,

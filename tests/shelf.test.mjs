@@ -101,17 +101,17 @@ test("a visible album keeps its place while offscreen selections come into view"
   assert.equal(shelfScrollLeft(1180, 20, 0, 360, 1200), 840);
   assert.equal(shelfScrollLeft(110, 20, 0, 360, 200), 0);
 });
-test("shelf fills each stack in order, accounting for double cases and boxes", () => {
-  const copies = [12, 12, 16, 10, 20, 11].map((thickness, id) => ({
-    thickness,
+test("stacks keep ten cases in order regardless of packaging", () => {
+  const copies = Array.from({ length: 23 }, (_, id) => ({
     id,
+    thickness: id % 2 ? 11 : 25,
   }));
-  const stacks = stackCases(copies, 40);
+  const stacks = stackCases(copies);
   assert.deepEqual(
-    stacks.map((stack) => stack.map((copy) => copy.id)),
-    [[0, 1, 2], [3, 4], [5]],
+    stacks.map((stack) => stack.length),
+    [10, 10, 3],
   );
   assert.deepEqual(stacks.flat(), copies);
   assert.deepEqual(stackCases([]), []);
-  assert.deepEqual(stackCases(copies.slice(0, 1)), [copies.slice(0, 1)]);
+  assert.equal(stackCases(copies.slice(0, 20)).length, 2);
 });

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { casesPerStack } from "@/catalog/shelf";
 import { ArchiveHeader, Colophon } from "@/components/archive-header";
 import { listAlbums } from "@/db/catalog";
 import { Collection } from "./collection";
@@ -21,18 +22,20 @@ function ShelfSkeleton() {
           <div className={styles.row} inert>
             {[1, 2, 3].map((stack) => (
               <div className={styles.stack} key={stack}>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
-                  <span
-                    className={styles.slot}
-                    key={slot}
-                    data-jewel={(slot + stack) % 3 !== 0}
-                  >
-                    <span className={styles.binding} data-loading="">
-                      <span className={styles.topFace} />
-                      <span className={styles.print} />
+                {Array.from({ length: casesPerStack }, (_, i) => i + 1).map(
+                  (slot) => (
+                    <span
+                      className={styles.slot}
+                      key={slot}
+                      data-jewel={(slot + stack) % 3 !== 0}
+                    >
+                      <span className={styles.binding} data-loading="">
+                        <span className={styles.topFace} />
+                        <span className={styles.print} />
+                      </span>
                     </span>
-                  </span>
-                ))}
+                  ),
+                )}
               </div>
             ))}
           </div>
